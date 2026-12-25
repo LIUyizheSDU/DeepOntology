@@ -61,6 +61,7 @@ Scores, tokens and times of every session are in [`bench/results`](bench/results
 **What these numbers do not show**
 
 - The pass rate interval includes zero, so the gain may be chance. The time saving is the most reliable result.
+- The model service slowed down during the run. When that happened, both sessions of a pair were repeated (44 pairs). This rule looks only at waiting times, but it was added midway, and it matters: with the first results of the 33 pairs that had them, the gain in pass rate is +0.8 points (−3.9 … +5.6), tokens −9.0% (−19.2 … +1.4) and time −15.2% (−23.0 … −7.1).
 - This is the second round, on tasks we had already used to improve the tool. In the first round the map group scored +3.6 points but used 7.5% **more** tokens.
 - The files-only group used 18% more tokens than in the first round. Compared with both of its rounds together, the token saving is about 4%.
 - Building this map took about 49 M tokens. At the measured saving of 0.36 M per task, that pays back in tokens after roughly 137 tasks. The map suits folders that are used again and again.
