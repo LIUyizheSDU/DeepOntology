@@ -11,6 +11,7 @@ from pathlib import PurePosixPath
 from ..model import normalize
 from ..text import clip, estimate_tokens
 from .grouping import Group
+from .guidance import skeleton_wishes, terms_in
 from .schemas import (
     Card,
     Cards,
@@ -34,6 +35,9 @@ FOLDER_CARDS = 25
 TOPIC_TOKENS = 12_000
 LABELS = 120
 CANDIDATES = 70
+
+#: The wishes the stored skeleton was made with.
+SKELETON_WISHES = "skeleton_wishes"
 
 KEYWORDS = re.compile(
     r"必须|不得|应当|严禁|禁止|不允许|不可以|不超过|不高于|不低于|不少于|超过|至少|最多|上限|下限"
@@ -140,7 +144,9 @@ async def write_cards(work: Work, uids: list[str]) -> dict[str, Card]:
     for uid in uids:
         body = describe(work, uid)
         # A new member of a group is no reason to write the card again.
-        keys[uid] = work.key("card", Cards, [describe(work, uid, grouped=False)])
+        parts = [describe(work, uid, grouped=False)]
+        note = work.docs[uid].treatment.note
+        keys[uid] = work.key("card", Cards, [*parts, note] if note else parts)
         known = work.recall(keys[uid], Card)
         if known is None:
             todo.append(Unit(uid, body))
@@ -149,12 +155,20 @@ async def write_cards(work: Work, uids: list[str]) -> dict[str, Card]:
             ids = {s.id for s in segs}
             signals = [s for s in known.signals if s.segment in ids]
             cards[uid] = known.model_copy(update={"file": uid, "signals": signals})
+    if work.llm.dry:
+        if todo:
+            work.open["资料卡"] = len(todo)
+        return _ruled(work, cards)
     work.say(f"资料卡：{len(uids)} 份文件，其中 {len(todo)} 份要写")
+    general = skeleton_wishes(work.config)
 
     async def one(batch: list[Unit]) -> None:
         names = {f"F{n}": u.uid for n, u in enumerate(batch, 1)}
         body = "\n\n".join(f"### {n}\n{describe(work, uid, n)}" for n, uid in names.items())
-        answer = await work.llm.run("card", {"文件": body}, Cards)
+        notes = [(n, work.docs[uid].treatment.note) for n, uid in names.items()]
+        wishes = [general, *(f"关于 {n}：{note}" for n, note in notes if note)]
+        told = "\n".join(w for w in wishes if w)
+        answer = await work.llm.run("card", {"文件": body}, Cards, wishes=told)
         for card in answer.cards:
             uid = names.get(card.file.strip(), "")
             if uid and uid not in cards:
@@ -168,7 +182,17 @@ async def write_cards(work: Work, uids: list[str]) -> dict[str, Card]:
     for u in missing:
         if u.uid not in cards:
             work.problem("资料卡", f"{work.docs[u.uid].path} 没有得到资料卡")
-    return cards
+    return _ruled(work, cards)
+
+
+def _ruled(work: Work, cards: dict[str, Card]) -> dict[str, Card]:
+    """Let the user's rules overrule what the model thinks a file is."""
+    out: dict[str, Card] = {}
+    for uid, card in cards.items():
+        rule = work.docs[uid].treatment
+        given = {"doc_type": rule.type, "authority": rule.authority}
+        out[uid] = card.model_copy(update={k: v for k, v in given.items() if v is not None})
+    return out
 
 
 def folder_batches(paths: dict[str, str], limit: int = FOLDER_CARDS) -> list[list[str]]:
@@ -313,9 +337,10 @@ async def make_skeleton(
     if stored and not refresh:
         return Skeleton.model_validate_json(stored), False
     work.say("正在确定业务域和核心实体")
+    wishes = skeleton_wishes(work.config)
 
     async def divide(sections: dict[str, str]) -> DomainList:
-        return await work.llm.run("skeleton", sections, DomainList, accept=_divided)
+        return await work.llm.run("skeleton", sections, DomainList, accept=_divided, wishes=wishes)
 
     def failed() -> BuildStopped:
         reason = work.problems[-1][1]
@@ -332,7 +357,9 @@ async def make_skeleton(
             return DomainEntities(entities=[])
         about = f"要选择实体的业务域：{domain.name}。{domain.summary}\n\n全部业务域：\n{overview}"
         sections = {"业务域": about, "候选对象": "\n".join(objects[domain.name])}
-        return await work.llm.run("entities", sections, DomainEntities)
+        words = terms_in(work.config, sections["候选对象"])
+        told = "\n".join(w for w in [wishes, *words] if w)
+        return await work.llm.run("entities", sections, DomainEntities, wishes=told)
 
     entities: list[SkeletonEntity] = []
     taken: set[str] = set()
@@ -347,6 +374,7 @@ async def make_skeleton(
                 entities.append(SkeletonEntity(**e.model_dump(), domain=domain.name))
     skeleton = Skeleton(**answer.model_dump(), entities=entities)
     work.state.put("skeleton", skeleton.model_dump_json())
+    work.state.put(SKELETON_WISHES, wishes)
     return skeleton, True
 
 

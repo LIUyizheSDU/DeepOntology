@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 
 from ..model import normalize
 from .cards import KEYWORDS, keyword_score
+from .guidance import Wishes
 from .inventory import kind_of
 from .schemas import Card, Skeleton
 from .work import Seg, Work
@@ -28,6 +29,10 @@ MIN_CHARS = 24
 _SENTENCE = re.compile(r"\n+|(?<=[。！？；])")
 _DIGITS = re.compile(r"\d+")
 MUST, POINTED, KEYWORD, AUDIT = 1, 2, 3, 9
+MEMBER = "成套文件的其他成员"
+SEARCH_ONLY = "按规则只供搜索"
+#: Roles whose text is not even sampled.
+UNREAD = {"内容相同的副本", "旧版本", SEARCH_ONLY}
 
 
 @dataclass
@@ -54,6 +59,8 @@ class Plan:
     #: Chosen, but over budget.
     postponed: list[Batch] = field(default_factory=list)
     skipped: Counter[str] = field(default_factory=Counter)
+    #: Why passages of a file are not read closely, in tokens by reason.
+    reasons: dict[str, Counter[str]] = field(default_factory=lambda: defaultdict(Counter))
     #: Segments that were left out and may be audited or used to fill gaps.
     idle: list[Seg] = field(default_factory=list)
 
@@ -68,7 +75,10 @@ def _rule_lines(text: str) -> set[str]:
 
 
 def file_roles(work: Work) -> dict[str, str]:
-    """Return why a file is not read in full, by uid."""
+    """Return why a file is not read in full, by uid.
+
+    A rule can ask for any file, except for copies and superseded versions.
+    """
     out: dict[str, str] = {}
     for g in work.groups:
         for uid in g.members:
@@ -79,10 +89,14 @@ def file_roles(work: Work) -> dict[str, str]:
             elif g.kind == "versions" and g.current and uid != g.current:
                 out[uid] = "旧版本"
             elif g.kind == "series" and g.uniform and uid not in g.representatives:
-                out.setdefault(uid, "成套文件的其他成员")
+                out.setdefault(uid, MEMBER)
     for uid, doc in work.docs.items():
         if kind_of(doc.path) == "code":
             out.setdefault(uid, "代码")
+        if doc.treatment.read == "full" and out.get(uid) in {MEMBER, "代码"}:
+            del out[uid]
+        elif doc.treatment.read == "search":
+            out.setdefault(uid, SEARCH_ONLY)
     return out
 
 
@@ -111,9 +125,11 @@ def _batches(segs: list[tuple[int, Seg]], domain: str) -> list[Batch]:
     return out
 
 
-def _room(work: Work, card: Card | None) -> int:
+def _room(work: Work, uid: str, card: Card | None) -> int:
     """Return how much of one file may be read closely."""
     limits = work.config.limits
+    if work.docs[uid].treatment.read == "full":
+        return limits.extract_tokens
     if card is not None and card.doc_type in {"report", "other"}:
         return min(limits.report_tokens, limits.file_tokens)
     return limits.file_tokens
@@ -126,12 +142,14 @@ def plan(
     of_file: dict[str, str],
     cited: dict[str, int],
     paid: Callable[[Batch], bool] = lambda _: False,
+    wishes: Wishes | None = None,
 ) -> Plan:
     """Rank passages and fill the budget: a floor per domain, then the best.
 
     Batches that *paid* recognises were extracted by an earlier build. They cost
     nothing and stay, so that a new file never pushes known facts out of the graph.
     """
+    focus = wishes.focus if wishes else {}
     result = Plan()
     roles = file_roles(work)
     known = {normalize(e.name) for e in skeleton.entities if len(e.name) >= 2}
@@ -151,7 +169,9 @@ def plan(
         role = roles.get(uid, "")
         card = cards.get(uid)
         pointed = {s.segment for s in card.signals} if card else set()
+        full = work.docs[uid].treatment.read == "full"
         chosen: list[tuple[int, Seg]] = []
+        wished: list[tuple[int, Seg]] = []
         for seg in work.of_doc[uid]:
             text = normalize(seg.piece.text)
             if len(text) < MIN_CHARS:
@@ -160,31 +180,41 @@ def plan(
             if text in seen:
                 result.skipped["与其他段落相同"] += 1
                 continue
-            if role == "成套文件的其他成员":
+            if role == MEMBER:
                 # The template is known; only wording of its own is worth reading.
                 own = _rule_lines(seg.piece.text) - fixed_lines.get(uid, set())
                 tier = KEYWORD if own and seg.piece.kind != "table" else 0
             elif role:
                 tier = 0
+            elif full:
+                tier = MUST
             elif seg.piece.kind == "table" and kind_of(seg.path) in {"table", "data"}:
                 # The table step explains columns; here only written rules count.
                 tier = POINTED if seg.id in pointed else 0
             else:
                 tier = tier_of(seg, card, pointed)
+            if not tier and seg.id in focus and role not in {*UNREAD, "代码"}:
+                # In batches of its own, so that the other batches stay as they were.
+                seen.add(text)
+                wished.append((POINTED, seg))
+                continue
             if not tier:
                 external = card is not None and card.authority == "external"
                 reason = role or ("外部资料" if external else "没有规则线索")
                 result.skipped[reason] += 1
-                if role not in {"内容相同的副本", "旧版本"}:
+                result.reasons[uid][reason] += seg.piece.tokens
+                if role not in UNREAD:
                     result.idle.append(seg)
                 continue
             seen.add(text)
             chosen.append((tier, seg))
-        for batch in _batches(chosen, of_file.get(uid, "")):
+        home = of_file.get(uid, "")
+        for batch in [*_batches(chosen, home), *_batches(wished, home)]:
             text = normalize(" ".join(s.piece.text for s in batch.segs))
             entities = sum(1 for name in known if name in text)
             density = sum(keyword_score(s.piece.text) for s in batch.segs) / len(batch.segs)
             batch.score = 2.0 * min(cited.get(uid, 0), 5) + min(entities, 10) * 0.3 + density
+            batch.score += 10.0 * any(s.id in focus for s in batch.segs)
             candidates.append(batch)
 
     candidates.sort(key=lambda b: (b.tier, -b.score, work.docs[b.uid].path, b.segs[0].index))
@@ -208,7 +238,7 @@ def plan(
         for n, b in enumerate(candidates):
             if n in taken or total + b.tokens > budget:
                 continue
-            if of_uid[b.uid] and of_uid[b.uid] + b.tokens > _room(work, cards.get(b.uid)):
+            if of_uid[b.uid] and of_uid[b.uid] + b.tokens > _room(work, b.uid, cards.get(b.uid)):
                 continue
             if floor and spent[b.domain] + b.tokens > share:
                 continue
@@ -220,6 +250,8 @@ def plan(
             total += b.tokens
     result.batches = [b for n, b in enumerate(candidates) if n in taken]
     result.postponed = [b for n, b in enumerate(candidates) if n not in taken]
+    for b in result.postponed:
+        result.reasons[b.uid]["超出预算或单个文件的上限"] += b.tokens
     result.batches += _audit(result.idle, of_file, budget * work.config.limits.audit_share)
     return result
 

@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import io
 import json
+import re
+import shlex
 import tomllib
 from pathlib import Path
 
 import pytest
 
-from deepontology import cli, manage
+from deepontology import cli, jobs, manage
 from deepontology.build.state import State
 from deepontology.cli import main
 from deepontology.corrections import CorrectionError, Corrections, Entry
@@ -17,22 +19,6 @@ from deepontology.project import FOLDER, MAP, MAP_VARIABLE
 from deepontology.store import Map
 
 Output = pytest.CaptureFixture[str]
-
-
-@pytest.fixture
-def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A small workspace with a map made without a model; the current folder is inside it."""
-    monkeypatch.delenv(MAP_VARIABLE, raising=False)
-    root = tmp_path / "work"
-    (root / "制度").mkdir(parents=True)
-    (root / "制度" / "采购办法.md").write_text(
-        "# 采购办法\n\n## 审批\n\n超过 5 万元的采购由总经理审批。\n", encoding="utf-8"
-    )
-    monkeypatch.chdir(root)
-    assert main(["init", "--no-model"]) == 0
-    assert main(["build", "--no-vector", "--jobs", "1"]) == 0
-    monkeypatch.chdir(root / "制度")
-    return root
 
 
 def test_everything_stays_in_one_ignored_folder(home: Path) -> None:
@@ -115,7 +101,7 @@ def test_no_tokens_are_spent_without_consent(
 
 def test_two_builds_never_run_at_once(home: Path, capsys: Output) -> None:
     pytest.importorskip("fcntl")
-    with manage._lock(home / FOLDER):
+    with jobs.lock(home / FOLDER):
         assert main(["build", "--no-vector", "--no-model"]) == 1
         assert "另一个构建" in capsys.readouterr().err
     assert main(["build", "--no-vector", "--no-model", "--jobs", "1"]) == 0
@@ -151,14 +137,42 @@ def test_install_refuses_files_it_cannot_read(home: Path, capsys: Output) -> Non
     assert (home / ".mcp.json").read_text(encoding="utf-8") == "{ // comment\n}"
 
 
-def test_skill_names_only_real_commands(home: Path) -> None:
-    assert main(["install", "skill"]) == 0
-    text = (home / ".claude/skills/deepontology/SKILL.md").read_text(encoding="utf-8")
-    assert text.startswith("---\nname: deepontology\n")
-    parser = cli._parser()
-    for line in ('overview "x"', 'search "x"', 'get n --about "x"', "read a.xlsx --sql s", "build"):
-        assert f"deepontology {line.split()[0]}" in text
-        parser.parse_args(line.replace('"', "").split())
+def test_the_skill_teaches_only_real_commands(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    assert main(["install", "skill"]) == 0, "it helps before there is a map"
+    assert main(["install", "skill", "--to", "agents"]) == 0
+    folder = tmp_path / ".claude/skills/deepontology"
+    text = (folder / "SKILL.md").read_text(encoding="utf-8")
+    assert text.startswith("---\nname: deepontology\ndescription: ")
+    # Longer descriptions are cut or refused by some agents.
+    assert len(text.splitlines()[2]) < 1024
+    assert (tmp_path / ".agents/skills/deepontology/SKILL.md").read_text("utf-8") == text
+    parser, seen = cli._parser(), set()
+    for file in folder.rglob("*.md"):
+        body = file.read_text(encoding="utf-8")
+        for link in re.findall(r"\]\(([^)]+\.md)\)", body):
+            assert (file.parent / link).is_file(), link
+        for block in re.findall(r"```bash\n(.*?)```", body, re.S):
+            for line in block.strip().splitlines():
+                program, *words = shlex.split(line)
+                assert program == "deepontology"
+                seen.add(parser.parse_args(words).command)
+    assert {"init", "auth", "config", "rule", "files", "build", "status", "fix", "read"} <= seen
+
+
+def test_several_nodes_at_once(map_path: Path, capsys: Output) -> None:
+    m = Map(map_path)
+    ids = sorted(m.nodes)[:2]
+    names = [m.nodes[i].name for i in ids]
+    m.close()
+    for form in (ids, [",".join(ids)]):
+        assert main(["get", *form, "--map", str(map_path)]) == 0
+        out = capsys.readouterr().out
+        assert all(n in out for n in names)
+    assert main(["get", *ids, "--json", "--map", str(map_path)]) == 0
+    assert len(json.loads(capsys.readouterr().out)) == 2
 
 
 def test_corrections_wait_for_the_next_build(map_path: Path, capsys: Output) -> None:

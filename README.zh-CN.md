@@ -80,9 +80,9 @@ deepontology demo                          # 打开建好的示例，不需要�
 
 ```bash
 cd /path/to/your/workspace
-deepontology init                  # 填写兼容 OpenAI 的接口，生成 .deepontology/
-export DEEPSEEK_API_KEY=...        # 密钥只从环境变量读取
-deepontology build                 # 先报估算，同意后才花 token
+deepontology init                  # 填写兼容 OpenAI 的接口和密钥，生成 .deepontology/
+deepontology build --dry-run       # 试算花费，不调用模型
+deepontology build                 # 再报一次估算，同意后才花 token
 deepontology install claude-code   # 或 cursor、vscode、gemini、codex
 ```
 
@@ -90,6 +90,27 @@ deepontology install claude-code   # 或 cursor、vscode、gemini、codex
 
 > [!IMPORTANT]
 > `build` 会把文件内容发送给你配置的模型服务。`build --no-model` 只在本机处理（首次会下载向量模型），可以做全文和语义检索，但没有知识图谱。
+
+### 让 agent 替你做
+
+```bash
+deepontology install skill --user   # Claude Code；Codex 等加 --to agents
+```
+
+装好技能后，直接对 agent 说“给这个文件夹建图，人事资料不要外发，我最关心审批权限”。它会写好配置，报出预计花费，等你同意后再开始。密钥由你自己在终端里用 `deepontology auth set` 输入，不经过对话。
+
+## 按自己的要求建图
+
+```bash
+deepontology config add guide.focus "审批权限和金额门槛"            # 这些内容读得更细
+deepontology config set guide.terms.GMV "含退款，不含运费"          # 内部用语
+deepontology rule add "法规/**" --read full                         # 每一段都细读
+deepontology rule add "订单/*.xlsx" --note "金额单位是万元"         # 文件里没写的事实
+deepontology rule add "人事/**" --no-send                           # 建图时不发给模型
+deepontology files                                                  # 每份文件怎么处理的，为什么
+```
+
+改一条要求只重做相关的部分。要求决定读什么、怎么理解，不会放松核对：每条结论仍然要有原文引句。[详细说明](docs/customize.md)
 
 ## agent 看到什么
 
@@ -135,7 +156,7 @@ $ deepontology search "紧急采购 补单 期限"
 | `get_node` | `deepontology get ID` | 一个节点的全部规定、数据列、关系和来源 |
 | `read` | `deepontology read 文件 --sql "SELECT ..."` | 读文件原文，或从表格取数 |
 
-在终端里工作的 agent 可以不接 MCP：`deepontology install skill` 会写入一个 Claude Code 技能。多数命令支持 `--json`，[退出码](docs/cli.md)会告诉 agent 下一步该做什么，例如 4 表示需要人来确认花费。
+在终端里工作的 agent 可以不接 MCP：`deepontology install skill` 写入的技能会教它查询、建图和维护。多数命令支持 `--json`，[退出码](docs/cli.md)会告诉 agent 下一步该做什么，例如 4 表示需要人来确认花费。
 
 ## 给人用
 
@@ -150,7 +171,7 @@ $ deepontology search "紧急采购 补单 期限"
 
 ## 文档
 
-[命令行](docs/cli.md) · [MCP 工具](docs/mcp.md) · [建图流程](docs/build.md) · [检索](docs/search.md) · [设计](docs/design.md) · [数据模型](docs/model.md) · [开发](docs/development.md) · [完整报告](docs/report.html)
+[命令行](docs/cli.md) · [按要求建图](docs/customize.md) · [MCP 工具](docs/mcp.md) · [建图流程](docs/build.md) · [检索](docs/search.md) · [设计](docs/design.md) · [数据模型](docs/model.md) · [开发](docs/development.md) · [完整报告](docs/report.html)
 
 ## 许可证
 

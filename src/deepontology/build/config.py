@@ -1,16 +1,18 @@
-"""Build configuration: what to scan and which models to call.
+"""Build configuration: what to scan, what the user wants and which models to call.
 
 One model is enough. ``small`` and ``vision`` fall back to ``default``.
 """
 
 from __future__ import annotations
 
-import os
 import tomllib
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from ..credentials import find_key
+from ..model import SourceRole
 
 Thinking = Literal["off", "low", "high"]
 Role = Literal["default", "small", "vision"]
@@ -42,12 +44,58 @@ class Scan(_Strict):
     ignore: list[str] = []
 
 
+class Guide(_Strict):
+    """What the user wants from the map, in plain words."""
+
+    #: Whose workspace this is and what they do.
+    about: str = Field(default="", max_length=2000)
+    #: Subjects to read more closely.
+    focus: list[str] = Field(default=[], max_length=20)
+    #: Subjects nobody will ask about.
+    skip: list[str] = Field(default=[], max_length=20)
+    #: House meanings of words, for example {"GMV": "含退款，不含运费"}.
+    terms: dict[str, str] = {}
+
+
+Reading = Literal["auto", "full", "search", "ignore"]
+Authority = Literal["official", "draft", "personal", "external", "unknown"]
+
+
+class FileRule(_Strict):
+    """How to treat the files that match a pattern; later rules win field by field."""
+
+    #: .gitignore syntax, one pattern or several.
+    match: list[str] = Field(min_length=1)
+    #: full reads everything closely, search only indexes, ignore leaves the file out.
+    read: Reading = "auto"
+    #: Overrides what the model thinks the file is.
+    type: SourceRole | None = None
+    authority: Authority | None = None
+    #: Facts the file does not tell, such as units or what a row stands for.
+    note: str = Field(default="", max_length=1000)
+    #: False keeps the content away from the model service during a build.
+    send: bool = True
+
+    @field_validator("match", mode="before")
+    @classmethod
+    def _one_or_many(cls, value: object) -> object:
+        return [value] if isinstance(value, str) else value
+
+    @field_validator("match")
+    @classmethod
+    def _positive(cls, value: list[str]) -> list[str]:
+        for pattern in value:
+            if not pattern.strip() or pattern.lstrip().startswith(("!", "#")):
+                raise ValueError(f"unusable pattern {pattern!r}; list files that should match")
+        return value
+
+
 class Model(_Strict):
     """An OpenAI-compatible chat endpoint."""
 
     base_url: str
     model: str
-    #: Name of the environment variable that holds the key, never the key itself.
+    #: Name of the key, in the environment or saved by ``auth set``; never the key itself.
     api_key_env: str = "DEEPSEEK_API_KEY"
     vision: bool = False
     #: Most parallel requests; the build slows down by itself when refused.
@@ -59,10 +107,13 @@ class Model(_Strict):
     thinking_style: Literal["deepseek", "none"] = "deepseek"
 
     def key(self) -> str:
-        """Read the API key from the environment."""
-        value = os.environ.get(self.api_key_env, "")
+        """Read the API key from the environment or the user's saved keys."""
+        value = find_key(self.api_key_env)
         if not value:
-            raise ConfigError(f"请先设置环境变量 {self.api_key_env}")
+            raise ConfigError(
+                f"没有密钥 {self.api_key_env}：运行 deepontology auth set {self.api_key_env}，"
+                "或设置同名的环境变量"
+            )
         return value
 
 
@@ -119,6 +170,8 @@ class Config(_Strict):
     """The whole configuration file."""
 
     scan: Scan = Scan()
+    guide: Guide = Guide()
+    files: list[FileRule] = []
     models: dict[Role, Model] = {}
     tasks: dict[Task, TaskSetting] = {}
     limits: Limits = Limits()

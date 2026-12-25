@@ -80,8 +80,8 @@ Then map your own folder:
 
 ```bash
 cd /path/to/your/workspace
-deepontology init                  # asks for an OpenAI-compatible endpoint, writes .deepontology/
-export DEEPSEEK_API_KEY=...        # keys are only read from the environment
+deepontology init                  # asks for an OpenAI-compatible endpoint and key, writes .deepontology/
+deepontology build --dry-run       # estimates the cost without calling the model
 deepontology build                 # shows an estimate and asks before it spends tokens
 deepontology install claude-code   # or cursor, vscode, gemini, codex
 ```
@@ -90,6 +90,27 @@ Everything stays in `.deepontology/`, your files are never changed, and running 
 
 > [!IMPORTANT]
 > `build` sends file contents to the model endpoint you configure. `build --no-model` works on your machine only (it downloads the embedding model once) and gives you full-text and semantic search without the knowledge graph.
+
+### Let your agent do it
+
+```bash
+deepontology install skill --user   # Claude Code; add --to agents for Codex and others
+```
+
+With the skill installed, tell your agent something like "build a map of this folder, keep the HR files private, I mostly care about approval limits". It writes the settings, reports the expected cost and starts once you agree. You type the key yourself with `deepontology auth set` in your own terminal, so it never enters the conversation.
+
+## Shape the map
+
+```bash
+deepontology config add guide.focus "approval limits"               # read these subjects more closely
+deepontology config set guide.terms.GMV "includes refunds"          # what a word means in your company
+deepontology rule add "regulations/**" --read full                  # read every passage
+deepontology rule add "orders/*.xlsx" --note "amounts in 10,000 CNY"   # facts the file does not state
+deepontology rule add "hr/**" --no-send                             # never send these to the model during a build
+deepontology files                                                  # how each file is treated, and why
+```
+
+Changing a wish repeats only the work it concerns. Wishes decide what is read and how it is understood; they do not loosen the checks, so every statement still needs a quotation from a file. [Details](docs/customize.md)
 
 ## What the agent sees
 
@@ -135,7 +156,7 @@ Four read-only MCP tools, each with the same command on the command line:
 | `get_node` | `deepontology get ID` | All rules, columns, relations and sources of a node |
 | `read` | `deepontology read FILE --sql "SELECT ..."` | Text of a file or a query on a table |
 
-Agents that work in a shell need no MCP: `deepontology install skill` writes a Claude Code skill. Most commands take `--json`, and [exit codes](docs/cli.md) tell an agent what to do next, for example 4 when a person has to approve the cost.
+Agents that work in a shell need no MCP: the skill from `deepontology install skill` teaches them to query, build and maintain a map. Most commands take `--json`, and [exit codes](docs/cli.md) tell an agent what to do next, for example 4 when a person has to approve the cost.
 
 ## For people
 
@@ -150,7 +171,7 @@ Agents that work in a shell need no MCP: `deepontology install skill` writes a C
 
 ## Documentation
 
-[Command line](docs/cli.md) · [MCP tools](docs/mcp.md) · [How the build works](docs/build.md) · [Search](docs/search.md) · [Design](docs/design.md) · [Data model](docs/model.md) · [Development](docs/development.md) · [Full report](docs/report.html) (all in Chinese)
+[Command line](docs/cli.md) · [Shaping the map](docs/customize.md) · [MCP tools](docs/mcp.md) · [How the build works](docs/build.md) · [Search](docs/search.md) · [Design](docs/design.md) · [Data model](docs/model.md) · [Development](docs/development.md) · [Full report](docs/report.html) (all in Chinese)
 
 ## License
 

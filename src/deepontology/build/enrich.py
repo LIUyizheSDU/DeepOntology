@@ -10,7 +10,7 @@ import json
 import time
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Literal
 
@@ -18,10 +18,17 @@ from ..corrections import Corrections
 from ..model import Graph, normalize
 from ..store import Map, compile_graph
 from .assemble import assemble, quality
-from .cards import Domains, make_skeleton, summarize_folders, write_cards
+from .cards import (
+    SKELETON_WISHES,
+    Domains,
+    make_skeleton,
+    summarize_folders,
+    write_cards,
+)
 from .columns import TableResult, explain
 from .config import Config
 from .extract import Extractor, Found, audit_yield, verify
+from .guidance import Wishes, skeleton_wishes
 from .llm import LLM
 from .lookup import Lookup
 from .merge import Merged, merge
@@ -29,13 +36,15 @@ from .pipeline import BuildResult, card_units, evidence_graph, regroup
 from .policies import find_origins
 from .progress import Reporter, amount
 from .relations import decide
-from .schemas import Skeleton
-from .select import AUDIT, POINTED, Batch, Plan, by_domain, plan
+from .schemas import Card, Skeleton
+from .select import AUDIT, POINTED, UNREAD, Batch, Plan, by_domain, file_roles, plan
 from .state import State
 from .vision import transcribe
 from .work import Work
 
-Stage = Literal["groups", "skeleton", "plan", "graph"]
+Stage = Literal["groups", "cards", "skeleton", "plan", "graph"]
+#: Where the build state keeps how closely every file was read.
+READING = "reading"
 #: Entities and domains without knowledge that are searched for again.
 MAX_GAPS = 200
 GAP_PASSAGES = 2
@@ -68,10 +77,12 @@ def _gaps(
     told = {e.domain for e in merged.entities if e.notes}
     out: list[Batch] = []
     spent = 0
+    roles = file_roles(work)
+    closed = {s.id for u, r in roles.items() if r in UNREAD for s in work.of_doc[u]}
     for e in empty[:MAX_GAPS]:
         names = [e.name, *e.aliases.values()]
         hits = 0
-        for seg in lookup.search(" ".join(names[:4]), 6, skip=read):
+        for seg in lookup.search(" ".join(names[:4]), 6, skip=read | closed):
             text = normalize(seg.piece.text)
             if seg.piece.kind == "table" or not any(normalize(n) in text for n in names):
                 continue
@@ -90,6 +101,29 @@ def _gaps(
             if spent + batch.tokens <= left:
                 spent += batch.tokens
                 out.append(batch)
+    return out
+
+
+def _reading(
+    work: Work, result: BuildResult, cards: dict[str, Card], chosen: Plan
+) -> dict[str, dict[str, object]]:
+    """Record for every file how much is read closely, and why not the rest."""
+    read: Counter[str] = Counter()
+    for b in chosen.batches:
+        read[b.uid] += b.tokens
+    out: dict[str, dict[str, object]] = {}
+    for doc in result.documents:
+        card = cards.get(doc.uid)
+        entry: dict[str, object] = {
+            "tokens": sum(p.tokens for p in doc.content.pieces),
+            "read": read[doc.uid],
+            "why": dict(chosen.reasons[doc.uid].most_common(3)) if doc.uid in work.docs else {},
+            "type": card.doc_type if card else "",
+            "authority": card.authority if card else "",
+            "issue": doc.content.issue,
+        }
+        out[doc.path] = entry
+        out.update({path: {"copy_of": doc.path} for path in doc.copies})
     return out
 
 
@@ -114,6 +148,10 @@ async def enrich(
 
     *approve* is asked with the expected tokens before the expensive part starts.
     """
+    if llm.dry:
+        # A dry run must not leave traces in what the real one starts from.
+        documents = [replace(d) for d in result.documents]
+        result = replace(result, documents=documents, groups=list(result.groups))
     report = report or Reporter()
     say = report.say
     clock = time.monotonic()
@@ -138,6 +176,7 @@ async def enrich(
         for counts in llm.usage.values():
             totals.update(counts)
         stats["usage_total"] = dict(totals)
+        stats["open"] = dict(work.open)
         stats["problems"] = dict(Counter(step for step, _ in work.problems))
         done.sections["没有完成或需要留意的事项"] = [f"{s}：{t}" for s, t in work.problems]
         return done
@@ -146,8 +185,9 @@ async def enrich(
         if config.models[config.role("transcribe")].vision:
             stats["pages_read"] = await transcribe(work)
             # Text from images may reveal new copies and series.
-            regroup(result, state)
-            work.groups = list(result.groups)
+            if not llm.dry:
+                regroup(result, state)
+                work.groups = list(result.groups)
         else:
             say("没有配置视觉模型，图片和扫描页保持未解析")
         lap("读图")
@@ -168,10 +208,17 @@ async def enrich(
     cards = await write_cards(work, units)
     stats["cards"] = len(cards)
     lap("资料卡")
+    first = not state.get("skeleton")
+    if until == "cards" or (llm.dry and first):
+        return finish(evidence)
     # Folder summaries only serve to choose the skeleton.
-    choose = refresh_skeleton or not state.get("skeleton")
+    choose = (refresh_skeleton or first) and not llm.dry
     folders = await summarize_folders(work, cards) if choose else []
-    skeleton, fresh = await make_skeleton(work, cards, folders, refresh=refresh_skeleton)
+    skeleton, fresh = await make_skeleton(work, cards, folders, refresh=choose)
+    made_with = state.get(SKELETON_WISHES) or ""
+    if made_with != skeleton_wishes(config):
+        stats["skeleton_outdated"] = True
+        work.problem("骨架", "[guide] 改过，业务域没有重新划分；需要时加 --refresh-skeleton")
     of_file = Domains(work, cards, skeleton).of_file
     stats["skeleton"] = {
         "new": fresh,
@@ -190,8 +237,14 @@ async def enrich(
     searchable = Map(index)
     try:
         lookup = Lookup(work, searchable)
-        extractor = Extractor(work, lookup, skeleton, cards)
-        chosen = plan(work, cards, skeleton, of_file, lookup.cited, extractor.done)
+        wishes = Wishes(config, lookup)
+        for wish in wishes.unmet:
+            work.problem("关注的内容", f"“{wish}”没有找到相关段落，换个说法试试")
+        extractor = Extractor(work, lookup, skeleton, cards, wishes)
+        chosen = plan(work, cards, skeleton, of_file, lookup.cited, extractor.done, wishes)
+        if not llm.dry:
+            reading = _reading(work, result, cards, chosen)
+            state.put(READING, json.dumps(reading, ensure_ascii=False))
         stats["plan"] = {
             "batches": len(chosen.batches),
             "tokens": chosen.tokens(),
@@ -256,6 +309,7 @@ async def enrich(
     done.sections["不同文件规定不一致"] = merged.differences
     done.sections["被新版本取代的说法"] = merged.superseded
     done.sections["引句在原文中找不到，已丢弃"] = [x for f in found for x in f.made_up]
+    done.sections["只是重复用户的说明，没有进入图谱"] = [x for f in found for x in f.repeated]
     done.sections["没有查到的引用或信息"] = sorted(
         {f"{work.docs[f.uid].path}：{x}" for f in found for x in f.unanswered}
     )

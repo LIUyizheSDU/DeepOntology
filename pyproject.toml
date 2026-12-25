@@ -25,6 +25,7 @@ dependencies = [
   "lxml>=5",
   "pathspec>=1",
   "openai>=2",
+  "tomlkit>=0.13",
 ]
 
 [project.optional-dependencies]

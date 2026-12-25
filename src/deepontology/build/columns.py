@@ -10,10 +10,11 @@ from pydantic import BaseModel, ConfigDict
 from ..model import normalize
 from .blocks import Column, Table
 from .extract import known_entities
+from .guidance import about_file
 from .inventory import kind_of
 from .lookup import Lookup
 from .schemas import Card, Skeleton, TableJoin, TableMeaning
-from .select import file_roles
+from .select import UNREAD, file_roles
 from .work import Seg, Work
 
 MAX_COLUMNS = 60
@@ -72,13 +73,10 @@ def families(work: Work, cards: dict[str, Card], cited: dict[str, int]) -> list[
     order = sorted(work.docs, key=lambda u: (u not in cards, work.docs[u].path))
     for uid in order:
         doc = work.docs[uid]
-        if kind_of(doc.path) not in {"table", "data"} or roles.get(uid) in {
-            "内容相同的副本",
-            "旧版本",
-        }:
+        if kind_of(doc.path) not in {"table", "data"} or roles.get(uid) in UNREAD:
             continue
         card = cards.get(uid)
-        if card and card.authority == "external":
+        if card and card.authority == "external" and doc.treatment.read != "full":
             continue
         for table in doc.content.tables:
             named = [c for c in table.columns if not c.name.startswith("第")]
@@ -179,7 +177,9 @@ async def explain(
         structure = _structure(table)
         sample = clip_lines(family.seg.piece.text, 2500) if family.seg else ""
         formulas = [f"{c.name}：{c.formula}" for c in table.columns if c.formula]
-        key = work.key("table", TableMeaning, [uid, structure, sample, *formulas])
+        told = about_file(work.config, structure, work.docs[uid].treatment.note)
+        parts = [uid, structure, sample, *formulas]
+        key = work.key("table", TableMeaning, [*parts, told] if told else parts)
         meaning = work.recall(key, TableMeaning)
         if meaning is None:
             card = cards.get(uid)
@@ -200,7 +200,7 @@ async def explain(
                 "补充材料": "",
             }
             for turn in range(ROUNDS + 1):
-                meaning = await work.llm.run("table", sections, TableMeaning)
+                meaning = await work.llm.run("table", sections, TableMeaning, wishes=told)
                 fresh = []
                 for need in meaning.needs if turn < ROUNDS else []:
                     segs, facts = lookup.fulfil(need, uid, {})

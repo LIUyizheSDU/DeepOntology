@@ -10,7 +10,9 @@ from typing import Any
 
 import pytest
 
+from deepontology.cli import main
 from deepontology.model import Graph
+from deepontology.project import MAP_VARIABLE
 from deepontology.store import Map, compile_graph
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "procurement"
@@ -52,3 +54,26 @@ def m(map_path: Path) -> Iterator[Map]:
     opened = Map(map_path)
     yield opened
     opened.close()
+
+
+@pytest.fixture(autouse=True)
+def own_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep the saved keys of whoever runs the tests out of them."""
+    monkeypatch.setenv("DEEPONTOLOGY_HOME", str(tmp_path / "user"))
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+
+
+@pytest.fixture
+def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A small workspace with a map made without a model; the current folder is inside it."""
+    monkeypatch.delenv(MAP_VARIABLE, raising=False)
+    root = tmp_path / "work"
+    (root / "制度").mkdir(parents=True)
+    (root / "制度" / "采购办法.md").write_text(
+        "# 采购办法\n\n## 审批\n\n超过 5 万元的采购由总经理审批。\n", encoding="utf-8"
+    )
+    monkeypatch.chdir(root)
+    assert main(["init", "--no-model"]) == 0
+    assert main(["build", "--no-vector", "--jobs", "1"]) == 0
+    monkeypatch.chdir(root / "制度")
+    return root

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+from collections import Counter
 from collections.abc import Awaitable, Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -13,7 +14,7 @@ from pydantic import BaseModel, ValidationError
 
 from .config import Config, ConfigError, Task
 from .grouping import Group
-from .llm import LLM, LLMError
+from .llm import LLM, LLMError, NotAsked
 from .pipeline import Document
 from .progress import Reporter
 from .segment import Piece, segment_ids
@@ -42,6 +43,11 @@ class Seg:
     piece: Piece
 
     @property
+    def text(self) -> str:
+        """Return the text of the segment."""
+        return self.piece.text
+
+    @property
     def label(self) -> str:
         """Return heading path and title without repeating the title."""
         path = list(self.piece.heading_path)
@@ -67,12 +73,17 @@ class Work:
         self.state = state
         self.config = config
         self.llm = llm
-        self.docs = {d.uid: d for d in documents}
+        #: Everything a prompt can be made of. Files that must not be sent are not in it.
+        self.docs = {d.uid: d for d in documents if d.treatment.send}
+        self.all_paths = [d.path for d in documents]
+        self.private_notes = {d.path: d.treatment.note for d in documents if not d.treatment.send}
         self.groups = list(groups)
         self.report = report or Reporter()
         self.say = self.report.say
         #: Work that failed or was left out, by step, for the report.
         self.problems: list[tuple[str, str]] = []
+        #: Units of work a dry run found to be open, by step.
+        self.open: Counter[str] = Counter()
         self.of_doc: dict[str, list[Seg]] = {}
         self.segs: dict[str, Seg] = {}
         self.index()
@@ -127,6 +138,9 @@ class Work:
             nonlocal done, failed
             try:
                 return await run(item)
+            except NotAsked:
+                self.open[step] += 1
+                return None
             except (LLMError, OpenAIError) as error:
                 failed += 1
                 reason = str(error).split("\n")[0][:200]

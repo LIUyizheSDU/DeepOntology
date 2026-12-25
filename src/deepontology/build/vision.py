@@ -12,6 +12,7 @@ from ..text import clip
 from .blocks import Block, Parsed
 from .content import features
 from .inventory import kind_of
+from .llm import NotAsked
 from .parsers import office_convert, sniff
 from .pipeline import Document
 from .schemas import PageBlock, PageText
@@ -163,6 +164,8 @@ async def transcribe(work: Work) -> int:
         known = work.recall(key, PageText)
         if known is not None:
             return known
+        if work.llm.dry:
+            raise NotAsked("transcribe")
         try:
             images = render(work.root / doc.path, page.number)
         except Exception as error:  # noqa: BLE001 - image libraries raise anything

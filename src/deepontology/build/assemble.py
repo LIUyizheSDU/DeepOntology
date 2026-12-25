@@ -102,7 +102,7 @@ class Exporter:
     def __init__(self, work: Work, cards: dict[str, Card]) -> None:
         self.work = work
         self.cards = cards
-        self.paths = [d.path for d in work.docs.values()]
+        self.paths = work.all_paths
         self.used: set[str] = set()
 
     def _refs(self, refs: list[Ref]) -> list[EvidenceRef]:
@@ -265,12 +265,19 @@ def assemble(
     by_path = {d.path: uid for uid, d in work.docs.items()}
     sources = []
     for s in evidence.sources:
-        uid = by_path[s.path]
+        uid = by_path.get(s.path)
+        if uid is None:
+            # Kept away from the model: found by search and read, but not described.
+            note = work.private_notes.get(s.path, "")
+            sources.append(s.model_copy(update={"summary": f"用户说明：{note}"}) if note else s)
+            continue
         card = cards.get(uid)
         home = of_file.get(uid, "")
         summary = card.purpose if card else ""
         if uid in excerpts:
             summary = f"{summary}（节选，完整内容见 {excerpts[uid]}）".strip()
+        if work.docs[uid].treatment.note:
+            summary = f"{summary}（用户说明：{work.docs[uid].treatment.note}）".strip()
         sources.append(
             s.model_copy(
                 update={

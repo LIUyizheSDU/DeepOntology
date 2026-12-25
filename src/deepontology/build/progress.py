@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import json
+import os
 import shutil
 import sys
 import time
 import unicodedata
-from typing import TextIO
+from pathlib import Path
+from typing import Any, TextIO
 
 
 def amount(tokens: int) -> str:
@@ -108,3 +111,53 @@ def reporter(stream: TextIO | None = None) -> Reporter:
     """Choose by where the output goes."""
     stream = stream or sys.stderr
     return TerminalReporter(stream) if stream.isatty() else LineReporter(stream)
+
+
+class Recorder(Reporter):
+    """Passes everything on and keeps the latest state in a file, for ``status``."""
+
+    #: Seconds between two writes while requests are running.
+    pause = 1.0
+
+    def __init__(self, inner: Reporter, path: Path) -> None:
+        self.inner = inner
+        self.path = path
+        self.every = inner.every if inner.every < 5 else 5.0
+        self._written = 0.0
+        self._told = 0.0
+        self.data: dict[str, Any] = {
+            "pid": os.getpid(),
+            "state": "running",
+            "started": round(time.time()),
+            "step": "",
+            "done": 0,
+            "total": 0,
+            "tokens": 0,
+            "message": "",
+        }
+        self.write()
+
+    def write(self, **changes: Any) -> None:
+        """Replace the file in one step."""
+        self.data.update(changes, updated=round(time.time()))
+        part = self.path.with_suffix(".part")
+        part.write_text(json.dumps(self.data, ensure_ascii=False), encoding="utf-8")
+        os.replace(part, self.path)
+        self._written = time.monotonic()
+
+    def say(self, line: str) -> None:
+        self.inner.say(line)
+        self.write(message=line)
+
+    def tick(self, step: str, done: int, total: int, tokens: int, trouble: str = "") -> None:
+        now = time.monotonic()
+        if now - self._told >= self.inner.every:
+            self._told = now
+            self.inner.tick(step, done, total, tokens, trouble)
+        if now - self._written >= self.pause:
+            self.write(step=step, done=done, total=total, tokens=tokens)
+
+    def step(self, name: str, seconds: float, tokens: int) -> None:
+        self.inner.step(name, seconds, tokens)
+        # The next step has not said anything yet.
+        self.write(step="", done=0, total=0, tokens=tokens)

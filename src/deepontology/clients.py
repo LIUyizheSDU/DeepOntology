@@ -6,41 +6,15 @@ import json
 import sys
 import tomllib
 from dataclasses import dataclass
+from importlib import resources
 from pathlib import Path
 from typing import Any
 
 from .project import CliError
 
 NAME = "deepontology"
-SKILL = Path(".claude/skills/deepontology/SKILL.md")
-
-SKILL_TEXT = """\
----
-name: deepontology
-description: 查询本工作区的知识图谱。任务需要查文件、找规定、口径、流程或数据位置时，\
-先用它确定要看哪些文件，再动手。
----
-
-# 查询工作区图谱
-
-在工作区内任何目录运行，不用指定图谱位置。都是只读命令，不调用模型，不产生费用。
-
-```bash
-deepontology overview "完整的任务描述"      # 第一步：列出可能要用的文件夹、文件、注意事项和节点
-deepontology search "请购单 审批权限"        # 查一个具体问题，几个关键词即可
-deepontology get 节点ID --about "审批"       # 看一个节点的全部规定、数据列、关系和来源
-deepontology read 制度/采购管理办法.docx     # 读文件：Word、PDF、PPT、表格、扫描件都可以
-deepontology read 数据/申请.xlsx --sql "SELECT 部门, SUM(金额) FROM t1 GROUP BY 部门"
-```
-
-- 任务很长时用标准输入：`deepontology overview - < task.txt`。
-- 需要程序处理时加 `--json`（`overview`、`search`、`get`、`status`）。
-- 标着“待确认”或“有争议”的条目要对照原文，其余已核对过原文。
-- 提示没有直接对应的内容时，不要反复换说法重搜。
-- 退出码：0 成功，1 出错，2 参数不对，3 还没有图谱，4 需要用户确认花费。
-
-以下操作先征得用户同意：`deepontology build` 会调用模型并产生费用；`deepontology fix` 会修改图谱。
-"""
+#: Where agents look for skills, inside a project or the home folder.
+SKILL_FOLDERS = {"claude": ".claude/skills", "agents": ".agents/skills"}
 
 
 @dataclass(frozen=True)
@@ -117,9 +91,21 @@ def install(client: Client, folder: Path, map_path: Path) -> Path:
     return path
 
 
-def install_skill(folder: Path) -> Path:
-    """Write the skill that lets an agent use the command line without MCP."""
-    path = folder / SKILL
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(SKILL_TEXT, encoding="utf-8")
-    return path
+def skill_files() -> dict[str, str]:
+    """Return the files of the skill by their path inside its folder."""
+    root = resources.files(__package__) / "skill"
+    out = {"SKILL.md": (root / "SKILL.md").read_text(encoding="utf-8")}
+    for item in sorted((root / "references").iterdir(), key=lambda x: x.name):
+        if item.name.endswith(".md"):
+            out[f"references/{item.name}"] = item.read_text(encoding="utf-8")
+    return out
+
+
+def install_skill(folder: Path, kind: str = "claude") -> Path:
+    """Write the skill that teaches an agent to build, query and maintain a map."""
+    target = folder / SKILL_FOLDERS[kind] / NAME
+    for name, text in skill_files().items():
+        path = target / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    return target

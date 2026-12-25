@@ -22,6 +22,7 @@ from ..model import Graph, Segment, Source, SourceRole, Workspace
 from .config import Config
 from .content import Content, read_job
 from .grouping import Group, Item, find_groups, keep_ids, unlikely_original
+from .guidance import FileRules, Treatment
 from .inventory import file_hash, kind_of, scan
 from .segment import segment_ids
 from .state import FileRow, State, content_key, new_uid
@@ -62,6 +63,8 @@ class Document:
     key: str
     mtime_ns: int
     content: Content
+    #: What the user's rules say about it.
+    treatment: Treatment = field(default_factory=Treatment)
 
 
 @dataclass
@@ -93,10 +96,14 @@ def take_inventory(
     changes = Changes()
     excluded: Counter[str] = Counter()
     rows: list[FileRow] = []
+    rules = FileRules(config.files)
     for found in scan(root, config.scan.ignore):
-        if found.reason:
-            excluded[found.reason] += 1
-            rows.append(FileRow(found.path, "", found.size, found.mtime_ns, "", found.reason))
+        reason = found.reason
+        if not reason and rules.of(found.path).read == "ignore":
+            reason = "按规则忽略"
+        if reason:
+            excluded[reason] += 1
+            rows.append(FileRow(found.path, "", found.size, found.mtime_ns, "", reason))
             continue
         old = before.get(found.path)
         same = old and old.sha256 and (old.size, old.mtime_ns) == (found.size, found.mtime_ns)
@@ -168,8 +175,14 @@ def _parse_all(
 
     try:
         with ProcessPoolExecutor(workers, mp_context=context) as pool:
-            for future in as_completed([pool.submit(read_job, job) for job in jobs]):
-                save(*future.result())
+            try:
+                for future in as_completed([pool.submit(read_job, job) for job in jobs]):
+                    save(*future.result())
+            except KeyboardInterrupt:
+                # Otherwise leaving the pool would first parse everything that waits.
+                pool.shutdown(wait=False, cancel_futures=True)
+                state.db.commit()
+                raise
     except BrokenProcessPool:
         progress("有文件使解析进程崩溃，改为逐个隔离解析")
     for job in jobs:
@@ -223,8 +236,17 @@ def build(
         count = workers or min(16, os.cpu_count() or 1)
         _parse_all(root, list(jobs.values()), state, max(1, min(count, len(jobs))), progress)
 
+    rules = FileRules(config.files)
     documents = [
-        Document(uid, main.path, copies, key, main.mtime_ns, state.content(key))
+        Document(
+            uid,
+            main.path,
+            copies,
+            key,
+            main.mtime_ns,
+            state.content(key),
+            rules.of_all([main.path, *copies]),
+        )
         for uid, main, copies, key in sorted(chosen, key=lambda c: c[1].path)
     ]
     progress("正在识别成套文件和版本")
@@ -236,8 +258,15 @@ def build(
 
 
 def regroup(result: BuildResult, state: State) -> None:
-    """Propose groups from the current contents and store them with the files."""
-    items = [Item(d.uid, d.path, d.content.features, d.mtime_ns) for d in result.documents]
+    """Propose groups from the current contents and store them with the files.
+
+    Files that must not be sent stay out: judging a group shows its members to the model.
+    """
+    items = [
+        Item(d.uid, d.path, d.content.features, d.mtime_ns)
+        for d in result.documents
+        if d.treatment.send
+    ]
     result.groups = find_groups(items)
     keep_ids(result.groups, {g.id: (g.kind, set(g.members)) for g in state.groups()})
     state.commit_build(result.files, result.groups)
@@ -306,7 +335,11 @@ def card_units(result: BuildResult) -> list[str]:
             covered.update(m for m in group.members if m != first)
         elif group.kind == "same_content" and group.sure:
             covered.update(m for m in group.members if m != group.current)
-    return [d.uid for d in result.documents if d.uid not in covered and d.content.pieces]
+    return [
+        d.uid
+        for d in result.documents
+        if d.uid not in covered and d.content.pieces and d.treatment.send
+    ]
 
 
 def summary(result: BuildResult) -> dict[str, object]:
@@ -332,6 +365,7 @@ def summary(result: BuildResult) -> dict[str, object]:
         "segment_tokens_max": sizes[-1] if sizes else 0,
         "groups": dict(kinds),
         "files_in_series": sum(len(g.members) for g in result.groups if g.kind == "series"),
+        "not_sent": sum(not d.treatment.send for d in documents),
         "groups_to_check": sum(not g.sure for g in result.groups),
         "card_units": len(card_units(result)),
     }

@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict
 
 from ..model import EdgeCategory, NoteType, normalize
 from ..text import clip, estimate_tokens
+from .guidance import Wishes, repeats_the_user
 from .inventory import kind_of
 from .lookup import Lookup
 from .quotes import missing_numbers, place_quote, uncited, widen
@@ -96,6 +97,8 @@ class Found(BaseModel):
     claims: list[Claim] = []
     #: Claims whose quotes are not in the source.
     made_up: list[str] = []
+    #: Claims that only repeat what the user said about the file.
+    repeated: list[str] = []
     #: Requests the program could not answer.
     unanswered: list[str] = []
 
@@ -182,7 +185,7 @@ def _owner(note: NewNote) -> tuple[str, str, str]:
     return note.owner.node.strip(), "", ""
 
 
-def _collect(answer: Extraction, names: dict[str, Seg], found: Found) -> None:
+def _collect(answer: Extraction, names: dict[str, Seg], found: Found, told: str = "") -> None:
     """Move an answer into *found*, keeping only claims with real quotes."""
     segments = {s.id: s for s in names.values()}
     for node in answer.nodes:
@@ -215,6 +218,9 @@ def _collect(answer: Extraction, names: dict[str, Seg], found: Found) -> None:
         if not claim.evidence:
             found.made_up.append(clip(claim.sentence(), 160))
             continue
+        if claim.type and repeats_the_user(claim.text, [r.quote for r in claim.evidence], told):
+            found.repeated.append(clip(claim.sentence(), 160))
+            continue
         _check_numbers(claim, segments)
         found.claims.append(claim)
 
@@ -234,16 +240,30 @@ class Extractor:
     """Run batches with program-side lookups between the rounds."""
 
     def __init__(
-        self, work: Work, lookup: Lookup, skeleton: Skeleton, cards: dict[str, Card]
+        self,
+        work: Work,
+        lookup: Lookup,
+        skeleton: Skeleton,
+        cards: dict[str, Card],
+        wishes: Wishes | None = None,
     ) -> None:
         self.work = work
         self.lookup = lookup
         self.skeleton = skeleton
         self.cards = cards
+        self.wishes = wishes or Wishes(work.config)
+
+    def told(self, batch: Batch) -> str:
+        """Return the wishes that concern a batch."""
+        note = self.work.docs[batch.uid].treatment.note
+        text = "\n".join(s.piece.text for s in batch.segs)
+        return self.wishes.of([s.id for s in batch.segs], text, note)
 
     def key(self, batch: Batch) -> str:
-        """Identify a batch by its file and its text."""
+        """Identify a batch by its file, its text and the wishes about it."""
         parts = [batch.uid, *(s.piece.text for s in batch.segs)]
+        told = self.told(batch)
+        parts += [told] if told else []
         return self.work.key("extract", Extraction, parts)
 
     def done(self, batch: Batch) -> bool:
@@ -274,9 +294,10 @@ class Extractor:
             "补充材料": "\n\n".join(extra),
         }
         found = Found(uid=batch.uid, tier=batch.tier, tokens=batch.tokens)
+        told_by_user = self.told(batch)
         for turn in range(ROUNDS + 1):
-            answer = await work.llm.run("extract", sections, Extraction)
-            _collect(answer, names, found)
+            answer = await work.llm.run("extract", sections, Extraction, wishes=told_by_user)
+            _collect(answer, names, found, told_by_user)
             left = [] if turn == ROUNDS else self.uncited(batch, card, found)
             if turn == ROUNDS or not (answer.needs or left):
                 found.unanswered += [clip(n.query, 100) for n in answer.needs]

@@ -16,8 +16,9 @@ from pydantic import BaseModel
 
 from deepontology.build.assemble import Exporter
 from deepontology.build.config import Config, Limits, Task
-from deepontology.build.enrich import Enriched, Stage, enrich
+from deepontology.build.enrich import READING, Enriched, Stage, enrich
 from deepontology.build.grouping import Group
+from deepontology.build.guidance import repeats_the_user
 from deepontology.build.llm import LLM, LLMError
 from deepontology.build.pipeline import build
 from deepontology.build.relations import apply
@@ -55,6 +56,7 @@ class Scripted(LLM):
         super().__init__(CONFIG, state)
         self.calls: Counter[str] = Counter()
         self.seen: dict[str, list[str]] = {}
+        self.wishes: dict[str, list[str]] = {}
         self.fail: set[str] = set()
         self.merge_as = "same"
 
@@ -66,8 +68,10 @@ class Scripted(LLM):
         *,
         images: Sequence[tuple[str, bytes]] = (),
         accept: Callable[[T], str] | None = None,
+        wishes: str = "",
     ) -> T:
         self.calls[task] += 1
+        self.wishes.setdefault(task, []).append(wishes)
         text = "\n".join(material.values())
         self.seen.setdefault(task, []).append(text)
         if task in self.fail:
@@ -190,9 +194,17 @@ def state(tmp_path: Path) -> Iterator[State]:
     opened.close()
 
 
-def run(root: Path, state: State, llm: LLM, until: Stage = "graph") -> Enriched:
-    result = build(root, state, CONFIG, workers=1)
-    return asyncio.run(enrich(root, state, CONFIG, llm, result, "示例", until=until))
+def run(
+    root: Path, state: State, llm: LLM, until: Stage = "graph", config: Config = CONFIG
+) -> Enriched:
+    result = build(root, state, config, workers=1)
+    llm.config = config
+    return asyncio.run(enrich(root, state, config, llm, result, "示例", until=until))
+
+
+def wanting(**extra: Any) -> Config:
+    """The usual configuration with wishes of a user."""
+    return Config.model_validate({**CONFIG.model_dump(exclude_unset=True), **extra})
 
 
 def named(graph: Graph, name: str) -> Any:
@@ -303,6 +315,98 @@ def test_stopping_early(root: Path, state: State) -> None:
     assert done.stats["plan"]["tokens"] > 0 and not llm.calls["extract"]  # type: ignore[index]
 
 
+def test_wishes_repeat_only_the_work_they_concern(root: Path, state: State) -> None:
+    text = "# 市场报告\n\n本季度天气转冷，灯具的销量有所回升，下季度预计保持平稳，不需要调整。\n"
+    (root / "报告.md").write_text(text, encoding="utf-8")
+    run(root, state, Scripted(state))
+    guide = {"terms": {"验收": "指入库前的质检"}, "focus": ["灯具销量"], "about": "灯具公司"}
+    llm = Scripted(state)
+    done = run(root, state, llm, config=wanting(guide=guide))
+    assert not llm.calls["card"] and not llm.calls["table"] and not llm.calls["skeleton"]
+    told = [w for w in llm.wishes["extract"] if w]
+    assert any("验收" in w and "质检" in w for w in told)
+    assert any("灯具销量" in w for w in told) and not any("灯具公司" in w for w in told)
+    assert any("灯具的销量有所回升" in seen for seen in llm.seen["extract"])
+    assert not any(llm.wishes.get("verify", [])), "checking never sees the wishes"
+    assert done.stats["skeleton_outdated"]
+    again = Scripted(state)
+    run(root, state, again, config=wanting(guide=guide))
+    assert not again.calls
+
+
+def test_remarks_of_the_user_are_no_evidence() -> None:
+    told = "关于这份文件：一行是一笔付款；同一合同分期付款时有多行，不能按合同号去重"
+    row = "FK2025001 | HT2025001 | 2025-03-14 | 预付款 | 8880.0"
+    assert repeats_the_user("同一合同分期付款时有多行，不能按合同编号去重", [row], told)
+    rule = "同一合同分期付款的，不能按合同号去重。"
+    assert not repeats_the_user("分期付款不能按合同号去重", [rule], told), "the file says so too"
+    assert not repeats_the_user("预付款不超过合同金额的三成", [row], told)
+
+
+def test_private_files_never_reach_the_model(root: Path, state: State, tmp_path: Path) -> None:
+    secret = "超过 8 万元的奖金必须由董事长审批"
+    (root / "人事").mkdir()
+    (root / "人事" / "奖金制度.md").write_text(f"# 奖金\n\n{secret}。\n", encoding="utf-8")
+    (root / "人事" / "奖金制度2.md").write_text(f"# 奖金\n\n{secret}！\n", encoding="utf-8")
+    # The second rule adds a remark and must not undo the first.
+    rules = [{"match": "人事/", "send": False}, {"match": "*.md", "note": "正式文件"}]
+    llm = Scripted(state)
+    graph = run(root, state, llm, config=wanting(files=rules)).graph
+    sent = "\n".join(t for texts in [*llm.seen.values(), *llm.wishes.values()] for t in texts)
+    assert "采购" in sent
+    assert "董事长" not in sent and "奖金" not in sent and "人事" not in sent
+    compile_graph(graph, root, tmp_path / "map.sqlite")
+    m = Map(tmp_path / "map.sqlite", root)
+    try:
+        assert "董事长" in run_search(m, "奖金审批")
+    finally:
+        m.close()
+
+
+def test_a_private_copy_protects_its_twin(root: Path, state: State) -> None:
+    (root / "人事").mkdir()
+    text = (root / "制度" / "采购管理办法_v2.md").read_text(encoding="utf-8")
+    (root / "人事" / "副本.md").write_text(text, encoding="utf-8")
+    llm = Scripted(state)
+    run(root, state, llm, config=wanting(files=[{"match": "人事/", "send": False}]))
+    assert not any("5 万元" in t for texts in llm.seen.values() for t in texts)
+
+
+def test_rules_decide_how_closely_files_are_read(root: Path, state: State) -> None:
+    text = "# 闲谈\n\n今天大家聊了聊办公室的绿植和窗帘的颜色，没有别的事情需要记录下来。\n"
+    (root / "闲谈.md").write_text(text, encoding="utf-8")
+    rules = [
+        {"match": "闲谈.md", "read": "full", "note": "这是装修要求"},
+        {"match": "制度/", "read": "search"},
+        {"match": "*.csv", "read": "ignore"},
+    ]
+    llm = Scripted(state)
+    done = run(root, state, llm, config=wanting(files=rules))
+    texts = "\n".join(llm.seen["extract"])
+    assert "绿植" in texts and "总经理" not in texts and not llm.calls["table"]
+    assert "装修要求" in llm.wishes["extract"][0] and "装修要求" in "".join(llm.wishes["card"])
+    about = {s.path: s.summary for s in done.graph.sources}
+    assert "用户说明：这是装修要求" in about["闲谈.md"]
+    reading = json.loads(state.get(READING) or "")
+    assert reading["闲谈.md"]["read"] == reading["闲谈.md"]["tokens"] > 0
+    assert "按规则只供搜索" in reading["制度/采购管理办法_v2.md"]["why"]
+    assert all(s.path != "申请.csv" for s in done.graph.sources)
+
+
+def test_a_dry_run_asks_nothing_and_predicts_the_plan(root: Path, state: State) -> None:
+    class Silent(LLM):
+        def _client(self, *_: Any) -> Any:
+            raise AssertionError("asked")
+
+    dry = Silent(CONFIG, state, dry=True)
+    before = run(root, state, dry, "plan").stats
+    assert before["open"] == {"判断文件关系": 1, "资料卡": 3} and "to_read" not in before
+    run(root, state, Scripted(state), "skeleton")
+    seen = run(root, state, dry, "plan").stats
+    planned = cast(Any, run(root, state, Scripted(state), "plan").stats["to_read"])
+    assert not seen["open"] and seen["to_read"] == planned and planned["tokens"] > 0
+
+
 def test_answers_about_groups() -> None:
     names = {"F1": "a", "F2": "b", "F3": "c"}
     group = Group("sg_1", "series", ["a", "b", "c"], "", representatives=["a", "b", "c"])
@@ -329,7 +433,7 @@ def test_series_members_are_named_when_no_pattern_fits() -> None:
     paths = [f"看板/{x}看板.csv" for x in ("1月", "2月", "Q1", "Q2")]
     docs = {str(i): SimpleNamespace(path=p) for i, p in enumerate(paths)}
     group = Group("sg_1", "series", list(docs), "", uniform=True)
-    out = Exporter(cast(Any, SimpleNamespace(docs=docs, groups=[group])), {})
+    out = Exporter(cast(Any, SimpleNamespace(docs=docs, groups=[group], all_paths=paths)), {})
     entity = SimpleNamespace(files=Counter({"0": 1}))
     found = out.files(cast(Any, entity))
     assert [f.path for f in found] == sorted(paths) and "共 4 份" in found[0].note

@@ -9,20 +9,21 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sqlite3
 import sys
 import webbrowser
 from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, get_args
 
 from pydantic import ValidationError
 
-from . import __version__, manage
+from . import __version__, manage, settings
 from .corrections import KINDS, PAIRS
 from .manage import LABELS, dump, say
-from .model import Graph
-from .project import FAILED, FOLDER, CliError, find_map
+from .model import Graph, SourceRole
+from .project import FAILED, FOLDER, USAGE, CliError, find_map, find_project
 
 if TYPE_CHECKING:
     from .embed import Embedder, VectorIndex
@@ -31,11 +32,14 @@ if TYPE_CHECKING:
 EPILOG = """\
 常用流程：
   deepontology demo                 不用密钥，先看示例
+  deepontology auth set deepseek    保存密钥，输入时不显示
   cd 工作区 && deepontology init    生成配置
+  deepontology build --dry-run      看预计花费，不调用模型
   deepontology build                建图；以后重新运行只处理变化
   deepontology install claude-code  接入 agent
   deepontology overview "任务描述"   在终端里查询
 
+每个命令前都可以加 -C 路径，表示在那个工作区里运行。
 退出码：0 成功，1 出错，2 参数不对，3 还没有图谱，4 需要确认花费
 """
 
@@ -132,16 +136,18 @@ def _get(args: argparse.Namespace) -> int:
     from .views import get_view
 
     m = _open(args)
-    ident = m.former.get(args.id, args.id)
+    # Agents write several IDs with commas, as in the MCP tool, or with spaces.
+    ids = [i for i in re.split(r"[,，\s]+", " ".join(args.ids)) if i]
     if args.json:
-        found = item(m, ident)
-        if found is None:
-            raise CliError(f"没有这个节点、关系或文件：{args.id}", "用 deepontology search 查找")
-        dump(found)
+        found = [item(m, m.former.get(i, i)) for i in ids]
+        for ident, one in zip(ids, found, strict=True):
+            if one is None:
+                raise CliError(f"没有这个节点、关系或文件：{ident}", "用 deepontology search 查找")
+        dump(found[0] if len(found) == 1 else found)
         return 0
-    print(get_view(m, args.id, args.with_text, about=args.about), end="")
-    many = "," in args.id or "，" in args.id
-    return 0 if many or m.kind_of(ident) else FAILED
+    print(get_view(m, ",".join(ids), args.with_text, about=args.about), end="")
+    known = [i for i in ids if m.kind_of(m.former.get(i, i))]
+    return 0 if known else FAILED
 
 
 def _read(args: argparse.Namespace) -> int:
@@ -214,19 +220,23 @@ def _demo(args: argparse.Namespace) -> int:
 
 
 def _install(args: argparse.Namespace) -> int:
-    from .clients import CLIENTS, SKILL_TEXT, install, install_skill, snippet
+    from .clients import CLIENTS, install, install_skill, skill_files, snippet
 
     if args.client is None:
         for c in CLIENTS.values():
             print(f"{c.key:<13}{c.title}：写入 {c.path}")
-        print(f"{'skill':<13}教 agent 直接用命令行，不接 MCP：写入 .claude/skills/")
+        print(f"{'skill':<13}教 agent 建图、查询和维护：写入 .claude/skills/")
+        say("Codex 等读取 .agents/skills/ 的客户端，加 --to agents")
         return 0
     if args.client == "skill":
         if args.print:
-            print(SKILL_TEXT, end="")
+            print(skill_files()["SKILL.md"], end="")
             return 0
-        path = find_map(args.map)
-        done = install_skill(args.dir or _home(path))
+        # Useful before there is a map: the skill also explains how to make one.
+        project = find_project(Path.cwd())
+        here = Path.home() if args.user else project.root if project else Path.cwd()
+        done = install_skill(args.dir or here, args.to)
+        say("agent 重新启动后会读到它")
     else:
         client = CLIENTS[args.client]
         path = find_map(args.map)
@@ -311,6 +321,7 @@ def _parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--version", action="version", version=f"deepontology {__version__}")
+    parser.add_argument("-C", dest="folder", type=Path, metavar="路径", help="先进入这个工作区")
     sub = parser.add_subparsers(dest="command", required=True, metavar="命令")
 
     def command(name: str, run: Callable[[argparse.Namespace], int], text: str) -> Any:
@@ -340,9 +351,12 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("workspace", type=Path, nargs="?", default=Path("."))
     p.add_argument("--base-url", help="兼容 OpenAI 的接口地址，默认 DeepSeek")
     p.add_argument("--model", help="模型名称")
-    p.add_argument("--api-key-env", default="DEEPSEEK_API_KEY", help="存放密钥的环境变量名")
+    p.add_argument("--api-key-env", default="DEEPSEEK_API_KEY", help="密钥的名称，不是密钥本身")
     p.add_argument("--vision", action="store_true", help="模型能读图片")
     p.add_argument("--no-model", action="store_true", help="不配置模型，只用全文索引")
+    p.add_argument("--about", default="", help="用一两句话说明这个工作区")
+    p.add_argument("--focus", action="append", default=[], help="特别关心的内容，可以写多次")
+    p.add_argument("--skip", action="append", default=[], help="不需要的内容，可以写多次")
     p.add_argument("--force", action="store_true", help="重写已有配置")
     with_json(p)
 
@@ -352,10 +366,13 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--max-tokens", type=int, metavar="N", help="预计超过 N 个 token 就停下")
     p.add_argument("--no-model", action="store_true", help="不调用模型，只建全文索引")
     p.add_argument("--no-vector", action="store_true", help="不计算语义检索的向量")
+    p.add_argument("--dry-run", action="store_true", help="估算花费和工作量，不调用模型")
+    p.add_argument("--detach", action="store_true", help="在后台运行，用 status 看进度")
+    p.add_argument("--stop", action="store_true", help="停止正在运行的构建，已完成的保留")
     p.add_argument("--plan", action="store_true", help="只看文件有哪些变化")
     p.add_argument(
         "--until",
-        choices=["groups", "skeleton", "plan", "graph"],
+        choices=["groups", "cards", "skeleton", "plan", "graph"],
         default="graph",
         help="做到某一步停下，检查结果或花费",
     )
@@ -365,6 +382,71 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--jobs", type=int, help="解析文件的进程数")
     p.add_argument("--rehash", action="store_true", help="重新核对所有文件的内容")
     p.add_argument("--refresh-skeleton", action="store_true", help="重新确定业务域和核心实体")
+    with_json(p)
+
+    p = command("auth", settings.auth, "保存模型服务的密钥，所有工作区共用")
+    actions = p.add_subparsers(dest="action", required=True, metavar="操作")
+    q = actions.add_parser("set", help="保存密钥；输入时不显示")
+    q.add_argument("name", nargs="?", help="名称，例如 deepseek；默认用当前工作区配置里的")
+    q.add_argument("--from-file", type=Path, metavar="文件", help="从文件读取")
+    q.add_argument("--stdin", action="store_true", help="从标准输入读取")
+    with_json(q)
+    q = actions.add_parser("list", help="有哪些密钥，来自哪里；不显示内容")
+    with_json(q)
+    q = actions.add_parser("remove", help="删除保存的密钥")
+    q.add_argument("name")
+    with_json(q)
+
+    p = command("config", settings.config, "查看或修改工作区的配置")
+    actions = p.add_subparsers(dest="action", required=True, metavar="操作")
+    with_json(actions.add_parser("list", help="列出全部选项"))
+    actions.add_parser("path", help="配置文件在哪里")
+    q = actions.add_parser("get", help="查看一项")
+    q.add_argument("key", metavar="名称")
+    q = actions.add_parser("set", help="修改一项或几项")
+    q.add_argument("pairs", nargs="+", metavar="名称 值")
+    with_json(q)
+    q = actions.add_parser("add", help="往列表里加内容，例如 add guide.focus 审批权限")
+    q.add_argument("key", metavar="名称")
+    q.add_argument("values", nargs="+", metavar="值")
+    with_json(q)
+    q = actions.add_parser("unset", help="恢复默认；写上值时只从列表里去掉它")
+    q.add_argument("key", metavar="名称")
+    q.add_argument("values", nargs="*", metavar="值")
+    with_json(q)
+
+    p = command("rule", settings.rule, "指定某些文件怎么处理，重新建图后生效")
+    actions = p.add_subparsers(dest="action", required=True, metavar="操作")
+    with_json(actions.add_parser("list", help="列出规则和匹配的文件数"))
+    q = actions.add_parser("add", help="添加规则；后面的规则优先")
+    q.add_argument("match", nargs="+", metavar="匹配", help='.gitignore 写法，例如 "法规/**"')
+    q.add_argument(
+        "--read",
+        choices=["auto", "full", "search", "ignore"],
+        help="full 细读，search 只供搜索，ignore 不参与，auto 由程序判断",
+    )
+    q.add_argument("--type", choices=get_args(SourceRole), help="文件类型，代替模型的判断")
+    q.add_argument(
+        "--authority",
+        choices=["official", "draft", "personal", "external", "unknown"],
+        help="效力，代替模型的判断",
+    )
+    q.add_argument("--note", help="文件里没写的事实，例如单位、一行代表什么")
+    q.add_argument(
+        "--send",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="建图时是否发给模型；--no-send 只在本地建索引",
+    )
+    with_json(q)
+    q = actions.add_parser("remove", help="删除一条规则")
+    q.add_argument("number", type=int, help="rule list 里的编号")
+    with_json(q)
+
+    p = command("files", settings.files, "每份文件是怎么处理的，为什么")
+    p.add_argument("pattern", nargs="?", default="", help="文件夹、文件或 *.xlsx，默认全部")
+    p.add_argument("--only", choices=list(settings.LABELS), help="只看某一类")
+    p.add_argument("--all", action="store_true", help="不限制显示的数量")
     with_json(p)
 
     p = command("status", manage.status, "图谱里有什么，是否需要更新")
@@ -385,6 +467,13 @@ def _parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--dir", type=Path, help="写入哪个项目目录，默认是工作区")
     p.add_argument("--print", action="store_true", help="只显示要写入的内容")
+    p.add_argument(
+        "--to",
+        choices=["claude", "agents"],
+        default="claude",
+        help="skill 写到哪里：claude 是 .claude/skills，agents 是 .agents/skills（Codex 等）",
+    )
+    p.add_argument("--user", action="store_true", help="skill 装给当前用户，所有项目都能用")
     with_map(p, root=False)
 
     p = command("overview", _overview, "传入任务，列出可能要用的文件、注意事项和节点")
@@ -400,8 +489,8 @@ def _parser() -> argparse.ArgumentParser:
     with_map(p)
     with_json(p)
 
-    p = command("get", _get, "查看节点、关系或业务域，多个 ID 用逗号隔开")
-    p.add_argument("id")
+    p = command("get", _get, "查看节点、关系或业务域，可以写几个 ID")
+    p.add_argument("ids", nargs="+", metavar="ID")
     p.add_argument("--about", default="", help="关心的问题，相关条目排在前面")
     p.add_argument("--with-text", action="store_true", help="附上原文")
     with_map(p)
@@ -466,6 +555,10 @@ def main(argv: list[str] | None = None) -> int:
     """Run the command line."""
     args = _parser().parse_args(argv)
     try:
+        if args.folder is not None:
+            if not args.folder.expanduser().is_dir():
+                raise CliError(f"不是文件夹：{args.folder}", code=USAGE)
+            os.chdir(args.folder.expanduser())
         return int(args.run(args))
     except CliError as error:
         problem, hint, code = str(error), error.hint, error.code

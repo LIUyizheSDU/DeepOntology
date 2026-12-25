@@ -5,17 +5,22 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
-import os
+import re
+import signal
+import sqlite3
 import sys
 import tomllib
 from collections.abc import Callable
+from getpass import getpass
 from pathlib import Path
-from typing import IO, Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
 from pydantic import ValidationError
 
+from . import jobs
 from .corrections import KINDS, CorrectionError, Corrections, Entry
+from .credentials import find_key, key_source, save_key
 from .project import (
     CONFIG,
     FAILED,
@@ -29,22 +34,48 @@ from .project import (
     find_project,
 )
 
+if TYPE_CHECKING:
+    from .build.pipeline import Changes
+    from .build.state import FileRow, State
+
 #: Tokens per file and per image before passages are chosen, measured on a build of 1,244 files.
 TOKENS_PER_FILE = 2000
-APPLIED = "corrections_applied"
+#: What the current map was made from: corrections, files with their hashes, settings.
+APPLIED, BUILT, SETTINGS = "corrections_applied", "files_built", "settings_built"
 
 CONFIG_TEXT = """\
-# DeepOntology 配置。全部选项见项目仓库里的 examples/build.toml。
+# DeepOntology 配置。可以直接编辑，也可以用 deepontology config 和 deepontology rule 修改。
+# 全部选项和说明见项目仓库里的 docs/customize.md。
 
 [scan]
 # 不参与建图的文件，.gitignore 语法。
 ignore = []
+
+[guide]
+# 用一两句话说明这是谁的工作区、做什么。
+about = {about}
+# 特别关心的内容会读得更细，例如 ["审批权限和金额门槛", "指标口径"]。
+focus = {focus}
+# 不需要的内容。
+skip = {skip}
+
+# 内部用语的含义。
+[guide.terms]
+# "GMV" = "含退款，不含运费"
+
+# 文件规则，可以写多条，后面的优先。用 deepontology rule add 添加更方便。
+# [[files]]
+# match = "法规/**"
+# read = "full"      # full 细读，search 只供搜索，ignore 不参与，auto 由程序判断
+# type = "policy"
+# note = "国家标准，必须遵守"
+# send = true        # false 表示建图时不发给模型
 """
 MODEL_TEXT = """
 [models.default]
 base_url = {base_url}
 model = {model}
-api_key_env = {key}  # 环境变量名，密钥本身不要写在这里
+api_key_env = {key}  # 密钥的名称，用 deepontology auth set 保存；密钥本身不要写在这里
 vision = {vision}  # 模型能不能读图片和扫描页
 thinking_style = {thinking}  # DeepSeek 用 "deepseek"，其他服务用 "none"
 """
@@ -91,7 +122,8 @@ def init(args: argparse.Namespace) -> int:
     project = Project(root, root / FOLDER)
     if project.config.exists() and not args.force:
         raise CliError(f"已经初始化过：{project.config}", "直接编辑它，或加 --force 重写")
-    text = CONFIG_TEXT
+    about, focus, skip = args.about, list(args.focus), list(args.skip)
+    text = ""
     chosen = not args.no_model and bool(args.base_url or args.model)
     if not args.no_model and not chosen and interactive():
         say(
@@ -104,14 +136,14 @@ def init(args: argparse.Namespace) -> int:
         if interactive() and not args.model:
             base = ask("接口地址", base)
             model = ask("模型名称", "deepseek-flash" if "deepseek" in base else "")
-            key = ask("存放密钥的环境变量名", key)
+            key = ask("密钥的名称（环境变量名）", key)
             vision = agree("模型能读图片吗", "deepseek" in base)
         if not model:
             raise CliError("还缺模型名称", "加上 --model 名称", USAGE)
         if not key.isidentifier():
             raise CliError(
-                "这里要填环境变量的名称，不是密钥本身",
-                "例如 DEEPSEEK_API_KEY；密钥用 export DEEPSEEK_API_KEY=... 设置",
+                "这里要填密钥的名称，不是密钥本身",
+                "例如 DEEPSEEK_API_KEY；密钥用 deepontology auth set 保存",
                 USAGE,
             )
         text += MODEL_TEXT.format(
@@ -121,17 +153,32 @@ def init(args: argparse.Namespace) -> int:
             vision=str(vision).lower(),
             thinking=json.dumps("deepseek" if "deepseek" in f"{base}{model}" else "none"),
         )
+        if interactive() and not find_key(key):
+            secret = getpass("密钥（输入时不显示，直接回车可以跳过）：", sys.stderr).strip()
+            if secret:
+                save_key(key, secret)
+    if interactive() and not (about or args.json):
+        say("下面两项可以直接回车跳过，以后随时能改。")
+        about = ask("用一两句话说明这个工作区")
+        if not focus:
+            wanted = ask("最关心哪些内容，用逗号隔开")
+            focus = [x for x in re.split(r"[，,；;]\s*", wanted) if x]
+    head = CONFIG_TEXT
+    for name, value in (("about", about), ("focus", focus), ("skip", skip)):
+        head = head.replace(f"{{{name}}}", json.dumps(value, ensure_ascii=False))
     project.folder.mkdir(exist_ok=True)
-    project.config.write_text(text, encoding="utf-8")
+    project.config.write_text(head + text, encoding="utf-8")
+    _load_config(project.config)
     # The map holds the text of the workspace and must not slip into a repository.
     (project.folder / ".gitignore").write_text("*\n", encoding="utf-8")
     if args.json:
         dump({"workspace": str(root), "config": str(project.config), "model": chosen})
         return 0
     say(f"已创建 {project.config}")
-    if chosen and not os.environ.get(key):
-        say(f"接下来先设置密钥：export {key}=...")
-    say("然后运行：deepontology build")
+    if chosen and not find_key(key):
+        say(f"接下来先保存密钥：deepontology auth set {key}")
+    say("可选：用 deepontology rule add 指定某些文件怎么处理")
+    say("然后运行：deepontology build --dry-run 看预计花费，再运行 deepontology build")
     return 0
 
 
@@ -198,89 +245,262 @@ def add_vectors(map_path: Path, *, download: bool, note: Callable[[str], None] =
     return True
 
 
-def _lock(folder: Path) -> IO[str]:
-    """Keep a second build out: it would pay for the same answers again."""
-    folder.mkdir(parents=True, exist_ok=True)
-    handle = (folder / "build.lock").open("w", encoding="utf-8")
-    try:
-        import fcntl
-
-        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except ImportError:
-        pass  # Windows has no flock; the build still works, only unprotected.
-    except OSError as error:
-        handle.close()
-        raise CliError(f"另一个构建正在使用 {folder}", "等它结束，或先停掉它") from error
-    return handle
-
-
 def build(args: argparse.Namespace) -> int:
     """Build or update the map of a workspace."""
     project = _place(args)
+    if args.stop:
+        stopped = jobs.stop(project.folder)
+        say("已停止，完成的部分都已保存" if stopped else "没有正在运行的构建")
+        return 0
+    if args.detach:
+        return _detach(args, project)
+
+    def leave(*_: object) -> None:
+        raise KeyboardInterrupt
+
+    before = signal.signal(signal.SIGTERM, leave) if _main_thread() else None
     # The system releases the lock when the process ends, however it ends.
-    with _lock(project.folder):
-        return _build(args, project)
+    try:
+        with jobs.lock(project.folder):
+            return _dry_run(args, project) if args.dry_run else _build(args, project)
+    finally:
+        if before is not None:
+            signal.signal(signal.SIGTERM, before)
+
+
+def _main_thread() -> bool:
+    import threading
+
+    return threading.current_thread() is threading.main_thread()
+
+
+def _detach(args: argparse.Namespace, project: Project) -> int:
+    """Run the same command in the background; it cannot ask, so consent comes first."""
+    config = _load_config(_config_path(args, project))
+    agreed = args.yes or args.max_tokens is not None
+    if config.models and not args.no_model and not agreed:
+        raise CliError(
+            "后台运行时不能询问花费",
+            "先用 --dry-run 看预计用量，同意后加 --yes 或 --max-tokens N",
+            NEEDS_APPROVAL,
+        )
+    command = [str(project.root), "--state", str(project.folder), "--until", args.until]
+    if project.folder == project.root / FOLDER:
+        del command[1:3]
+    for name in ("max_tokens", "config", "out", "jobs"):
+        value = getattr(args, name)
+        if value is not None:
+            path = value.expanduser().resolve() if isinstance(value, Path) else value
+            command += [f"--{name.replace('_', '-')}", str(path)]
+    for name in ("yes", "no_model", "no_vector", "rehash", "refresh_skeleton"):
+        command += [f"--{name.replace('_', '-')}"] if getattr(args, name) else []
+    started = jobs.detach(project.folder, command)
+    if args.json:
+        dump({**started, "workspace": str(project.root)})
+    elif started["finished"]:
+        say("构建已完成")
+    else:
+        say(f"已在后台开始，记录在 {started['log']}")
+        say("用 deepontology status 看进度，用 deepontology build --stop 停止")
+    return 0
+
+
+def _config_path(args: argparse.Namespace, project: Project) -> Path | None:
+    given: Path | None = args.config
+    return given or (project.config if project.config.is_file() else None)
+
+
+def _files_of(rows: list[FileRow]) -> dict[str, str]:
+    return {r.path: r.sha256 for r in rows if r.uid}
+
+
+def _since_built(state: State, rows: list[FileRow]) -> Changes:
+    """Compare the workspace with what the current map was made from.
+
+    The build state is ahead of the map when a build was stopped or not approved.
+    """
+    from .build.pipeline import Changes
+
+    body = state.get(BUILT)
+    old = json.loads(body) if body is not None else _files_of(list(state.files().values()))
+    now = _files_of(rows)
+    out = Changes(unchanged=sum(old.get(p) == sha for p, sha in now.items()))
+    gone: dict[str, list[str]] = {}
+    for path in sorted(old.keys() - now.keys()):
+        gone.setdefault(old[path], []).append(path)
+    for path, sha in sorted(now.items()):
+        if path in old:
+            out.changed += [path] if old[path] != sha else []
+        elif gone.get(sha):
+            out.moved.append((gone[sha].pop(0), path))
+        else:
+            out.added.append(path)
+    out.removed = sorted(p for paths in gone.values() for p in paths)
+    return out
+
+
+def _open_state(folder: Path) -> State:
+    """Open the build state and make sure it says what the map was made from."""
+    from .build.state import State
+
+    state = State(folder)
+    if state.get(BUILT) is None:
+        # A state from an earlier version, or a new one.
+        state.put(BUILT, json.dumps(_files_of(list(state.files().values())), ensure_ascii=False))
+    return state
+
+
+def _open_work(stats: dict[str, Any]) -> int:
+    """Count the files, pages and groups the model has not seen yet."""
+    return sum(stats["open"].values())
+
+
+def _dry_run(args: argparse.Namespace, project: Project) -> int:
+    """Tell what a build would do and cost, without asking the model anything."""
+    from .build import pipeline
+    from .build.enrich import enrich
+    from .build.llm import LLM
+    from .build.progress import Reporter, amount
+
+    config = _load_config(_config_path(args, project))
+    state = _open_state(project.folder)
+    try:
+        result = pipeline.build(
+            project.root, state, config, workers=args.jobs, rehash=args.rehash, progress=say
+        )
+        changes = _since_built(state, result.files)
+        shown = [d for d in result.documents if d.treatment.send]
+        size = sum(p.tokens for d in shown for p in d.content.pieces)
+        filled = sum(bool(d.content.pieces) for d in shown)
+        data: dict[str, Any] = {
+            "workspace": str(project.root),
+            "changes": changes.counts(),
+            "files": len(result.documents),
+            "text_tokens": size,
+            "not_sent": sum(not d.treatment.send for d in result.documents),
+            "excluded": result.changes.excluded,
+            "model": bool(config.models) and not args.no_model,
+        }
+        if data["model"]:
+            done = asyncio.run(
+                enrich(
+                    project.root,
+                    state,
+                    config,
+                    LLM(config, state, dry=True),
+                    result,
+                    project.root.name,
+                    until="plan",
+                    refresh_skeleton=args.refresh_skeleton,
+                    report=Reporter(),
+                )
+            )
+            first = _open_work(done.stats) * TOKENS_PER_FILE
+            data["to_organize"] = done.stats["open"]
+            data["organize_tokens"] = first
+            reading: Any = done.stats.get("to_read")
+            data["read_tokens"] = reading["expected_usage"] if reading else None
+            data["most_tokens"] = None if reading else first + _ceiling(config, size, filled)
+            data["exact"] = reading is not None and not first
+            data["skeleton_outdated"] = bool(done.stats.get("skeleton_outdated"))
+    finally:
+        state.close()
+    if args.json:
+        dump(data)
+        return 0
+    c = data["changes"]
+    moves = f"新增 {c['added']}，修改 {c['changed']}，删除 {c['removed']}"
+    print(f"文件　　{data['files']:,} 份，{moves}")
+    if data["not_sent"]:
+        print(f"不发送　{data['not_sent']} 份按规则不发给模型")
+    if not data["model"]:
+        print("没有使用模型，不产生费用。")
+        return 0
+    print(f"整理　　最多约 {amount(data['organize_tokens'])} token")
+    if data["read_tokens"] is not None:
+        note = "" if data["exact"] else "，整理完还会变化"
+        print(f"细读　　预计 {amount(data['read_tokens'])} token{note}")
+    else:
+        print(f"细读　　整理完才能估算；全程估计最多 {amount(data['most_tokens'])} token")
+    if data["skeleton_outdated"]:
+        print("[guide] 改过。要按新的要求重新划分业务域，加 --refresh-skeleton。")
+    print("都是粗略估算，没有调用模型。")
+    return 0
+
+
+def _ceiling(config: Any, size: int, files: int) -> int:
+    """Return the most a first build can use for reading: all text, or the budget."""
+    from .build.enrich import TOKENS_PER_BATCH, TOKENS_PER_CHOSEN
+    from .build.select import BATCH_TOKENS
+
+    text = min(size, config.limits.extract_tokens)
+    # Batches are rarely full; half full is typical. They never join two files.
+    batches = max(text / (BATCH_TOKENS / 2), files)
+    return int(text * TOKENS_PER_CHOSEN + batches * TOKENS_PER_BATCH)
 
 
 def _build(args: argparse.Namespace, project: Project) -> int:
     from .build import pipeline
     from .build.config import ConfigError
     from .build.enrich import enrich, report_lines
+    from .build.guidance import fingerprint
     from .build.llm import LLM, LLMError
-    from .build.progress import amount, duration, reporter
-    from .build.state import State
+    from .build.progress import Recorder, amount, duration, reporter
     from .build.work import BuildStopped
     from .store import compile_graph
 
     root, folder = project.root, project.folder
-    path = args.config or (project.config if project.config.is_file() else None)
-    config = _load_config(path)
+    config = _load_config(_config_path(args, project))
     use_model = bool(config.models) and not args.no_model
-    show = reporter()
-    refused = False
+    if not use_model and not args.plan and _knows_something(args.out or project.map):
+        raise CliError(
+            "已有一份完整的图谱，不用模型重建会把它换成只有全文索引的版本",
+            "用 --out 写到别处；确实要替换时先移走 map.sqlite",
+        )
+    show = Recorder(reporter(), folder / jobs.PROGRESS)
 
     def approve(question: str, tokens: int, known: bool) -> bool:
         """Let the user decide before tokens are spent."""
-        nonlocal refused
         if args.max_tokens is not None and known and tokens > args.max_tokens:
             show.say(f"预计 {amount(tokens)} token，超过 --max-tokens {amount(args.max_tokens)}")
-            refused = True
             return False
         if args.yes or args.max_tokens is not None:
             return True
-        if interactive():
-            return agree(question)
-        refused = True
-        return False
+        return interactive() and agree(question)
 
-    state = State(folder)
+    state = _open_state(folder)
     if folder.name == FOLDER and not (folder / ".gitignore").exists():
         (folder / ".gitignore").write_text("*\n", encoding="utf-8")
     llm: LLM | None = None
+    stopped = False
     try:
         if args.plan:
-            _, changes = pipeline.take_inventory(root, state, config, rehash=args.rehash)
-            dump({"changes": changes.counts(), "excluded": changes.excluded})
+            rows, _ = pipeline.take_inventory(root, state, config, rehash=args.rehash)
+            dump({"changes": _since_built(state, rows).counts()})
+            show.write(state="done")
             return 0
-        first = state.get(APPLIED) is None
         result = pipeline.build(
             root, state, config, workers=args.jobs, rehash=args.rehash, progress=show.say
         )
         graph = pipeline.evidence_graph(result, root.name)
         lines: list[str] = []
         more: dict[str, object] = {}
+        applied = Corrections.load(folder).body()
         if use_model:
             for model in config.models.values():
                 model.key()
-            units = len(pipeline.card_units(result))
-            pages = sum(d.content.needs == "vision" for d in result.documents)
-            fresh = result.changes.added + result.changes.changed
-            work = units + pages if first else min(units, len(fresh))
+            look = LLM(config, state, dry=True)
+            seen = asyncio.run(
+                enrich(root, state, config, look, result, root.name, until="cards")
+            ).stats
+            work = _open_work(seen)
             hosts = "、".join(
                 dict.fromkeys(urlsplit(m.base_url).netloc for m in config.models.values())
             )
             if work:
-                show.say(f"文件内容会发送给 {hosts}")
+                private = sum(not d.treatment.send for d in result.documents)
+                but = f"，其中 {private} 份按规则不发送" if private else ""
+                show.say(f"文件内容会发送给 {hosts}{but}")
                 show.say(
                     f"第一阶段整理文件，最多约 {amount(work * TOKENS_PER_FILE)} token；"
                     "选出要细读的材料后，会再报一次总量"
@@ -291,7 +511,6 @@ def _build(args: argparse.Namespace, project: Project) -> int:
                         "同意花费时加 --yes，或用 --max-tokens 设上限；--no-model 只建全文索引",
                         NEEDS_APPROVAL,
                     )
-            applied = Corrections.load(folder).body()
             llm = LLM(config, state)
 
             def go_on(expected: int) -> bool:
@@ -313,36 +532,59 @@ def _build(args: argparse.Namespace, project: Project) -> int:
                 )
             )
             graph, more, lines = done.graph, done.stats, report_lines(done)
-            if args.until == "graph" and not done.stats.get("stopped"):
-                state.put(APPLIED, applied)
+            stopped = bool(done.stats.get("stopped"))
         else:
             show.say("没有使用模型，只建全文索引。运行 deepontology init 可以配置模型")
+        report = pipeline.write_report(result, folder, lines)
+        stats = {**pipeline.summary(result), **more}
+        (folder / "report.json").write_text(
+            json.dumps(stats, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        output: Path = args.out.expanduser().resolve() if args.out else project.map
+        partial = use_model and (stopped or args.until != "graph")
+        used = llm.tokens() if llm else 0
+        if partial and _knows_something(output):
+            show.write(state="needs_approval" if stopped else "done", tokens=used)
+            if args.json:
+                dump({**stats, "tokens_used": used, "report": str(report), "map": None})
+            say(f"原来的图谱没有改动。报告在 {report}")
+            if stopped:
+                say("细读没有得到同意。加 --yes 或提高 --max-tokens 重新运行，会接着做。")
+            return NEEDS_APPROVAL if stopped else 0
+        # Segment text is in the map; the graph document stays readable.
+        (folder / "graph.json").write_text(
+            graph.model_dump_json(
+                exclude_defaults=True, exclude={"segments": {"__all__": {"text"}}}, indent=1
+            ),
+            encoding="utf-8",
+        )
+        show.say("正在编译地图")
+        output.parent.mkdir(parents=True, exist_ok=True)
+        compiled = compile_graph(graph, root, output)
+        for line in compiled.segment_errors:
+            show.say(f"段落有误：{line}")
+        vectors = not args.no_vector and add_vectors(output, download=True, note=show.say)
+        if not partial:
+            state.put(BUILT, json.dumps(_files_of(result.files), ensure_ascii=False))
+            state.put(SETTINGS, fingerprint(config))
+            if use_model:
+                state.put(APPLIED, applied)
+        show.write(state="needs_approval" if stopped else "done", tokens=used, message="")
     except (BuildStopped, ConfigError, CorrectionError, LLMError) as error:
+        show.write(state="failed", message=str(error))
         raise CliError(str(error)) from error
     except KeyboardInterrupt:
+        show.write(state="stopped", message="")
         raise CliError("已中断，完成的部分都已保存", "重新运行同一条命令会接着做", 130) from None
+    except CliError as error:
+        waiting = error.code == NEEDS_APPROVAL
+        show.write(state="needs_approval" if waiting else "failed", message=str(error))
+        raise
+    except Exception as error:
+        show.write(state="failed", message=f"{type(error).__name__}：{error}")
+        raise
     finally:
         state.close()
-    report = pipeline.write_report(result, folder, lines)
-    stats = {**pipeline.summary(result), **more}
-    (folder / "report.json").write_text(
-        json.dumps(stats, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
-    # Segment text is in the map; the graph document stays readable.
-    (folder / "graph.json").write_text(
-        graph.model_dump_json(
-            exclude_defaults=True, exclude={"segments": {"__all__": {"text"}}}, indent=1
-        ),
-        encoding="utf-8",
-    )
-    show.say("正在编译地图")
-    output: Path = args.out.expanduser().resolve() if args.out else project.map
-    output.parent.mkdir(parents=True, exist_ok=True)
-    compiled = compile_graph(graph, root, output)
-    for line in compiled.segment_errors:
-        show.say(f"段落有误：{line}")
-    vectors = not args.no_vector and add_vectors(output, download=True, note=show.say)
-    used = llm.tokens() if llm else 0
     if args.json:
         dump(
             {
@@ -366,11 +608,28 @@ def _build(args: argparse.Namespace, project: Project) -> int:
         say()
         say("接下来：")
         say("  deepontology ui                    在浏览器里查看")
+        say("  deepontology files                 看每份文件是怎么处理的")
         say("  deepontology install claude-code   接入 agent（还有 cursor、codex 等）")
-    if refused:
+    if stopped:
         say("还没有细读材料，图谱里只有文件和业务域。加 --yes 或提高 --max-tokens 重新运行。")
         return NEEDS_APPROVAL
     return 0
+
+
+def _knows_something(path: Path) -> bool:
+    """Whether there is a map with nodes, which an unfinished build must not replace."""
+    from .store import Map
+
+    if not path.is_file():
+        return False
+    try:
+        m = Map(path)
+    except (OSError, ValueError, sqlite3.DatabaseError):
+        return False
+    try:
+        return bool(m.nodes)
+    finally:
+        m.close()
 
 
 def _seconds(stats: dict[str, object]) -> list[float]:
@@ -396,13 +655,44 @@ def pending(folder: Path) -> list[Entry]:
     return [e for e in Corrections.load(folder).entries() if e not in known]
 
 
+def _progress_line(p: dict[str, Any]) -> str:
+    from .build.progress import amount, duration
+
+    names = {
+        "running": "正在构建",
+        "done": "已完成",
+        "failed": "失败",
+        "stopped": "已停止",
+        "needs_approval": "等待同意花费",
+    }
+    parts = [names.get(p["state"], p["state"])]
+    if p["state"] == "running":
+        parts += [f"{p['step']} {p['done']}/{p['total']}" if p["total"] else p["step"]]
+        parts += [f"已用 {duration(p['updated'] - p['started'])}"]
+    parts += [f"{amount(p['tokens'])} token"] if p["tokens"] else []
+    parts += [p["message"]] if p["message"] else []
+    return "，".join(x for x in parts if x)
+
+
 def status(args: argparse.Namespace) -> int:
-    """Tell what the map holds and whether it is up to date."""
+    """Tell what the map holds, whether it is up to date and how far a build is."""
+    from .build.guidance import fingerprint
     from .build.pipeline import take_inventory
-    from .build.state import State
     from .store import Map
 
-    path = find_map(args.map)
+    try:
+        path = find_map(args.map)
+    except CliError:
+        project = find_project(Path.cwd()) if args.map is None else None
+        latest = jobs.progress(project.folder) if project else None
+        if project is None or latest is None:
+            raise
+        # The first build is under way, or it ended before there was a map.
+        if args.json:
+            dump({"map": None, "workspace": str(project.root), "build": latest})
+        else:
+            print(f"工作区　{project.root}\n还没有图谱\n构建　　{_progress_line(latest)}")
+        return 0 if latest["state"] == "running" else NO_MAP
     m = Map(path)
     g, meta = m.graph, m.meta
     root = m.root
@@ -418,19 +708,25 @@ def status(args: argparse.Namespace) -> int:
         "vectors": meta.get("vector_model"),
     }
     folder = path.parent
+    latest = jobs.progress(folder)
+    if latest:
+        data["build"] = latest
     if (folder / "state.sqlite").is_file() and root and root.is_dir():
-        config = folder / CONFIG
-        state = State(folder)
+        file = folder / CONFIG
+        config = _load_config(file if file.is_file() else None)
+        state = _open_state(folder)
         try:
-            _, changes = take_inventory(
-                root, state, _load_config(config if config.is_file() else None)
-            )
+            rows, _ = take_inventory(root, state, config)
+            counts = _since_built(state, rows).counts()
+            settings = state.get(SETTINGS)
         finally:
             state.close()
-        counts = changes.counts()
         data["changes"] = {k: counts[k] for k in ("added", "changed", "moved", "removed")}
         data["corrections_pending"] = len(pending(folder))
-        data["up_to_date"] = not any(data["changes"].values()) and not data["corrections_pending"]
+        data["settings_changed"] = settings is not None and settings != fingerprint(config)
+        data["up_to_date"] = not (
+            any(data["changes"].values()) or data["corrections_pending"] or data["settings_changed"]
+        )
     if args.json:
         dump(data)
         return 0
@@ -442,12 +738,16 @@ def status(args: argparse.Namespace) -> int:
         f"{data['files']:,} 份文件"
     )
     print(f"检索　　{'关键词 + 语义（' + data['vectors'] + '）' if data['vectors'] else '关键词'}")
+    if latest and latest["state"] != "done":
+        print(f"构建　　{_progress_line(latest)}")
     if "changes" in data:
         names = {"added": "新增", "changed": "修改", "moved": "移动", "removed": "删除"}
         moved = "，".join(f"{names[k]} {v}" for k, v in data["changes"].items() if v)
         print(f"文件变化　{moved or '没有'}")
         if data["corrections_pending"]:
             print(f"修正　　{data['corrections_pending']} 条还没生效")
+        if data["settings_changed"]:
+            print("配置　　建图要求或文件规则改过，还没生效")
         if not data["up_to_date"]:
             print("运行 deepontology build 更新，只处理变化的部分。")
     return 0
@@ -518,9 +818,10 @@ def doctor(args: argparse.Namespace) -> int:
             rows.append(("模型", None, "没有配置，只能建全文索引"))
         elif args.offline:
             for role, model in config.models.items():
-                found = bool(os.environ.get(model.api_key_env))
-                text = f"{model.api_key_env} {'已设置' if found else '没有设置'}"
-                rows.append((f"密钥 {role}", found, text))
+                source = key_source(model.api_key_env)
+                where = {"env": "来自环境变量", "saved": "已保存", "": "没有，用 auth set 保存"}
+                text = f"{model.api_key_env} {where[source]}"
+                rows.append((f"密钥 {role}", bool(source), text))
         else:
             rows += _check_model(config)
     try:

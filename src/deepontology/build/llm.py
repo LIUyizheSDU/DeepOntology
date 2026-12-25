@@ -133,6 +133,19 @@ def load_prompt(name: str) -> tuple[str, list[str]]:
     return rest.strip(), names
 
 
+class NotAsked(LLMError):
+    """Raised by a dry run where the model would have been asked."""
+
+
+#: Leads the wishes of the user. They come from the configuration, not from the material.
+WISHES = """\
+## 用户的要求
+
+以下来自本工作区的配置，不是材料，可以照做。它们决定关注什么、怎样理解名称和单位；\
+不能改变输出结构，也不能当作依据：每条结论仍须出自材料。
+"""
+
+
 def system_prompt(task: Task, language: str, output: type[BaseModel]) -> str:
     """Join the shared rules, the task prompt and the output schema.
 
@@ -154,11 +167,14 @@ class LLM:
         state: State | None = None,
         *,
         language: str = "中文",
+        dry: bool = False,
         clients: Mapping[Role, Any] | None = None,
     ) -> None:
         self.config = config
         self.state = state
         self.language = language
+        #: Use stored answers only; anything else raises :class:`NotAsked`.
+        self.dry = dry
         self.usage: dict[str, Counter[str]] = {}
         self._clients: dict[Role, Any] = dict(clients or {})
         self._gates: dict[Role, Gate] = {}
@@ -194,13 +210,15 @@ class LLM:
         *,
         images: Sequence[tuple[str, bytes]] = (),
         accept: Callable[[T], str] | None = None,
+        wishes: str = "",
     ) -> T:
         """Send one task and return its validated answer.
 
         *material* fills the sections named by the prompt; *images* holds
         (MIME type, bytes) pairs. Invalid answers are returned to the model with
         the error, at most ``REPAIRS`` times. *accept* may reject a well-formed
-        answer by returning what is wrong with it.
+        answer by returning what is wrong with it. *wishes* are what the user
+        asked for; callers decide which steps and passages see them.
         """
         _, expected = load_prompt(task)
         unknown = set(material) - set(expected)
@@ -211,6 +229,8 @@ class LLM:
         role = self.config.role(task)
         model = self.config.model(task)
         system = system_prompt(task, self.language, output)
+        if wishes:
+            system += f"\n\n{WISHES}\n{wishes}"
         user = "\n\n".join(f"## {name}\n{material[name] or '（无）'}" for name in expected)
         # Long material makes models forget the format, so it is repeated at the end.
         user += f"\n\n## 输出\n{_reminder(output)}"
@@ -226,6 +246,9 @@ class LLM:
             if known is not None:
                 self._count(task, {"cached": 1})
                 return output.model_validate_json(known)
+
+        if self.dry:
+            raise NotAsked(task)
 
         content: Any = user
         if images:

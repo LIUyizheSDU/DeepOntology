@@ -40,8 +40,12 @@ uv run deepontology search "请购单超过5万谁审批" --map .local/example.s
 │   ├── ui.py, ui.html      网页界面：双层图谱、任务试问、修正入口
 │   ├── cli.py              命令行：参数和查询命令
 │   ├── manage.py           init、build、status、doctor、fix 命令
+│   ├── settings.py         auth、config、rule、files 命令
+│   ├── credentials.py      保存在用户目录里的密钥
+│   ├── jobs.py             构建锁、进度、后台运行和停止
+│   ├── skill/              教 agent 使用命令行的技能
 │   ├── project.py          .deepontology 目录的查找、退出码
-│   ├── clients.py          各客户端的 MCP 配置、Claude Code 技能
+│   ├── clients.py          各客户端的 MCP 配置，安装技能
 │   ├── corrections.py      人工修正的读写
 │   ├── demo.py, example/   自带示例：虚构工作区和建好的图谱
 │   └── build/              建图流程
@@ -55,7 +59,8 @@ uv run deepontology search "请购单超过5万谁审批" --map .local/example.s
 │       ├── state.py        构建状态和缓存
 │       ├── pipeline.py     串起不用模型的步骤，增量更新，构建报告
 │       ├── enrich.py       串起用模型的步骤
-│       ├── progress.py     进度显示
+│       ├── guidance.py     用户的要求和文件规则
+│       ├── progress.py     进度显示和记录
 │       ├── work.py         模型步骤共用：段落索引、保存结果、出错处理
 │       ├── vision.py       P1 图片和扫描页转写
 │       ├── relations.py    P3 判断文件关系
