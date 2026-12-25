@@ -52,6 +52,8 @@ deepontology rule remove 2
 - 它只管建图。以后 agent 用 `search` 或 `read` 看到这些文件时，内容会进入 agent 自己的模型。完全不能让 agent 看到的，用 `--read ignore`，并把文件移出工作区。
 - 建图之后才设置的，之前已经发送过了，不能撤回。
 
+设置之后，用 `deepontology files --json` 看这些文件的 `treatment` 是不是 `private`，不要用 `search` 或 `read` 去试，那样会把内容带进你自己的模型。
+
 ## 看每份文件是怎么处理的
 
 ```bash
