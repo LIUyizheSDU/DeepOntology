@@ -1,0 +1,80 @@
+# 开发
+
+```bash
+uv sync --extra vector --group bench     # 安装全部依赖
+uv run pytest -q                         # 测试，不需要密钥
+uv run ruff check && uv run ruff format --check && uv run mypy
+python docs/assets/draw.py               # 重画 README 的图
+```
+
+安装没有带 `vector` 时，向量相关的测试会跳过。
+
+## 手写图谱
+
+图谱也可以不经过模型，直接按 [model.md](model.md) 的格式手写。`examples/procurement/` 是一个例子：
+
+```bash
+uv run deepontology check examples/procurement/graph.json
+uv run deepontology compile examples/procurement/graph.json \
+    --root examples/procurement/workspace --out .local/example.sqlite
+uv run deepontology search "请购单超过5万谁审批" --map .local/example.sqlite
+```
+
+## 目录
+
+```
+.
+├── README.md               英文说明；中文见 README.zh-CN.md
+├── docs/                   设计和参考文档（从 docs/README.md 开始读）
+├── src/deepontology/
+│   ├── model.py            图谱文档模型和校验
+│   ├── store.py            编译成 SQLite 地图；只读访问
+│   ├── text.py             分词（jieba）、token 估算
+│   ├── locate.py           按定位符读取原文段落（供手写图谱使用）
+│   ├── search.py           多通道检索和排序
+│   ├── embed.py            可选向量：模型管理、建索引、近邻查询
+│   ├── views.py            四个接口的文本输出
+│   ├── files.py            按路径读工作区文件
+│   ├── tabular.py          把表格文件装进 SQLite，供 SQL 查询
+│   ├── mcp_server.py       MCP 服务
+│   ├── ui.py, ui.html      网页界面：双层图谱、任务试问、修正入口
+│   ├── cli.py              命令行：参数和查询命令
+│   ├── manage.py           init、build、status、doctor、fix 命令
+│   ├── project.py          .deepontology 目录的查找、退出码
+│   ├── clients.py          各客户端的 MCP 配置、Claude Code 技能
+│   ├── corrections.py      人工修正的读写
+│   ├── demo.py, example/   自带示例：虚构工作区和建好的图谱
+│   └── build/              建图流程
+│       ├── inventory.py    盘点和排除规则
+│       ├── parsers.py      各种格式的解析
+│       ├── tables.py       识别表格区域，统计列
+│       ├── segment.py      分段和稳定的段落 ID
+│       ├── content.py      单个文件的解析结果
+│       ├── sketch.py       估算两份内容的重合度
+│       ├── grouping.py     找出成套、版本、节选、副本的候选
+│       ├── state.py        构建状态和缓存
+│       ├── pipeline.py     串起不用模型的步骤，增量更新，构建报告
+│       ├── enrich.py       串起用模型的步骤
+│       ├── progress.py     进度显示
+│       ├── work.py         模型步骤共用：段落索引、保存结果、出错处理
+│       ├── vision.py       P1 图片和扫描页转写
+│       ├── relations.py    P3 判断文件关系
+│       ├── cards.py        P2 资料卡、P4 目录小结、P5a/P5b 骨架
+│       ├── select.py       选材和预算
+│       ├── extract.py      P6 文字抽取、P8 核验
+│       ├── columns.py      P7 表格理解
+│       ├── lookup.py       按引用、检索、列名补充材料
+│       ├── quotes.py       核对引句和数字
+│       ├── policies.py     P2b 文件来历、P11 制度比对
+│       ├── tidy.py         P12 合并意思重复的条目
+│       ├── merge.py        P9 实体合并、P10 冲突、人工修正
+│       ├── assemble.py     导出图谱，分配稳定的节点编号
+│       ├── config.py       模型和任务配置
+│       ├── llm.py          模型调用层
+│       ├── schemas.py      14 个任务的输出格式
+│       └── prompts/        14 个任务的提示词
+├── examples/procurement/   虚构示例：图谱 JSON + 工作区文件
+├── examples/build.toml     建图配置示例
+├── bench/                  Workspace-Bench 评测脚本和两轮结果（见 bench/README.md）
+└── tests/                  pytest
+```

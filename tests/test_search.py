@@ -10,11 +10,11 @@ from typing import Any
 
 import pytest
 
-from deepontology_v2.model import Graph
-from deepontology_v2.search import Hit, search, search_files, search_folders
-from deepontology_v2.store import Map, compile_graph
-from deepontology_v2.text import is_local_name
-from deepontology_v2.views import Session, overview, render_search, run_search
+from deepontology.model import Graph
+from deepontology.search import Hit, search, search_files, search_folders
+from deepontology.store import Map, compile_graph
+from deepontology.text import is_local_name
+from deepontology.views import Session, overview, render_search, run_search
 
 
 def _targets(m: Map, query: str) -> list[str]:
@@ -101,7 +101,7 @@ class FakeEmbedder:
 
 def test_vector_channel_with_fake_embedder(map_path: Path, tmp_path: Path) -> None:
     pytest.importorskip("sqlite_vec")
-    from deepontology_v2.embed import VectorIndex, build_vectors
+    from deepontology.embed import VectorIndex, build_vectors
 
     fake = FakeEmbedder()
     count = build_vectors(map_path, fake, cache=tmp_path / "emb.sqlite")
@@ -123,7 +123,7 @@ def test_vector_channel_with_fake_embedder(map_path: Path, tmp_path: Path) -> No
 
 def test_map_without_vectors_reports_semantic_off(m: Map) -> None:
     pytest.importorskip("sqlite_vec")
-    from deepontology_v2.embed import VectorIndex
+    from deepontology.embed import VectorIndex
 
     index = VectorIndex(m)
     assert index.status == "off"

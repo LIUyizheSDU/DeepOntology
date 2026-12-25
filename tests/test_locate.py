@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from deepontology_v2.locate import LocatorError, markdown_table, resolve
+from deepontology.locate import LocatorError, markdown_table, resolve
 
 
 def test_text_lines_and_whole_file(workspace: Path) -> None:

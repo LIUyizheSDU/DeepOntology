@@ -1,6 +1,6 @@
 # 检索和排序
 
-实现在 `src/deepontology_v2/search.py`，向量部分在 `embed.py`。
+实现在 `src/deepontology/search.py`，向量部分在 `embed.py`。
 
 ## 检索单元
 
@@ -64,12 +64,14 @@
 
 ```bash
 uv sync --extra vector                          # 安装 sqlite-vec、fastembed
-deepontology-v2 models                          # 查看模型状态
-deepontology-v2 models --download bge-small-zh  # 下载
-deepontology-v2 embed map.sqlite --model bge-small-zh
+deepontology models                             # 查看模型状态
+deepontology models --download bge-small-zh     # 下载
+deepontology embed --model bge-small-zh         # 给当前工作区的图谱加上向量
 ```
 
-`embed` 为每个检索单元生成一段“卡片”文本（名称、正文、原文前 400 字），算出向量后写入地图文件。地图会记住所用的模型，查询时自动加载同一个模型；指定了不同的模型时，语义检索关闭并说明原因。向量按（模型，卡片文本哈希）缓存在 `~/.cache/deepontology-v2/embeddings.sqlite`，重建地图时没变的单元不用重算。
+装了向量依赖时，`build` 结束后会自动做这一步（第一次会下载模型），不需要时加 `--no-vector`。
+
+`embed` 为每个检索单元生成一段“卡片”文本（名称、正文、原文前 400 字），算出向量后写入地图文件。地图会记住所用的模型，查询时自动加载同一个模型；指定了不同的模型时，语义检索关闭并说明原因。向量按（模型，卡片文本哈希）缓存在 `~/.cache/deepontology/embeddings.sqlite`，重建地图时没变的单元不用重算。
 
 建索引：运营工作区约 4.3 万个单元，bge-small-zh 用 24 线程约 2 分钟。查询：2 核上 `search` 约 0.3 秒，`overview` 约 1 到 2 秒，服务启动约 4 秒。
 
@@ -78,7 +80,7 @@ deepontology-v2 embed map.sqlite --model bge-small-zh
 | `bge-small-zh`（默认） | 512 | 约 0.1 GB | BAAI/bge-small-zh-v1.5，Qdrant 导出的 ONNX，中文，CPU 即可 |
 | `bge-m3` | 1024 | 约 2.3 GB | BAAI/bge-m3，官方 ONNX，中英文和多语言，效果更好 |
 
-模型用 fastembed（ONNX Runtime，CPU）运行，文件放在 `~/.cache/deepontology-v2/models/<模型键>/`，可用环境变量 `DEEPONTOLOGY_V2_CACHE` 改缓存目录。
+模型用 fastembed（ONNX Runtime，CPU）运行，文件放在 `~/.cache/deepontology/models/<模型键>/`，可用环境变量 `DEEPONTOLOGY_CACHE` 改缓存目录。
 
 ### 网络受限时的下载
 
@@ -86,7 +88,7 @@ deepontology-v2 embed map.sqlite --model bge-small-zh
 
 - **bge-m3**：可以从 ModelScope 下载，需要代理时先设 `https_proxy`。
   ```bash
-  deepontology-v2 models --download bge-m3 \
+  deepontology models --download bge-m3 \
       --mirror 'https://www.modelscope.cn/models/BAAI/bge-m3/resolve/master/onnx/{file}'
   ```
 - **bge-small-zh**：没有在 ModelScope 上找到 fastembed 用的 ONNX 文件。可以在能访问 Hugging Face 的机器上下载，再把 `models/bge-small-zh/` 整个目录复制过来。

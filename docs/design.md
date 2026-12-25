@@ -46,16 +46,16 @@ v2 的知识地图就针对这三点：把业务概念和它们的关系整理�
 
 ```
 工作区文件
-   │  deepontology-v2 build（已实现盘点、解析、分段、分组，见 build.md）
+   │  deepontology build（已实现盘点、解析、分段、分组，见 build.md）
    ▼
 图谱 JSON（节点和关系现在手写，以后由建图流程抽取）
-   │  deepontology-v2 check / compile
+   │  deepontology check / compile
    ▼
 地图文件 map.sqlite（图谱 + 名称表 + 全文索引 + 段落文本缓存）
-   │  deepontology-v2 embed（可选）
+   │  deepontology embed（可选）
    ▼
 map.sqlite + 向量索引
-   │  deepontology-v2 serve
+   │  deepontology serve
    ▼
 MCP：overview / search / get_node / read
 ```

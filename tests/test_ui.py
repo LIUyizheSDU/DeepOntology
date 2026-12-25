@@ -4,15 +4,18 @@ from __future__ import annotations
 
 import gzip
 import json
+import re
 import threading
 import urllib.error
+import urllib.parse
 import urllib.request
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 
 import pytest
 
-from deepontology_v2 import ui
-from deepontology_v2.store import Map
+from deepontology import ui
+from deepontology.build.state import State
+from deepontology.store import Map
 
 
 @pytest.fixture
@@ -113,3 +116,44 @@ def test_server_answers_and_refuses(base: str) -> None:
         with pytest.raises(urllib.error.HTTPError) as error:
             urllib.request.urlopen(target)
         assert error.value.code == code
+
+
+def test_asking_shows_what_the_agent_gets(base: str, m: Map) -> None:
+    query = urllib.parse.quote("请购单由谁审批")
+    with urllib.request.urlopen(f"{base}/ask?q={query}") as answer:
+        found = json.load(answer)
+    assert "## 相关文件夹" in found["text"] and found["tokens"] > 0
+    assert set(found["nodes"]) <= set(m.nodes) and set(found["files"]) <= set(m.sources)
+    assert ui.ask(m, "  ") is None
+
+
+def _post(url: str, body: Mapping[str, object], key: str) -> tuple[int, object]:
+    request = urllib.request.Request(
+        url, json.dumps(body).encode(), {"X-Key": key, "Content-Type": "application/json"}
+    )
+    try:
+        with urllib.request.urlopen(request) as answer:
+            return answer.status, json.load(answer)
+    except urllib.error.HTTPError as error:
+        return error.code, json.load(error)
+
+
+def test_only_the_page_can_record_corrections(m: Map, base: str) -> None:
+    fix = {"kind": "drop", "args": ["n_approval"]}
+    assert _post(f"{base}/fix", fix, "")[0] == 403, "no build state, no corrections"
+    State(m.path.parent).close()
+    with ui.server(m, port=0) as httpd:
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        at = f"http://127.0.0.1:{httpd.server_address[1]}"
+        with urllib.request.urlopen(at) as page:
+            found = re.search(r'"key":"([\w-]+)"', page.read().decode())
+        assert found
+        assert _post(f"{at}/fix", fix, "guess")[0] == 403
+        assert _post(f"{at}/fix", {"kind": "drop", "args": ["没有"]}, found[1])[0] == 400
+        code, listed = _post(f"{at}/fix", fix, found[1])
+        assert code == 200 and isinstance(listed, list) and listed[0]["pending"]
+        entry = {"kind": "drop", "args": listed[0]["args"]}
+        assert _post(f"{at}/undo", entry, found[1]) == (200, [])
+        httpd.shutdown()
+    with ui.server(m, host="0.0.0.0", port=0) as httpd:
+        assert '"key":""' in ui.page(m)

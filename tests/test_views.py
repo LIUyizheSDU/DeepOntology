@@ -6,10 +6,10 @@ import re
 from pathlib import Path
 from typing import Any
 
-from deepontology_v2.model import Graph
-from deepontology_v2.store import Map, compile_graph
-from deepontology_v2.text import estimate_tokens
-from deepontology_v2.views import _source_tag, _version_notes, get_view, overview, read_view
+from deepontology.model import Graph
+from deepontology.store import Map, compile_graph
+from deepontology.text import estimate_tokens
+from deepontology.views import _source_tag, _version_notes, get_view, overview, read_view
 
 
 def test_unconfirmed_versions_are_not_called_outdated(

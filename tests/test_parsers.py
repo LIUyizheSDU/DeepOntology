@@ -7,11 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from deepontology_v2.build import parsers
-from deepontology_v2.build.blocks import Block, Parsed, join_locators
-from deepontology_v2.build.content import read_content
-from deepontology_v2.build.parsers import heading_level, parse
-from deepontology_v2.build.segment import pieces, segment_ids
+from deepontology.build import parsers
+from deepontology.build.blocks import Block, Parsed, join_locators
+from deepontology.build.content import read_content
+from deepontology.build.parsers import heading_level, parse
+from deepontology.build.segment import pieces, segment_ids
 
 
 def test_markdown_headings_fences_and_locators(tmp_path: Path) -> None:
@@ -275,7 +275,7 @@ def test_a_formula_with_an_empty_result_is_an_empty_cell(tmp_path: Path) -> None
 def test_pages_of_a_mislabelled_file_can_be_shown(tmp_path: Path) -> None:
     from PIL import Image
 
-    from deepontology_v2.build.vision import render
+    from deepontology.build.vision import render
 
     path = tmp_path / "培训.pptx"
     Image.new("RGB", (200, 100), "white").save(path, "PDF")

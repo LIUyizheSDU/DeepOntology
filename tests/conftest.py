@@ -10,8 +10,8 @@ from typing import Any
 
 import pytest
 
-from deepontology_v2.model import Graph
-from deepontology_v2.store import Map, compile_graph
+from deepontology.model import Graph
+from deepontology.store import Map, compile_graph
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "procurement"
 

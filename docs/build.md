@@ -212,7 +212,15 @@
 
 ### 人工修正
 
-在状态目录放一个 `corrections.json`，每次构建都会重新应用，优先于模型的判断：
+可以在网页上点（`deepontology ui`），也可以用命令行，参数写名称或 ID 都行：
+
+```bash
+deepontology fix merge 采购申请 请购单     # 前一个名称保留
+deepontology fix wrong 条目ID              # 这条知识有误，ID 见 get --json
+deepontology fix list                      # 查看，用 undo 编号 撤销
+```
+
+修正记录在 `.deepontology/corrections.json`，每次构建都会重新应用，优先于模型的判断：
 
 ```json
 {
@@ -220,11 +228,12 @@
   "separate": [["报销", "报销单"]],
   "rename": {"请购": "采购申请"},
   "drop": ["示例公司"],
+  "wrong": ["超过 5 万元的采购由部门经理审批。"],
   "current": ["制度/采购管理办法_v3.docx"]
 }
 ```
 
-`merge` 的前一个名称保留。`drop` 填节点名称。`current` 填现行版本的路径。
+`merge` 的前一个名称保留。`drop` 填节点名称。`wrong` 填条目原文，任何节点上的这条都会去掉。`current` 填现行版本的路径。
 
 ## 模型调用
 
@@ -240,7 +249,7 @@
 - **出错**：单次失败只影响那一项，并写进报告。失败达到 20 次且过半时停止；已完成的都已保存，重新运行会接着做。
 - **前缀**：固定内容在前、材料在后，便于命中服务端的上下文缓存。
 
-配置示例见 `examples/build.toml`。提示词在 `src/deepontology_v2/build/prompts/`，输出格式在 `schemas.py`，枚举值和图谱模型共用。
+配置示例见 `examples/build.toml`。提示词在 `src/deepontology/build/prompts/`，输出格式在 `schemas.py`，枚举值和图谱模型共用。
 
 | 编号 | 提示词 | 默认模型 | 思考 |
 | --- | --- | --- | --- |

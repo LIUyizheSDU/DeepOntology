@@ -10,12 +10,12 @@ from pathlib import Path
 
 import pytest
 
-from deepontology_v2.build.config import Config
-from deepontology_v2.build.pipeline import BuildResult, build, evidence_graph
-from deepontology_v2.build.state import State
-from deepontology_v2.cli import main
-from deepontology_v2.store import Map, compile_graph
-from deepontology_v2.views import read_view, run_search
+from deepontology.build.config import Config
+from deepontology.build.pipeline import BuildResult, build, evidence_graph
+from deepontology.build.state import State
+from deepontology.cli import main
+from deepontology.store import Map, compile_graph
+from deepontology.views import read_view, run_search
 
 
 @pytest.fixture
@@ -120,12 +120,20 @@ def test_exported_map_searches_and_reads(workspace: Path, state: State, tmp_path
 
 def test_build_command(workspace: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     state = tmp_path / "s"
-    command = ["build", str(workspace), "--state", str(state), "--jobs", "1"]
+    command = [
+        "build",
+        str(workspace),
+        "--state",
+        str(state),
+        "--jobs",
+        "1",
+        "--no-vector",
+        "--json",
+    ]
     assert main([*command, "--plan"]) == 0
     assert json.loads(capsys.readouterr().out)["changes"]["added"] > 0
     assert not (state / "map.sqlite").exists()
     assert main(command) == 0
     assert json.loads(capsys.readouterr().out)["segments"] > 0
     assert (state / "report.md").is_file() and (state / "map.sqlite").is_file()
-    with pytest.raises(SystemExit):
-        main(["build", str(workspace), "--state", str(workspace / "x")])
+    assert main(["build", str(workspace), "--state", str(workspace / "x")]) == 2

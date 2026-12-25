@@ -9,8 +9,8 @@ from typing import Any
 
 import pytest
 
-from deepontology_v2.cli import main
-from deepontology_v2.mcp_server import create_server
+from deepontology.cli import main
+from deepontology.mcp_server import create_server
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "procurement"
 
@@ -42,13 +42,13 @@ def test_cli_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> N
     assert main(["compile", graph, "--root", str(EXAMPLE / "workspace"), "--out", str(out)]) == 0
     report = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert report["segments"] == 9
-    main(["search", str(out), "总经理审批"])
+    main(["search", "总经理审批", "--map", str(out)])
     assert "n_approval" in capsys.readouterr().out
-    main(["get", str(out), "n_budget_item"])
+    main(["get", "n_budget_item", "--map", str(out)])
     assert "## 数据" in capsys.readouterr().out
-    main(["read", str(out), "s_budget"])
+    main(["read", "s_budget", "--map", str(out)])
     assert "planned" in capsys.readouterr().out
-    main(["overview", str(out), "--task", "预算执行率"])
+    main(["overview", "预算执行率", "--map", str(out)])
     assert "预算执行率" in capsys.readouterr().out
 
 

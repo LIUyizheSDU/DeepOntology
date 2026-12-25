@@ -3,9 +3,9 @@ requires = ["uv_build>=0.9,<0.14"]
 build-backend = "uv_build"
 
 [project]
-name = "deepontology-v2"
+name = "deepontology"
 version = "0.1.0"
-description = "Workspace knowledge map and read-only MCP navigation for agents"
+description = "Turn a folder of office files into a knowledge map that agents can query (CLI and MCP server)"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "THIRD_PARTY.md"]
@@ -34,7 +34,7 @@ vector = [
 ]
 
 [project.scripts]
-deepontology-v2 = "deepontology_v2.cli:main"
+deepontology = "deepontology.cli:main"
 
 [dependency-groups]
 dev = [
@@ -47,7 +47,7 @@ bench = [
 ]
 
 [tool.uv.build-backend]
-module-name = "deepontology_v2"
+module-name = "deepontology"
 
 [tool.mypy]
 strict = true
@@ -62,6 +62,10 @@ line-length = 100
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+# Words and shapes are easier to compare on one line each.
+"docs/assets/draw.py" = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

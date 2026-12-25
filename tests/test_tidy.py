@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from deepontology_v2.build.extract import Claim, Ref
-from deepontology_v2.build.relations import _subject
-from deepontology_v2.build.tidy import _ident, covered, look_alike
+from deepontology.build.extract import Claim, Ref
+from deepontology.build.relations import _subject
+from deepontology.build.tidy import _ident, covered, look_alike
 
 
 def _claim(text: str, **more: object) -> Claim:

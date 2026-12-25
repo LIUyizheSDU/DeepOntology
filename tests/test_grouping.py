@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from deepontology_v2.build.content import read_content
-from deepontology_v2.build.grouping import Group, Item, find_groups, keep_ids, read_name
-from deepontology_v2.build.sketch import overlap, shingles, sketch
+from deepontology.build.content import read_content
+from deepontology.build.grouping import Group, Item, find_groups, keep_ids, read_name
+from deepontology.build.sketch import overlap, shingles, sketch
 
 RULES = "\n\n".join(
     f"## 第{n}节\n\n关于事项{n}的管理要求：各部门应当在{n + 3}个工作日内完成{n * 17}号登记并归档。"

@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from deepontology_v2.build.quotes import find_quote, missing_numbers, place_quote, widen
-from deepontology_v2.build.segment import Piece
-from deepontology_v2.build.work import Seg
+from deepontology.build.quotes import find_quote, missing_numbers, place_quote, widen
+from deepontology.build.segment import Piece
+from deepontology.build.work import Seg
 
 
 def seg(ident: str, text: str) -> Seg:

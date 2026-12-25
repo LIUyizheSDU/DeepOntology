@@ -1,6 +1,6 @@
 # MCP 接口
 
-服务名 `deepontology-v2`，只读，四个工具。所有输出都是中文 Markdown 纯文本（不用 MCP 的结构化输出，否则客户端会把结果包成 JSON，每个换行都被转义），按估算的 token 数截断，结尾提示下一步可以调用什么。
+服务名 `deepontology`，只读，四个工具。所有输出都是中文 Markdown 纯文本（不用 MCP 的结构化输出，否则客户端会把结果包成 JSON，每个换行都被转义），按估算的 token 数截断，结尾提示下一步可以调用什么。
 
 推荐的使用顺序：
 
@@ -107,19 +107,21 @@ overview(task)  →  search(query)  →  get_node(id)  →  read(文件路径或
 - 引用本段的节点和关系。
 - 文件在建图后被修改过时给出提示；属于某个版本组时提示权威版本。
 
-服务启动时若没有指定 `--root`，并且建图时的目录已不存在，会检查当前目录里是否有这些文件，有就当作工作区。
+服务启动时若没有指定 `--root`，并且建图时的目录已不存在，会依次检查图谱所在工作区和当前目录里是否有这些文件，有就当作工作区。
 
 ## 命令行对应
 
-每个工具都有同名命令，方便调试：
+每个工具都有同名命令，在工作区里运行时自动找到图谱，也可以用 `--map` 指定：
 
 ```bash
-deepontology-v2 overview MAP [--task 文本] [--model KEY]
-deepontology-v2 search   MAP 查询 [--limit N] [--model KEY]
-deepontology-v2 get      MAP ID [--with-text]
-deepontology-v2 read     MAP 路径或段落ID [--page N] [--sheet 工作表] [--sql 查询]
-deepontology-v2 serve    MAP [--root 工作区目录]
+deepontology overview [任务] [--json]
+deepontology search   查询 [--limit N] [--json]
+deepontology get      ID [--about 问题] [--with-text] [--json]
+deepontology read     路径或段落ID [--page N] [--sheet 工作表] [--sql 查询]
+deepontology serve    [--map 图谱] [--root 工作区目录]
 ```
+
+全部命令见 [cli.md](cli.md)。接入客户端用 `deepontology install 客户端`。
 
 `--root` 用于工作区换了位置的情况；`--model` 指定查询使用的向量模型（必须与建索引时一致，否则语义检索会关闭并说明原因）。
 

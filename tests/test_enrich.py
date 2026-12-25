@@ -14,18 +14,18 @@ from typing import Any, TypeVar, cast
 import pytest
 from pydantic import BaseModel
 
-from deepontology_v2.build.assemble import Exporter
-from deepontology_v2.build.config import Config, Limits, Task
-from deepontology_v2.build.enrich import Enriched, Stage, enrich
-from deepontology_v2.build.grouping import Group
-from deepontology_v2.build.llm import LLM, LLMError
-from deepontology_v2.build.pipeline import build
-from deepontology_v2.build.relations import apply
-from deepontology_v2.build.schemas import FileRelation
-from deepontology_v2.build.state import State
-from deepontology_v2.model import Graph
-from deepontology_v2.store import Map, compile_graph
-from deepontology_v2.views import get_view, run_search
+from deepontology.build.assemble import Exporter
+from deepontology.build.config import Config, Limits, Task
+from deepontology.build.enrich import Enriched, Stage, enrich
+from deepontology.build.grouping import Group
+from deepontology.build.llm import LLM, LLMError
+from deepontology.build.pipeline import build
+from deepontology.build.relations import apply
+from deepontology.build.schemas import FileRelation
+from deepontology.build.state import State
+from deepontology.model import Graph
+from deepontology.store import Map, compile_graph
+from deepontology.views import get_view, run_search
 
 T = TypeVar("T", bound=BaseModel)
 CONFIG = Config.model_validate(

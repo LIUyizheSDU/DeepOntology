@@ -8,10 +8,10 @@ from typing import Any
 import pytest
 from test_enrich import Scripted, named, run
 
-from deepontology_v2.build.quotes import uncited
-from deepontology_v2.build.state import State
-from deepontology_v2.store import Map, compile_graph
-from deepontology_v2.views import get_view
+from deepontology.build.quotes import uncited
+from deepontology.build.state import State
+from deepontology.store import Map, compile_graph
+from deepontology.views import get_view
 
 HOTEL = "# {title}\n\n## 住宿标准\n\n经理级员工出差住宿费标准不超过 {limit} 元每晚，超出自理。\n\n"
 MEAL = "## 餐费标准\n\n员工出差餐费补贴标准为每天 {meal} 元，由部门经理审批后报销。\n"

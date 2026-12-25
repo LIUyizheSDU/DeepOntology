@@ -8,13 +8,13 @@ from typing import Any
 
 import pytest
 
-from deepontology_v2.files import file_view, find_file, is_path
-from deepontology_v2.mcp_server import create_server
-from deepontology_v2.model import Graph
-from deepontology_v2.search import search_files, search_folders
-from deepontology_v2.store import Map, compile_graph
-from deepontology_v2.tabular import TableError, Tables
-from deepontology_v2.text import estimate_tokens
+from deepontology.files import file_view, find_file, is_path
+from deepontology.mcp_server import create_server
+from deepontology.model import Graph
+from deepontology.search import search_files, search_folders
+from deepontology.store import Map, compile_graph
+from deepontology.tabular import TableError, Tables
+from deepontology.text import estimate_tokens
 
 
 @pytest.fixture
@@ -60,7 +60,7 @@ def test_only_reading_is_allowed(ledger: Path, sql: str, tmp_path: Path) -> None
 
 
 def test_endless_queries_are_stopped(ledger: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("deepontology_v2.tabular.SECONDS", 0.2)
+    monkeypatch.setattr("deepontology.tabular.SECONDS", 0.2)
     endless = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n) SELECT MAX(i) FROM n"
     with pytest.raises(TableError, match="超过"):
         Tables(ledger).query(endless)

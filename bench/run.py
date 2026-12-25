@@ -139,17 +139,17 @@ def docker(
 
 def graph_access(cfg: Settings) -> tuple[list[Mount], dict[str, str]]:
     """Mounts and environment that give the agent the read-only MCP server."""
-    cache = Path(os.environ.get("DEEPONTOLOGY_V2_CACHE", "~/.cache/deepontology-v2")).expanduser()
+    cache = Path(os.environ.get("DEEPONTOLOGY_CACHE", "~/.cache/deepontology")).expanduser()
     model = f"models/{cfg.embedding}"
     server = {
         "type": "stdio",
         "command": "/opt/kg/venv/bin/python",
-        "args": ["-m", "deepontology_v2.cli", "serve", "/opt/kg/map.sqlite"],
+        "args": ["-m", "deepontology.cli", "serve", "--map", "/opt/kg/map.sqlite"],
         "env": {
             "PYTHONPATH": "/opt/kg/src",
             "PYTHONUTF8": "1",
             "HOME": "/tmp/kg",
-            "DEEPONTOLOGY_V2_CACHE": "/opt/kg/cache",
+            "DEEPONTOLOGY_CACHE": "/opt/kg/cache",
             "TMPDIR": "/tmp",
         },
     }

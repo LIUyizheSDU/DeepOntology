@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from deepontology_v2.model import Graph, normalize
+from deepontology.model import Graph, normalize
 
 
 def test_example_is_valid_without_warnings(graph: Graph) -> None:

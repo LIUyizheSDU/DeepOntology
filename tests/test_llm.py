@@ -13,11 +13,11 @@ import pytest
 from openai import APIError
 from pydantic import BaseModel, ValidationError
 
-from deepontology_v2.build import llm as llm_module
-from deepontology_v2.build import schemas
-from deepontology_v2.build.config import Config, ConfigError, Task
-from deepontology_v2.build.llm import LLM, LLMError, load_prompt, system_prompt
-from deepontology_v2.build.state import State
+from deepontology.build import llm as llm_module
+from deepontology.build import schemas
+from deepontology.build.config import Config, ConfigError, Task
+from deepontology.build.llm import LLM, LLMError, load_prompt, system_prompt
+from deepontology.build.state import State
 
 ENDPOINT = {"base_url": "http://localhost", "model": "m"}
 GOOD = '{"results": [{"id": "c1", "verdict": "supported"}]}'

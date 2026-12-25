@@ -1,6 +1,6 @@
 # 图谱文档格式
 
-图谱是一个 JSON 文件，由 `src/deepontology_v2/model.py` 定义和校验。完整例子见 `examples/procurement/graph.json`。
+图谱是一个 JSON 文件，由 `src/deepontology/model.py` 定义和校验。完整例子见 `examples/procurement/graph.json`。
 
 ```
 Graph
@@ -114,7 +114,7 @@ Graph
 
 ## 校验
 
-`deepontology-v2 check graph.json` 和 `compile` 都会先校验。
+`deepontology check graph.json` 和 `compile` 都会先校验。
 
 **错误**（图谱无法使用，必须修正）：重复 ID 或重复文件路径；引用了不存在的业务域、节点、段落、文件或上级段落；文件路径越出工作区；`files` 或 `data` 的通配符一个文件都匹配不到；`verified` 的 note 没有引文。
 

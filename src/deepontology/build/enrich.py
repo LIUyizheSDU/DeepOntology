@@ -1,0 +1,285 @@
+"""Steps 5 to 9: everything that needs a model, on top of the evidence layer.
+
+``enrich`` can be interrupted at any point. Every finished unit of work is
+stored, so running the same command again continues where it stopped.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from collections import Counter
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Literal
+
+from ..corrections import Corrections
+from ..model import Graph, normalize
+from ..store import Map, compile_graph
+from .assemble import assemble, quality
+from .cards import Domains, make_skeleton, summarize_folders, write_cards
+from .columns import TableResult, explain
+from .config import Config
+from .extract import Extractor, Found, audit_yield, verify
+from .llm import LLM
+from .lookup import Lookup
+from .merge import Merged, merge
+from .pipeline import BuildResult, card_units, evidence_graph, regroup
+from .policies import find_origins
+from .progress import Reporter, amount
+from .relations import decide
+from .schemas import Skeleton
+from .select import AUDIT, POINTED, Batch, Plan, by_domain, plan
+from .state import State
+from .vision import transcribe
+from .work import Work
+
+Stage = Literal["groups", "skeleton", "plan", "graph"]
+#: Entities and domains without knowledge that are searched for again.
+MAX_GAPS = 200
+GAP_PASSAGES = 2
+#: Share of new names without a domain above which the skeleton is out of date.
+STALE = 0.1
+#: Tokens a build uses per token chosen for reading: 40 to 48 in three full builds.
+TOKENS_PER_CHOSEN = 45
+#: Fixed part per batch, which matters in small workspaces: the demo used 420,000
+#: tokens for 25 batches with 4,700 tokens of text.
+TOKENS_PER_BATCH = 8000
+
+
+@dataclass
+class Enriched:
+    """The result of the model steps."""
+
+    graph: Graph
+    stats: dict[str, object] = field(default_factory=dict)
+    sections: dict[str, list[str]] = field(default_factory=dict)
+
+
+def _gaps(
+    work: Work, lookup: Lookup, skeleton: Skeleton, merged: Merged, chosen: Plan, read: set[str]
+) -> list[Batch]:
+    """Find passages for core entities and domains about which nothing is known."""
+    left = max(0, work.config.limits.extract_tokens - chosen.tokens())
+    left = min(left, work.config.limits.extract_tokens // 10)
+    linked = {id(x) for r in merged.relations for x in (r.source, r.target)}
+    empty = [e for e in merged.entities if e.core and not e.notes and id(e) not in linked]
+    told = {e.domain for e in merged.entities if e.notes}
+    out: list[Batch] = []
+    spent = 0
+    for e in empty[:MAX_GAPS]:
+        names = [e.name, *e.aliases.values()]
+        hits = 0
+        for seg in lookup.search(" ".join(names[:4]), 6, skip=read):
+            text = normalize(seg.piece.text)
+            if seg.piece.kind == "table" or not any(normalize(n) in text for n in names):
+                continue
+            if spent + seg.piece.tokens > left:
+                return out
+            spent += seg.piece.tokens
+            read.add(seg.id)
+            out.append(Batch(seg.uid, [seg], POINTED, e.domain))
+            hits += 1
+            if hits == GAP_PASSAGES:
+                break
+    for d in skeleton.domains:
+        if d.name in told:
+            continue
+        for batch in [b for b in chosen.postponed if b.domain == d.name][:2]:
+            if spent + batch.tokens <= left:
+                spent += batch.tokens
+                out.append(batch)
+    return out
+
+
+def _cost(llm: LLM) -> dict[str, dict[str, int]]:
+    return {task: dict(counts) for task, counts in sorted(llm.usage.items())}
+
+
+async def enrich(
+    root: Path,
+    state: State,
+    config: Config,
+    llm: LLM,
+    result: BuildResult,
+    name: str,
+    *,
+    until: Stage = "graph",
+    refresh_skeleton: bool = False,
+    report: Reporter | None = None,
+    approve: Callable[[int], bool] = lambda _: True,
+) -> Enriched:
+    """Run the model steps up to a stage and return the graph so far.
+
+    *approve* is asked with the expected tokens before the expensive part starts.
+    """
+    report = report or Reporter()
+    say = report.say
+    clock = time.monotonic()
+    seconds: dict[str, float] = {}
+
+    def lap(step: str) -> None:
+        nonlocal clock
+        now = time.monotonic()
+        seconds[step] = round(now - clock, 1)
+        report.step(step, now - clock, llm.tokens())
+        clock = now
+
+    corrections = Corrections.load(state.folder)
+    work = Work(root, state, config, llm, result.documents, result.groups, report)
+    stats: dict[str, object] = {"seconds_by_step": seconds}
+    done = Enriched(Graph.model_construct(), stats)
+
+    def finish(graph: Graph) -> Enriched:
+        done.graph = graph
+        stats["usage"] = _cost(llm)
+        totals: Counter[str] = Counter()
+        for counts in llm.usage.values():
+            totals.update(counts)
+        stats["usage_total"] = dict(totals)
+        stats["problems"] = dict(Counter(step for step, _ in work.problems))
+        done.sections["没有完成或需要留意的事项"] = [f"{s}：{t}" for s, t in work.problems]
+        return done
+
+    if any(d.content.needs == "vision" for d in result.documents):
+        if config.models[config.role("transcribe")].vision:
+            stats["pages_read"] = await transcribe(work)
+            # Text from images may reveal new copies and series.
+            regroup(result, state)
+            work.groups = list(result.groups)
+        else:
+            say("没有配置视觉模型，图片和扫描页保持未解析")
+        lap("读图")
+    stats["relations"] = await decide(work)
+    chosen_by_person = set(corrections.current)
+    for g in work.groups:
+        for uid in g.members:
+            if g.kind == "versions" and work.docs[uid].path in chosen_by_person:
+                g.current, g.sure, g.basis = uid, True, "person"
+    result.groups = work.groups
+    stats["groups_decided"] = dict(Counter(g.kind for g in work.groups))
+    lap("文件关系")
+    evidence = evidence_graph(result, name)
+    if until == "groups":
+        return finish(evidence)
+
+    units = card_units(result)
+    cards = await write_cards(work, units)
+    stats["cards"] = len(cards)
+    lap("资料卡")
+    # Folder summaries only serve to choose the skeleton.
+    choose = refresh_skeleton or not state.get("skeleton")
+    folders = await summarize_folders(work, cards) if choose else []
+    skeleton, fresh = await make_skeleton(work, cards, folders, refresh=refresh_skeleton)
+    of_file = Domains(work, cards, skeleton).of_file
+    stats["skeleton"] = {
+        "new": fresh,
+        "domains": len(skeleton.domains),
+        "entities": len(skeleton.entities),
+        "files_without_domain": sum(uid not in of_file for uid in cards),
+    }
+    done.sections["业务域"] = [f"{d.name}：{d.summary}" for d in skeleton.domains]
+    lap("骨架")
+    if until == "skeleton":
+        return finish(assemble(work, evidence, skeleton, cards, of_file, Merged()))
+
+    # Lookups need full-text search over the evidence layer.
+    index = state.folder / "evidence.sqlite"
+    compile_graph(evidence, None, index)
+    searchable = Map(index)
+    try:
+        lookup = Lookup(work, searchable)
+        extractor = Extractor(work, lookup, skeleton, cards)
+        chosen = plan(work, cards, skeleton, of_file, lookup.cited, extractor.done)
+        stats["plan"] = {
+            "batches": len(chosen.batches),
+            "tokens": chosen.tokens(),
+            "tokens_by_tier": {
+                str(t): chosen.tokens(t) for t in sorted({b.tier for b in chosen.batches})
+            },
+            "tokens_by_domain": by_domain(chosen.batches),
+            "postponed_tokens": sum(b.tokens for b in chosen.postponed),
+            "skipped_segments": dict(chosen.skipped.most_common()),
+        }
+        waiting = [b for b in chosen.batches if not extractor.done(b)]
+        unread = sum(b.tokens for b in waiting)
+        expected = unread * TOKENS_PER_CHOSEN + len(waiting) * TOKENS_PER_BATCH
+        stats["to_read"] = {"tokens": unread, "expected_usage": expected}
+        say(f"选材：选中 {amount(chosen.tokens())} token，其中 {amount(unread)} 还没读过")
+        lap("选材")
+        stopped = until == "graph" and unread > 0 and not approve(expected)
+        stats["stopped"] = stopped
+        if until == "plan" or stopped:
+            return finish(assemble(work, evidence, skeleton, cards, of_file, Merged()))
+
+        found: list[Found] = await extractor.run(chosen.batches)
+        lap("深抽取")
+        tables: list[TableResult] = await explain(work, lookup, skeleton, cards)
+        lap("表格理解")
+        stats["verification"] = await verify(work, found)
+        lap("核验")
+        origins = await find_origins(work, cards, found)
+        lap("文件来历")
+        merged = await merge(
+            work, lookup, skeleton, cards, of_file, found, tables, corrections, origins
+        )
+        lap("归并")
+        read = {s.id for b in chosen.batches for s in b.segs}
+        gaps = _gaps(work, lookup, skeleton, merged, chosen, read)
+        stats["gap_batches"] = len(gaps)
+        if gaps:
+            say(f"查漏：补抽 {len(gaps)} 批")
+            extra = await extractor.run(gaps, "查漏补抽")
+            stats["gap_verification"] = await verify(work, extra)
+            found += extra
+            origins = await find_origins(work, cards, found)
+            merged = await merge(
+                work, lookup, skeleton, cards, of_file, found, tables, corrections, origins
+            )
+        lap("查漏")
+    finally:
+        searchable.close()
+        index.unlink(missing_ok=True)
+    graph = assemble(work, evidence, skeleton, cards, of_file, merged)
+    stats["graph"] = quality(graph)
+    stats["audit"] = audit_yield(found)
+    stats["merging"] = dict(merged.counts)
+    stats["tables_explained"] = len(tables)
+    stats["quotes_not_found"] = sum(len(f.made_up) for f in found)
+    stats["requests_unanswered"] = sum(len(f.unanswered) for f in found)
+    lost = sum(e.core is False and not e.domain for e in merged.entities)
+    new = sum(not e.core for e in merged.entities)
+    if new and lost / new > STALE:
+        work.problem("骨架", f"{lost} / {new} 个新实体没有业务域，建议加 --refresh-skeleton 重建")
+    done.sections["互相矛盾的说法"] = merged.conflicts
+    done.sections["不同文件规定不一致"] = merged.differences
+    done.sections["被新版本取代的说法"] = merged.superseded
+    done.sections["引句在原文中找不到，已丢弃"] = [x for f in found for x in f.made_up]
+    done.sections["没有查到的引用或信息"] = sorted(
+        {f"{work.docs[f.uid].path}：{x}" for f in found for x in f.unanswered}
+    )
+    done.sections["核验不通过，没有进入图谱"] = [
+        f"{work.docs[f.uid].path}：{c.sentence()[:200]}"
+        for f in found
+        for c in f.claims
+        if c.verdict == "unsupported"
+    ]
+    lap("导出")
+    if sum(b.tier == AUDIT for b in chosen.batches):
+        say("试抽结果见报告中的 audit")
+    return finish(graph)
+
+
+def report_lines(done: Enriched, limit: int = 200) -> list[str]:
+    """Render the model part of the build report."""
+    lines = ["", "## 模型步骤", ""]
+    for key, value in done.stats.items():
+        shown = json.dumps(value, ensure_ascii=False) if isinstance(value, dict) else value
+        lines.append(f"- {key}：{shown}")
+    for title, items in done.sections.items():
+        lines += ["", f"## {title}（{len(items)}）", ""]
+        lines += [f"- {' '.join(i.split())}" for i in items[:limit]]
+        if len(items) > limit:
+            lines.append(f"- ……另有 {len(items) - limit} 条")
+    return lines

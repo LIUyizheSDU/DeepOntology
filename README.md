@@ -1,155 +1,156 @@
-# DeepOntology v2
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+    <img src="docs/assets/logo.svg" alt="DeepOntology" width="400">
+  </picture>
+</p>
 
-DeepOntology v2 把工作区整理成一张**知识地图**：业务节点和关系，规则、口径等挂在节点上，所有说法都能追溯到原文段落。它通过一个只读的 MCP 服务给 agent 使用，帮 agent 回答工作区里的业务问题（主要场景是 Workspace-Bench：同一个工作区要回答很多道题，建一次图，多次复用）。
+<p align="center"><b>Turn a folder of office files into a knowledge map your agent can query.</b><br>
+Rules, definitions, metrics and tables, each linked to the exact sentence it came from.</p>
 
-## 当前状态（2026-12-24）
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1d4e7a" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/python-3.11%2B-1d4e7a" alt="Python 3.11+">
+  <img src="https://img.shields.io/badge/MCP-4%20read--only%20tools-b7791f" alt="MCP server with 4 read-only tools">
+  <img src="https://img.shields.io/badge/GPU-not%20needed-b7791f" alt="No GPU needed">
+</p>
 
-| 部分 | 状态 |
+<p align="center">English · <a href="README.zh-CN.md">简体中文</a></p>
+
+<p align="center"><img src="docs/assets/demo.gif" alt="Asking the demo map for a task: matching nodes and files light up, the text for the agent appears on the right" width="900"></p>
+
+An agent that starts in an unfamiliar folder spends its first steps listing directories and opening files, and it cannot tell which of two policies is the current one. DeepOntology reads the folder once and writes down what is in it. The agent then asks the map and opens only the files that matter.
+
+## Results
+
+Same agent, same files, same tasks, same judge. The only difference is whether the agent can query the map.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/results-en-dark.svg">
+    <img src="docs/assets/results-en.svg" alt="Pass rate 56.0% to 59.8%, tokens per task 3.12M to 2.76M, time per task 1053 s to 865 s" width="900">
+  </picture>
+</p>
+
+| 79 tasks × 2 runs per group | Files only | Files + map | Change | 95% interval |
+| --- | ---: | ---: | ---: | ---: |
+| Pass rate (share of rubric items met) | 56.0% | **59.8%** | +3.8 points | −0.3 … +7.8 |
+| Tokens per task | 3.12 M | **2.76 M** | −11.5% | −21.6 … −0.6 |
+| Time per task | 1,053 s | **865 s** | −17.8% | −25.7 … −9.6 |
+| Model requests per task | 41.9 | **36.7** | −12.2% | −19.3 … −4.9 |
+| Sessions that hit the time limit | 50 of 158 | **31 of 158** | | |
+
+<details>
+<summary><b>Experiment setup</b></summary>
+
+| | |
 | --- | --- |
-| 本体定义（图谱文档模型、校验） | 已实现 |
-| 编译成单文件地图（SQLite + FTS5） | 已实现 |
-| MCP 接口：`overview` / `search` / `get_node` / `read` | 已实现 |
-| 检索：名称/别名、属性列、全文、子串、可选向量 | 已实现 |
-| 按路径读文件，表格用 SQL 取数 | 已实现，见 [docs/mcp.md](docs/mcp.md) |
-| 向量检索（sqlite-vec + fastembed，可选） | 已实现，bge-small-zh 和 bge-m3 都已测试 |
-| 建图：解析、分组、资料卡、骨架、选材、深抽取、核验、归并，增量更新 | 已实现，见 [docs/build.md](docs/build.md) |
-| 评测 | 79 道运营题，两轮：优化前通过率 +3.6 点、总 token +7.5%；优化后 +3.8 点、−11.5%，用时 −17.8%。只有用时的节省比较可靠，见 [总报告](docs/report.html) 和 [bench](bench/README.md) |
-| 音视频转写 | 未实现，这类文件只记为未解析 |
+| Benchmark | [Workspace-Bench](https://github.com/OpenDataBox/Workspace-Bench), Chinese tasks for the operations manager: 79 tasks on one shared workspace, official task texts, runner and rubric judge |
+| Workspace | 2,544 files, of which 1,244 distinct ones went into the map. Both groups get the complete original workspace |
+| Map | 5,730 nodes and 16,345 statements, built without looking at tasks or rubrics; `bge-small-zh` vectors |
+| Map group gets in addition | the MCP server and a short hint in the prompt that it exists |
+| Agent | Claude Code 2.1.107 in the official container, 2 CPUs, 8 GB, at most 2,000 s per task |
+| Model | `deepseek-v4.1-flash-1214` for answering and for judging |
+| Runs | 2 per task and group, 316 sessions, both groups interleaved |
+| Statistics | paired by task, bootstrap over tasks; tokens include cached input |
 
-建图需要一个兼容 OpenAI 接口的模型（默认配置为 DeepSeek），不需要 GPU。不配模型时，`build` 只解析文件、建全文索引，得到的地图可以搜索和读原文，但没有节点和关系。`examples/procurement/` 是一个手写的小例子。
+Scores, tokens and times of every session are in [`bench/results`](bench/results). `uv run python bench/stats.py --from bench/results/n2.json` reproduces the table, and [`bench/README.md`](bench/README.md) explains how to run it again.
 
-## 快速开始
+</details>
 
-需要 Python 3.11 以上和 [uv](https://docs.astral.sh/uv/)。可选：装 LibreOffice 后能读旧格式的 doc、ppt。
+**What these numbers do not show**
 
-```bash
-uv sync                    # 基础功能
-uv sync --extra vector     # 需要向量检索时再装 sqlite-vec 和 fastembed
+- The pass rate interval includes zero, so the gain may be chance. The time saving is the most reliable result.
+- This is the second round, on tasks we had already used to improve the tool. In the first round the map group scored +3.6 points but used 7.5% **more** tokens.
+- The files-only group used 18% more tokens than in the first round. Compared with both of its rounds together, the token saving is about 4%.
+- Building this map took about 49 M tokens. At the measured saving of 0.36 M per task, that pays back in tokens after roughly 137 tasks. The map suits folders that are used again and again.
+- One workspace, one model, and the same model answers and judges. The scores cannot be compared with the official leaderboard.
 
-B=.venv/bin/deepontology-v2
-$B check examples/procurement/graph.json
-$B compile examples/procurement/graph.json \
-    --root examples/procurement/workspace --out .local/example.sqlite
-$B overview .local/example.sqlite --task "研发部设备采购还剩多少预算"
-$B search   .local/example.sqlite "请购单超过5万谁审批"
-$B get      .local/example.sqlite n_approval
-$B read     .local/example.sqlite s_policy_approval           # 传段落 ID，或文件路径
+## Quick start
 
-# 可选：向量检索
-$B models                                   # 查看模型是否已下载
-$B models --download bge-small-zh           # 下载（网络受限时见 docs/search.md）
-$B embed  .local/example.sqlite --model bge-small-zh
-```
-
-## 处理自己的工作区
+You need Python 3.11+ and [uv](https://docs.astral.sh/uv/). The package is not on PyPI yet, so install it from a clone of this repository:
 
 ```bash
-cp examples/build.toml my.toml               # 填写模型地址和名称
-export DEEPSEEK_API_KEY=...                  # 密钥只从环境变量读取
-$B llm-check my.toml                         # 检查密钥和格式是否可用
-
-W=/path/to/workspace; S=.local/build/demo
-$B build $W --state $S --config my.toml --plan          # 只看文件有哪些变化
-$B build $W --state $S --config my.toml --until plan    # 做到选材，看要抽多少内容
-$B build $W --state $S --config my.toml                 # 完整建图，以后只处理变化
-$B search $S/map.sqlite "出差住宿标准"
+uv tool install './DeepOntology[vector]'   # run next to the cloned folder
+deepontology demo                          # a finished example, no API key needed
 ```
 
-- 中途停下或出错，重新运行同一条命令会接着做，已完成的部分不会重复付费。
-- `--no-model` 只建全文索引；`--until groups/skeleton/plan` 做到某一步停下；`--refresh-skeleton` 重新确定业务域和核心实体。
-- `--state` 目录必须放在工作区之外。其中 `report.md` 列出用量、被排除的文件、文件关系、互相矛盾的说法和被丢弃的结论；`corrections.json` 用来写人工修正。
-- 不想处理的文件写进工作区根目录的 `.ontologyignore`（`.gitignore` 语法）。
-
-**运行时，文件内容会发送给所配置的模型服务。**
-
-## 在浏览器里看图谱
+Then map your own folder:
 
 ```bash
-$B ui $S/map.sqlite                          # 打开 http://127.0.0.1:8790/
-$B ui $S/map.sqlite --export graph.html      # 导出单个文件，离线可看
+cd /path/to/your/workspace
+deepontology init                  # asks for an OpenAI-compatible endpoint, writes .deepontology/
+export DEEPSEEK_API_KEY=...        # keys are only read from the environment
+deepontology build                 # shows an estimate and asks before it spends tokens
+deepontology install claude-code   # or cursor, vscode, gemini, codex
 ```
 
-上层是本体（节点和关系，按业务域分区），下层是证据文件，同一位置是同一个业务域。点节点看规定和来源，点文件看它支撑了什么，点引句看原文。加 `--tasks 文件.json` 可以同时查看评测题目和得分（格式见 `ui.py` 开头）。页面只读。**导出的文件里含有全部原文段落**，分享前请确认。
+Everything stays in `.deepontology/`, your files are never changed, and running `build` again only processes what changed.
 
-## 接入 MCP 客户端
+> [!IMPORTANT]
+> `build` sends file contents to the model endpoint you configure. `build --no-model` works on your machine only (it downloads the embedding model once) and gives you full-text and semantic search without the knowledge graph.
 
-```json
-{
-  "mcpServers": {
-    "workspace-map": {
-      "command": "/path/to/DeepOntology-v2/.venv/bin/deepontology-v2",
-      "args": ["serve", "/path/to/map.sqlite"]
-    }
-  }
-}
+## What the agent sees
+
+Real output for the bundled demo, a fictional lighting company with 25 files. The policy still says five working days for the paperwork of an emergency purchase, but a meeting changed that:
+
+```console
+$ deepontology search "紧急采购 补单 期限"          # emergency purchase, paperwork, deadline
+1. 紧急采购（n_18ea9abc8c）
+   - 规则：紧急采购补单期限由 5 个工作日缩短为 3 个工作日。｜条件：从 2025 年 7 月 1 日起｜来源 2025-06-18_运营例会纪要.md
+   - 注意：补单期限缩短为 3 个工作日的调整在制度下次修订时写入，目前尚未写入制度。｜来源 2025-06-18_运营例会纪要.md
+   - 规则：产线停工或安全事故所需物资可以先采购后补单，应在 5 个工作日内补齐请购单和审批。｜来源 《采购管理办法（2025 版）》
 ```
 
-地图记录了编译时的工作区根目录。工作区挪了位置时，加 `--root /新路径`。
+| | Opening the obvious file | Asking the map |
+| --- | --- | --- |
+| Finds | the current policy: 5 working days | the policy **and** the meeting minutes |
+| Answer | 5 days, outdated since 1 July 2025 | 3 days since 1 July 2025, with both sources |
 
-## 目录
+<sub>Output shortened: segment IDs and further hits are left out.</sub>
 
-```
-.
-├── README.md               本文件
-├── docs/                   设计和参考文档（从 docs/README.md 开始读）
-├── src/deepontology_v2/
-│   ├── model.py            图谱文档模型和校验
-│   ├── store.py            编译成 SQLite 地图；只读访问
-│   ├── text.py             分词（jieba）、token 估算
-│   ├── locate.py           按定位符读取原文段落（供手写图谱使用）
-│   ├── search.py           多通道检索和排序
-│   ├── embed.py            可选向量：模型管理、建索引、近邻查询
-│   ├── views.py            四个接口的文本输出
-│   ├── files.py            按路径读工作区文件
-│   ├── tabular.py          把表格文件装进 SQLite，供 SQL 查询
-│   ├── mcp_server.py       MCP 服务
-│   ├── ui.py, ui.html      双层图谱界面（只读）
-│   ├── cli.py              命令行
-│   └── build/              建图流程
-│       ├── inventory.py    盘点和排除规则
-│       ├── parsers.py      各种格式的解析
-│       ├── tables.py       识别表格区域，统计列
-│       ├── segment.py      分段和稳定的段落 ID
-│       ├── content.py      单个文件的解析结果
-│       ├── sketch.py       估算两份内容的重合度
-│       ├── grouping.py     找出成套、版本、节选、副本的候选
-│       ├── state.py        构建状态和缓存
-│       ├── pipeline.py     串起不用模型的步骤，增量更新，构建报告
-│       ├── enrich.py       串起用模型的步骤
-│       ├── work.py         模型步骤共用：段落索引、保存结果、出错处理
-│       ├── vision.py       P1 图片和扫描页转写
-│       ├── relations.py    P3 判断文件关系
-│       ├── cards.py        P2 资料卡、P4 目录小结、P5a/P5b 骨架
-│       ├── select.py       选材和预算
-│       ├── extract.py      P6 文字抽取、P8 核验
-│       ├── columns.py      P7 表格理解
-│       ├── lookup.py       按引用、检索、列名补充材料
-│       ├── quotes.py       核对引句和数字
-│       ├── policies.py     P2b 文件来历、P11 制度比对
-│       ├── tidy.py         P12 合并意思重复的条目
-│       ├── merge.py        P9 实体合并、P10 冲突、人工修正
-│       ├── assemble.py     导出图谱，分配稳定的节点编号
-│       ├── config.py       模型和任务配置
-│       ├── llm.py          模型调用层
-│       ├── schemas.py      14 个任务的输出格式
-│       └── prompts/        14 个任务的提示词
-├── examples/procurement/   虚构示例：图谱 JSON + 工作区文件
-├── examples/build.toml     建图配置示例
-├── bench/                  Workspace-Bench 评测脚本和两轮结果（见 bench/README.md）
-└── tests/                  pytest
-```
+## How it works
 
-## 开发
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/how-en-dark.svg">
+    <img src="docs/assets/how-en.svg" alt="Your files are built into one SQLite file, which your agent queries through MCP or the command line" width="900">
+  </picture>
+</p>
 
-```bash
-uv sync --extra vector --group bench
-uv run pytest
-uv run ruff check && uv run ruff format --check
-uv run mypy
-```
+- **Every statement is traceable.** It carries the quoted sentence, and quotes that do not appear in the file are thrown away. A second pass checks that the quote supports the statement.
+- **Conflicts are shown.** If two documents give different limits, the agent gets both with their sources.
+- **It reads office files directly.** Word, Excel, PowerPoint, PDF, scans, CSV and Markdown. Large tables are queried with SQL.
+- **Plain files, no services.** SQLite with full-text search and optional local embeddings on the CPU.
 
-构建状态、地图、下载的数据都放在 `.local/`，不入库。
+## For agents
 
-## 许可证
+Four read-only MCP tools, each with the same command on the command line:
 
-[MIT](LICENSE)。引用的第三方内容见 [THIRD_PARTY.md](THIRD_PARTY.md)。
+| Tool | Command | Purpose |
+| --- | --- | --- |
+| `overview` | `deepontology overview "the whole task"` | Folders, files, cautions and nodes for a task |
+| `search` | `deepontology search "approval limit"` | One specific question |
+| `get_node` | `deepontology get ID` | All rules, columns, relations and sources of a node |
+| `read` | `deepontology read FILE --sql "SELECT ..."` | Text of a file or a query on a table |
+
+Agents that work in a shell need no MCP: `deepontology install skill` writes a Claude Code skill. Most commands take `--json`, and [exit codes](docs/cli.md) tell an agent what to do next, for example 4 when a person has to approve the cost.
+
+## For people
+
+`deepontology ui` opens the map in the browser. Type a task to see exactly what an agent would receive. If the map is wrong, fix it there (rename, merge, remove, mark a statement as wrong) or with `deepontology fix`; the next build applies it.
+
+## Good to know
+
+- Tool output, prompts and the browser view are in **Chinese** today, and we have only tested with Chinese workspaces.
+- Cost grows with the amount of text. `build --max-tokens N` stops before an estimate above N. In three full builds the total was 40 to 48 times the text chosen for close reading; small folders cost relatively more. The 25-file demo took about 0.5 M tokens.
+- The map contains text from your files. `.deepontology/` ignores itself in git; think before you share it or an exported page.
+- Audio and video are not transcribed.
+
+## Documentation
+
+[Command line](docs/cli.md) · [MCP tools](docs/mcp.md) · [How the build works](docs/build.md) · [Search](docs/search.md) · [Design](docs/design.md) · [Data model](docs/model.md) · [Development](docs/development.md) · [Full report](docs/report.html) (all in Chinese)
+
+## License
+
+[MIT](LICENSE). Notes on dependencies are in [THIRD_PARTY.md](THIRD_PARTY.md).
