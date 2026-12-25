@@ -1,0 +1,146 @@
+"""Where rules come from, what documents disagree on, and what is said twice."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+from test_enrich import Scripted, named, run
+
+from deepontology_v2.build.quotes import uncited
+from deepontology_v2.build.state import State
+from deepontology_v2.store import Map, compile_graph
+from deepontology_v2.views import get_view
+
+HOTEL = "# {title}\n\n## 住宿标准\n\n经理级员工出差住宿费标准不超过 {limit} 元每晚，超出自理。\n\n"
+MEAL = "## 餐费标准\n\n员工出差餐费补贴标准为每天 {meal} 元，由部门经理审批后报销。\n"
+
+
+class Travel(Scripted):
+    """Take every sentence with an amount as a rule."""
+
+    unsupported = False
+
+    def _relation(self, *_: Any) -> dict[str, Any]:
+        return {"relation": "unrelated"}
+
+    def _entities(self, *_: Any) -> dict[str, Any]:
+        names = ["差旅费", "从不出现的名称"]
+        return {"entities": [{"name": n, "kind": "entity", "definition": n} for n in names]}
+
+    def _extract(self, text: str, material: Any) -> dict[str, Any]:
+        if "上一轮" in material["补充材料"]:
+            return {}
+        notes = []
+        for line in material["待抽取段落"].splitlines():
+            if " 元" in line:
+                quote = {"segment": "S1", "quote": line.strip()}
+                rule = {"type": "rule", "text": line.strip(), "evidence": [quote]}
+                notes.append({"owner": {"node": "差旅费"}, **rule})
+        return {"nodes": [{"name": "附件.xlsx", "is_new": True}], "notes": notes}
+
+    def _origin(self, text: str, _: Any) -> dict[str, Any]:
+        abroad = "海外" in text
+        return {
+            "title": "海外差旅办法" if abroad else "差旅费管理规定",
+            "kind": "internal",
+            "applies_to": "海外分公司" if abroad else "总部",
+        }
+
+    def _compare(self, text: str, _: Any) -> dict[str, Any]:
+        difference = {
+            "topic": "住宿费",
+            "left": ["a1"],
+            "right": ["b1", "b99"],
+            "relation": "scope",
+            "statement": "经理级住宿费上限不同：一份规定 500 元，另一份规定 220 元。",
+        }
+        invented = {**difference, "statement": "一份规定 777 元，另一份规定 220 元。"}
+        return {"differences": [difference, invented]}
+
+
+@pytest.fixture
+def travel(tmp_path: Path) -> Path:
+    folder = tmp_path / "ws"
+    folder.mkdir()
+    for title, limit, meal in (("差旅费管理规定", 500, 100), ("海外差旅办法", 220, 100)):
+        text = HOTEL.format(title=title, limit=limit) + MEAL.format(meal=meal)
+        (folder / f"{title}.md").write_text(text, encoding="utf-8")
+    return folder
+
+
+@pytest.fixture
+def state(tmp_path: Path) -> Any:
+    opened = State(tmp_path / "state")
+    yield opened
+    opened.close()
+
+
+def test_differing_policies_are_pointed_out(travel: Path, state: State, tmp_path: Path) -> None:
+    llm = Travel(state)
+    done = run(travel, state, llm)
+    node = named(done.graph, "差旅费")
+    caveats = [n for n in node.notes if n.type == "caveat"]
+    assert caveats[0].text == "经理级住宿费上限不同：一份规定 500 元，另一份规定 220 元。"
+    assert not any("777" in c.text for c in caveats)
+    # The proof quotes both files, and the reader sees whom each one binds.
+    files = {
+        s.source for s in done.graph.segments for r in caveats[0].evidence if r.segment == s.id
+    }
+    assert len(files) == 2
+    compile_graph(done.graph, travel, tmp_path / "m.sqlite")
+    m = Map(tmp_path / "m.sqlite")
+    try:
+        view = get_view(m, node.id)
+    finally:
+        m.close()
+    assert "《海外差旅办法》" in view and "适用：海外分公司" in view and "适用：总部" in view
+    assert view.index("500 元，另一份") < view.index("## 规则")
+    again = Travel(state)
+    assert run(travel, state, again).graph == done.graph and not again.calls
+
+
+def test_names_without_content_are_left_out(travel: Path, state: State) -> None:
+    done = run(travel, state, Travel(state))
+    assert [n.name for n in done.graph.nodes] == ["差旅费"]
+
+
+def test_rules_without_a_claim_are_found() -> None:
+    text = (
+        "第一条 出差须提前三天申请。第二条 报销单由部门经理审批。"
+        "\n办公室位于三楼东侧靠窗位置。\n字号使用 16 号字体并居中排列。"
+    )
+    quotes, claims = ["出差须提前三天申请"], ["出差须提前 3 天申请"]
+    assert uncited(text, quotes, claims, strict=False) == ["第二条 报销单由部门经理审批。"]
+    assert len(uncited(text, quotes, claims, strict=True)) == 2
+
+
+def test_a_table_of_limits_must_be_stated_cell_by_cell() -> None:
+    table = "类别\t住宿费\t餐费\n经理级\t220\t50\n其他人员\t180\t35"
+    vague = "限额按人员类别分档设定"
+    assert len(uncited(table, [table], [vague], strict=True)) == 2
+    exact = "经理级住宿费 220 元、餐费 50 元；其他人员住宿费 180 元、餐费 35 元"
+    assert not uncited(table, [table], [vague, exact], strict=True)
+
+
+@pytest.mark.parametrize(
+    ("kind", "issuers", "compared"),
+    [
+        ("contract", ("甲公司", "乙公司"), False),  # Two deals differ as a matter of course.
+        ("reference", ("甲公司", "乙公司"), False),
+        ("reference", ("甲公司", "甲公司"), True),
+        ("internal", ("行政部", "财务部"), True),
+    ],
+)
+def test_only_documents_that_bind_the_same_reader_are_compared(
+    travel: Path, state: State, kind: str, issuers: tuple[str, str], compared: bool
+) -> None:
+    class Kinds(Travel):
+        def _origin(self, text: str, material: Any) -> dict[str, Any]:
+            issuer = issuers["海外" in text]
+            return {**super()._origin(text, material), "kind": kind, "issuer": issuer}
+
+    llm = Kinds(state)
+    run(travel, state, llm)
+    assert bool(llm.calls["compare"]) == compared

@@ -1,0 +1,12 @@
+diff --git a/evaluation/baselines/ClaudeCode.js b/evaluation/baselines/ClaudeCode.js
+index 54c476d..f1accee 100644
+--- a/evaluation/baselines/ClaudeCode.js
++++ b/evaluation/baselines/ClaudeCode.js
+@@ -324,6 +324,7 @@ async function _runTaskImpl(task, opts, startedAt, startMs) {
+         env,
+         pathToClaudeCodeExecutable: getClaudeCodePath(),
+         permissionMode: 'default',
++        ...(process.env.WB_MCP ? { mcpServers: JSON.parse(process.env.WB_MCP) } : {}),
+         includePartialMessages: true,
+         canUseTool: async (toolName, input, permissionOptions = {}) => {
+           const tool = String(toolName || '');

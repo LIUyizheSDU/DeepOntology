@@ -1,0 +1,159 @@
+"""Build configuration: what to scan and which models to call.
+
+One model is enough. ``small`` and ``vision`` fall back to ``default``.
+"""
+
+from __future__ import annotations
+
+import os
+import tomllib
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+Thinking = Literal["off", "low", "high"]
+Role = Literal["default", "small", "vision"]
+Task = Literal[
+    "transcribe",
+    "card",
+    "relation",
+    "folder",
+    "skeleton",
+    "entities",
+    "extract",
+    "table",
+    "verify",
+    "merge",
+    "conflict",
+    "origin",
+    "compare",
+    "tidy",
+]
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Scan(_Strict):
+    """Which files to leave out, in .gitignore syntax."""
+
+    ignore: list[str] = []
+
+
+class Model(_Strict):
+    """An OpenAI-compatible chat endpoint."""
+
+    base_url: str
+    model: str
+    #: Name of the environment variable that holds the key, never the key itself.
+    api_key_env: str = "DEEPSEEK_API_KEY"
+    vision: bool = False
+    #: Most parallel requests; the build slows down by itself when refused.
+    concurrency: int = Field(default=16, ge=1)
+    max_output_tokens: int = Field(default=32000, ge=256)
+    #: Seconds without any data after which a request is repeated.
+    timeout: float = Field(default=60, gt=0)
+    #: How to switch thinking: DeepSeek's request fields, or do not send any.
+    thinking_style: Literal["deepseek", "none"] = "deepseek"
+
+    def key(self) -> str:
+        """Read the API key from the environment."""
+        value = os.environ.get(self.api_key_env, "")
+        if not value:
+            raise ConfigError(f"请先设置环境变量 {self.api_key_env}")
+        return value
+
+
+class TaskSetting(_Strict):
+    """Model role and thinking effort for one task."""
+
+    model: Role = "default"
+    thinking: Thinking = "off"
+
+
+class Limits(_Strict):
+    """How much work the model may do in one build."""
+
+    #: Source text given to deep extraction, in estimated tokens.
+    extract_tokens: int = Field(default=3_000_000, ge=0)
+    #: Share of that one file may take before all other files had their turn.
+    file_share: float = Field(default=0.1, gt=0, le=1)
+    #: The most one file may take at all; its best passages are read, the rest stays searchable.
+    file_tokens: int = Field(default=40_000, ge=0)
+    #: The same for reports and other files that set no rules.
+    report_tokens: int = Field(default=12_000, ge=0)
+    #: Table structures explained by the model.
+    tables: int = Field(default=600, ge=0)
+    #: Images and scanned pages transcribed, in total and per file.
+    vision_pages: int = Field(default=2000, ge=0)
+    vision_pages_per_file: int = Field(default=40, ge=0)
+    #: Share of the extraction budget spent on passages selection left out.
+    audit_share: float = Field(default=0.03, ge=0, le=0.5)
+
+
+class ConfigError(ValueError):
+    """Raised for unusable configuration."""
+
+
+TASK_DEFAULTS: dict[Task, TaskSetting] = {
+    "transcribe": TaskSetting(model="vision", thinking="off"),
+    "card": TaskSetting(model="small", thinking="off"),
+    "relation": TaskSetting(model="small", thinking="low"),
+    "folder": TaskSetting(model="small", thinking="off"),
+    "skeleton": TaskSetting(model="default", thinking="low"),
+    "entities": TaskSetting(model="default", thinking="low"),
+    "extract": TaskSetting(model="default", thinking="low"),
+    "table": TaskSetting(model="default", thinking="low"),
+    "verify": TaskSetting(model="small", thinking="low"),
+    "merge": TaskSetting(model="small", thinking="low"),
+    "conflict": TaskSetting(model="default", thinking="high"),
+    "origin": TaskSetting(model="small", thinking="off"),
+    "compare": TaskSetting(model="default", thinking="low"),
+    "tidy": TaskSetting(model="small", thinking="low"),
+}
+
+
+class Config(_Strict):
+    """The whole configuration file."""
+
+    scan: Scan = Scan()
+    models: dict[Role, Model] = {}
+    tasks: dict[Task, TaskSetting] = {}
+    limits: Limits = Limits()
+
+    @model_validator(mode="after")
+    def _has_default(self) -> Config:
+        if self.models and "default" not in self.models:
+            raise ValueError("models.default is required when models are configured")
+        if "vision" in self.models and not self.models["vision"].vision:
+            raise ValueError("models.vision must set vision = true")
+        return self
+
+    @classmethod
+    def load(cls, path: Path | None) -> Config:
+        """Read a TOML file, or return defaults without a file."""
+        if path is None:
+            return cls()
+        return cls.model_validate(tomllib.loads(path.read_text(encoding="utf-8")))
+
+    def setting(self, task: Task) -> TaskSetting:
+        """Return the setting of a task; unset fields keep the task defaults."""
+        base = TASK_DEFAULTS[task]
+        own = self.tasks.get(task)
+        return base.model_copy(update=own.model_dump(exclude_unset=True)) if own else base
+
+    def role(self, task: Task) -> Role:
+        """Return the configured role that serves a task, after fallback."""
+        role = self.setting(task).model
+        return role if role in self.models else "default"
+
+    def model(self, task: Task) -> Model:
+        """Return the endpoint for a task."""
+        if not self.models:
+            raise ConfigError("没有配置模型，请在配置文件中填写 [models.default]")
+        chosen = self.models[self.role(task)]
+        if task == "transcribe" and not chosen.vision:
+            raise ConfigError("没有可用的视觉模型，扫描页会标为未解析")
+        return chosen

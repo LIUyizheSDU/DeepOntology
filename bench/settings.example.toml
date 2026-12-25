@@ -1,0 +1,25 @@
+# Copy to settings.toml (ignored by git) and fill in. Relative paths start at this file.
+
+work = "../.local/bench"                  # task copies, configs and results are written here
+official = "../.local/official"             # OpenDataBox/Workspace-Bench checkout with mcp.patch applied
+tasks = "../.local/data/tasks"            # official task folders of one persona: <id>/metadata.json, <id>/data/
+workspace = "../.local/data/OperationsManager_Workdir"  # the original workspace, given to both groups
+task_ids = "tasks_ops79.txt"
+
+# The two groups. "none" is always the group without a graph.
+graph_group = "kg6"
+map = "../.local/build/ops/map.sqlite"    # built from `workspace`, with vectors
+code = "../src"                           # code of the MCP server; point to a frozen copy for a formal run
+embedding = "bge-small-zh"                # must match the vectors stored in the map
+
+# Model for both answering and judging, through an Anthropic-compatible endpoint.
+model = "deepseek-v4.1-flash-1214"
+base_url = "http://gateway:8080"          # as seen from the containers
+probe_url = "http://127.0.0.1:8080"       # as seen from this machine, used by gate.py
+key_env = "BENCH_API_KEY"                 # name of the environment variable that holds the key
+network = "bridge"                        # docker network of the containers
+image = "workspace-bench-kg:local"
+
+# A first request smaller than this holds only the system prompt and tools, which means the
+# endpoint lost the conversation; such a session is run again. 0 turns the check off.
+bare_request = 21400

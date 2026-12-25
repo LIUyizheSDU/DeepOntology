@@ -1,0 +1,158 @@
+"""Shared state of the model steps: segments, stored results, errors, progress."""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+from collections.abc import Awaitable, Callable, Iterable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TypeVar
+
+from pydantic import BaseModel, ValidationError
+
+from .config import Config, ConfigError, Task
+from .grouping import Group
+from .llm import LLM, LLMError
+from .pipeline import Document
+from .segment import Piece, segment_ids
+from .state import State
+
+M = TypeVar("M", bound=BaseModel)
+A = TypeVar("A")
+B = TypeVar("B")
+
+#: Stop when this many calls failed and they are the majority.
+MAX_FAILURES = 20
+#: Seconds between progress lines.
+HEARTBEAT = 30
+
+
+class BuildStopped(RuntimeError):
+    """Raised when the model service fails too often to go on."""
+
+
+@dataclass(frozen=True)
+class Seg:
+    """One segment with its file and position."""
+
+    id: str
+    uid: str
+    path: str
+    index: int
+    piece: Piece
+
+    @property
+    def label(self) -> str:
+        """Return heading path and title without repeating the title."""
+        path = list(self.piece.heading_path)
+        if self.piece.title and self.piece.title not in path:
+            path.append(self.piece.title)
+        return " / ".join(path)
+
+
+class Work:
+    """What every model step needs."""
+
+    def __init__(
+        self,
+        root: Path,
+        state: State,
+        config: Config,
+        llm: LLM,
+        documents: Sequence[Document],
+        groups: Sequence[Group],
+        say: Callable[[str], None] = lambda _: None,
+    ) -> None:
+        self.root = root
+        self.state = state
+        self.config = config
+        self.llm = llm
+        self.docs = {d.uid: d for d in documents}
+        self.groups = list(groups)
+        self.say = say
+        #: Work that failed or was left out, by step, for the report.
+        self.problems: list[tuple[str, str]] = []
+        self.of_doc: dict[str, list[Seg]] = {}
+        self.segs: dict[str, Seg] = {}
+        self.index()
+
+    def index(self) -> None:
+        """Rebuild the segment tables after documents changed."""
+        self.of_doc = {}
+        for d in self.docs.values():
+            idents = segment_ids(d.uid, d.content.pieces)
+            self.of_doc[d.uid] = [
+                Seg(ident, d.uid, d.path, n, piece)
+                for n, (ident, piece) in enumerate(zip(idents, d.content.pieces, strict=True))
+            ]
+        self.segs = {s.id: s for segs in self.of_doc.values() for s in segs}
+
+    def problem(self, step: str, text: str) -> None:
+        """Record something the user should know."""
+        self.problems.append((step, text))
+
+    def key(self, task: Task, output: type[BaseModel], parts: Iterable[str]) -> str:
+        """Identify a unit of work by what decides its result.
+
+        Hints such as the list of known entities stay out of the key, so that a
+        new skeleton does not repeat extractions that are already paid for.
+        """
+        text = "\0".join([task, self.llm.signature(task, output), *parts])
+        return hashlib.sha256(text.encode()).hexdigest()
+
+    def recall(self, key: str, output: type[M]) -> M | None:
+        """Load a stored result, ignoring one an older version wrote."""
+        body = self.state.result(key)
+        if body is None:
+            return None
+        try:
+            return output.model_validate_json(body)
+        except ValidationError:
+            return None
+
+    def keep(self, key: str, kind: str, result: BaseModel) -> None:
+        """Store a result permanently."""
+        self.state.save_result(key, kind, result.model_dump_json())
+
+    async def each(
+        self, step: str, items: Sequence[A], run: Callable[[A], Awaitable[B]]
+    ) -> list[B | None]:
+        """Run one coroutine per item; a failure costs only its own item."""
+        from openai import OpenAIError
+
+        done = failed = 0
+
+        async def one(item: A) -> B | None:
+            nonlocal done, failed
+            try:
+                return await run(item)
+            except (LLMError, OpenAIError) as error:
+                failed += 1
+                reason = str(error).split("\n")[0][:200]
+                self.problem(step, f"{type(error).__name__}：{reason}")
+                if failed >= MAX_FAILURES and failed * 2 > done + 1:
+                    raise BuildStopped(
+                        f"{step}：{failed} 次调用失败，已停止。已完成的结果都已保存，"
+                        f"排除问题后重新运行会接着做。最后一次错误：{reason}"
+                    ) from error
+                return None
+            finally:
+                done += 1
+
+        async def heartbeat() -> None:
+            while True:
+                await asyncio.sleep(HEARTBEAT)
+                self.say(f"{step}：{done} / {len(items)}{self.llm.trouble()}")
+
+        tasks = [asyncio.ensure_future(one(i)) for i in items]
+        pulse = asyncio.ensure_future(heartbeat())
+        try:
+            return list(await asyncio.gather(*tasks))
+        except (BuildStopped, ConfigError):
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            raise
+        finally:
+            pulse.cancel()

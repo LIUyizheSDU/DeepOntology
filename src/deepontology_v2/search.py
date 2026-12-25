@@ -1,0 +1,476 @@
+"""Search nodes, edges and segments by name, full text, substring and meaning.
+
+Four channels feed one ranking:
+
+1. exact: a node name or alias contained in the query puts the node first
+2. full text: FTS5 BM25 over jieba tokens of names, bodies and segment text
+3. substring: query words and code-like identifiers inside names, attribute
+   names, column names and file names
+4. vector (optional): nearest cards in the sqlite-vec index
+
+Exact name hits form tier 0. Everything else is fused with reciprocal rank
+fusion: each channel counts a target once at its best rank, and further
+matches in the same channel add only a small bonus, so a node with many
+notes does not outrank a node that matches the question better. Small boosts
+follow for importance, verified status and authoritative sources. Segment
+hits also credit the nodes and edges that cite them.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from collections import Counter
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+from .model import normalize
+from .store import Map
+from .text import clip, fts_query, identifiers
+
+if TYPE_CHECKING:
+    from .embed import VectorIndex
+
+#: Small fusion constant: candidate lists are short, so rank differences must count.
+RRF_K = 10
+#: Nearest cards taken from the vector index; the rest is semantic noise.
+VECTOR_K = 12
+WEIGHTS = {"exact": 2.0, "attribute": 1.2, "fts": 1.0, "vector": 1.0, "substring": 0.7}
+#: Share of a channel's score that each further match of the same target adds.
+REPEAT_BONUS = 0.15
+MAX_REPEATS = 2
+CAPS = {"node": 6, "edge": 4, "segment": 4}
+#: Segments shown per file when the map has no nodes yet.
+PER_FILE = 3
+#: Hits scoring below this share of the best score are dropped after MIN_SHOWN.
+CUTOFF = 0.35
+MIN_SHOWN = 3
+#: A name of two characters counts as asked for if it makes up this part of the question.
+SHORT_NAME = 6
+#: Share of a question's words, by rarity, that one hit must contain to answer it.
+DIRECT = 0.4
+NOTE_LABELS = {
+    "rule": "规则",
+    "metric": "口径",
+    "procedure": "流程",
+    "caveat": "注意",
+    "definition": "定义",
+}
+FIELD_LABELS = {
+    "name": "名称",
+    "alias": "别名",
+    "attribute": "属性",
+    "column": "数据列",
+    "file": "文件",
+}
+
+
+@dataclass
+class Hit:
+    """One ranked result: a node, an edge or a segment."""
+
+    target: str
+    kind: str
+    tier: int = 1
+    score: float = 0.0
+    reasons: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
+    ranks: dict[str, list[int]] = field(default_factory=dict, repr=False)
+
+    def fuse(self) -> float:
+        """Return the fused score: best rank per channel plus capped repeats."""
+        total = 0.0
+        for channel, ranks in self.ranks.items():
+            best, *rest = sorted(ranks)
+            weight = WEIGHTS[channel]
+            total += weight / (RRF_K + best)
+            total += sum(REPEAT_BONUS * weight / (RRF_K + r) for r in rest[:MAX_REPEATS])
+        return total
+
+    def reason(self, text: str) -> None:
+        """Record why the hit matched, once per distinct reason."""
+        if text not in self.reasons:
+            self.reasons.append(text)
+
+
+@dataclass
+class FileHit:
+    """One ranked file, or a series of files that belong together."""
+
+    paths: list[str]
+    #: The member that matched best.
+    best: str
+    score: float
+
+
+@dataclass
+class SearchResult:
+    """Ranked hits plus the query terms and the state of semantic search."""
+
+    query: str
+    terms: list[str]
+    hits: list[Hit]
+    total: int
+    semantic: str
+    #: Whether a hit covers a good part of the question, or all are only similar.
+    direct: bool = True
+
+
+class _Collector:
+    def __init__(self, m: Map) -> None:
+        self.map = m
+        self.hits: dict[str, Hit] = {}
+
+    def add(self, target: str, channel: str, rank: int, reason: str, tier: int = 1) -> None:
+        kind = self.map.kind_of(target)
+        if kind not in {"node", "edge", "segment"}:
+            return
+        hit = self.hits.setdefault(target, Hit(target, kind))
+        hit.tier = min(hit.tier, tier)
+        hit.ranks.setdefault(channel, []).append(rank)
+        hit.reason(reason)
+
+    def unit(self, rank: int, channel: str, target: str, field_: str, detail: str) -> None:
+        m = self.map
+        if field_ == "note" and detail in m.notes:
+            note = m.notes[detail][1]
+            self.add(target, channel, rank, f"{NOTE_LABELS[note.type]}「{clip(note.text, 40)}」")
+            if target in self.hits and detail not in self.hits[target].notes:
+                self.hits[target].notes.append(detail)
+        elif field_ == "segment" and target in m.segments:
+            seg = m.segments[target]
+            label = seg.title or (seg.heading_path[-1] if seg.heading_path else seg.id)
+            self.add(target, channel, rank, "原文" if channel != "vector" else "语义相近")
+            for owner in dict.fromkeys(m.segment_owners.get(target, [])):
+                self.add(owner, channel, rank + 3, f"原文「{clip(label, 24)}」（{target}）")
+        elif field_ == "node":
+            self.add(target, channel, rank, "语义相近" if channel == "vector" else "名称或摘要")
+        elif field_ == "edge":
+            self.add(target, channel, rank, "语义相近" if channel == "vector" else "关系描述")
+
+
+def _coverage(m: Map, terms: list[str], hit: Hit) -> float:
+    """Return which share of a question the words of a hit cover; rare words count more."""
+    if hit.kind == "node":
+        n = m.nodes[hit.target]
+        said = [m.notes[i][1] for i in hit.notes[:4]]
+        names = [n.name, *n.aliases, n.summary, *(a.name for a in n.attributes)]
+        text = " ".join([*names, *(f"{x.text} {x.condition}" for x in said)])
+    elif hit.kind == "edge":
+        e = m.edges[hit.target]
+        text = f"{m.nodes[e.source].name} {e.name} {m.nodes[e.target].name} {e.summary}"
+    else:
+        seg = m.segments[hit.target]
+        text = " ".join([seg.source, *seg.heading_path, m.segment_text(seg.id).text])
+    flat = normalize(text)
+    weights = {t: m.rarity(t) for t in terms}
+    total = sum(weights.values())
+    return sum(w for t, w in weights.items() if normalize(t) in flat) / total if total else 1.0
+
+
+def search(
+    m: Map,
+    query: str,
+    limit: int = 10,
+    *,
+    vector: VectorIndex | None = None,
+    caps: dict[str, int] | None = None,
+) -> SearchResult:
+    """Rank nodes, edges and segments for a business question or keyword."""
+    query = query.strip()
+    terms = m.tokenizer.query_terms(query)
+    c = _Collector(m)
+    qn = normalize(query)
+    names = m.name_rows()
+
+    exact = [r for r in names if r[3] in {"name", "alias"} and len(r[0]) >= 2 and r[0] in qn]
+    exact.sort(key=lambda r: (-len(r[0]), r[2]))
+    for rank, (norm, display, target, kind, _) in enumerate(exact):
+        # In a long task a short name such as 渠道 is an ordinary word.
+        if len(norm) >= 3 or len(norm) * SHORT_NAME >= len(qn):
+            c.add(target, "exact", rank, f"{FIELD_LABELS[kind]}「{display}」", tier=0)
+        else:
+            c.add(target, "substring", rank, f"{FIELD_LABELS[kind]}「{display}」")
+
+    inner = [
+        r
+        for r in names
+        if r[3] in {"attribute", "column", "file"} and len(r[0]) >= 2 and r[0] in qn
+    ]
+    inner.sort(key=lambda r: (-len(r[0]), r[2]))
+    for rank, (_, display, target, kind, detail) in enumerate(inner):
+        label = f"{FIELD_LABELS[kind]}「{display}」"
+        if kind == "file":
+            for owner in m.file_nodes.get(detail, []):
+                c.add(owner, "attribute", rank, label)
+        else:
+            c.add(target, "attribute", rank, label)
+
+    if terms:
+        for rank, (_, target, field_, detail) in enumerate(m.fts(fts_query(terms))):
+            c.unit(rank, "fts", target, field_, detail)
+
+    probes = [p for p in dict.fromkeys([*identifiers(query), *terms]) if len(p) >= 2]
+    seen_exact = {(r[2], r[0]) for r in exact + inner}
+    partial = []
+    for norm, display, target, kind, detail in names:
+        if (target, norm) in seen_exact:
+            continue
+        matched = [p for p in probes if p in norm and p != norm]
+        if matched:
+            partial.append(
+                (-max(len(p) for p in matched), len(norm), norm, display, target, kind, detail)
+            )
+    partial.sort()
+    for rank, (_, _, _, display, target, kind, detail) in enumerate(partial[:40]):
+        label = f"{FIELD_LABELS[kind]}「{display}」"
+        if kind == "file":
+            for owner in m.file_nodes.get(detail, []):
+                c.add(owner, "substring", rank, label)
+        else:
+            c.add(target, "substring", rank, label)
+
+    semantic = "未启用（地图没有向量索引）"
+    if vector is not None:
+        if vector.status == "ready":
+            for rank, (_, target, field_, detail, _) in enumerate(vector.search(query, k=VECTOR_K)):
+                c.unit(rank, "vector", target, field_, detail)
+        semantic = "已启用" if vector.status == "ready" else f"未启用（{vector.reason}）"
+
+    for hit in c.hits.values():
+        hit.score = hit.fuse()
+        if hit.kind == "node":
+            node = m.nodes[hit.target]
+            hit.score += 0.002 * m.importance[hit.target]
+            hit.score += 0.003 if node.status == "verified" else 0.0
+        elif hit.kind == "edge":
+            hit.score += 0.001 * m.importance[hit.target]
+        else:
+            source = m.sources[m.segments[hit.target].source]
+            versions = m.versions.get(source.version_group, [])
+            if not source.authoritative and any(v.authoritative for v in versions):
+                hit.score -= 0.004
+
+    ranked = sorted(c.hits.values(), key=lambda h: (h.tier, -h.score, h.target))
+    best = max((h.score for h in ranked), default=0.0)
+    children: dict[str, list[str]] = {}
+    for seg in m.graph.segments:
+        if seg.parent:
+            children.setdefault(seg.parent, []).append(seg.id)
+    shown: list[Hit] = []
+    shown_ids: set[str] = set()
+    counts = dict.fromkeys(CAPS, 0)
+    # Before nodes exist, segments are the only results: show more, from more files.
+    caps = caps or CAPS
+    if not m.nodes:
+        caps = {**caps, "segment": limit}
+    per_file: dict[str, int] = {}
+    for hit in ranked:
+        if hit.tier > 0 and len(shown) >= MIN_SHOWN and hit.score < CUTOFF * best:
+            break
+        if hit.kind == "segment":
+            owners = set(m.segment_owners.get(hit.target, []))
+            if owners and owners <= shown_ids:
+                continue
+            below = {
+                o for child in children.get(hit.target, []) for o in m.segment_owners.get(child, [])
+            }
+            if not owners and below & shown_ids:
+                continue
+        if counts[hit.kind] >= caps[hit.kind]:
+            continue
+        if hit.kind == "segment" and not m.nodes:
+            path = m.segments[hit.target].source
+            if per_file.get(path, 0) >= PER_FILE:
+                continue
+            per_file[path] = per_file.get(path, 0) + 1
+        counts[hit.kind] += 1
+        shown.append(hit)
+        shown_ids.add(hit.target)
+        if len(shown) >= limit:
+            break
+    direct = max((_coverage(m, terms, h) for h in shown), default=0.0) >= DIRECT
+    return SearchResult(query, terms, shown, len(ranked), semantic, direct)
+
+
+#: Folders with more files than this say little about any of them.
+MAX_FOLDER = 60
+#: Matches looked at per channel when files are ranked.
+FILE_TOP = 60
+FOLDER_TOP = 20
+#: What a match counts: words of the path, what the file is for, its text, a node that
+#: cites it, and the meaning of the whole task or of its single sentences.
+FILE_WEIGHTS = {
+    "name": 1.5,
+    "card": 1.0,
+    "text": 0.5,
+    "node": 0.5,
+    "vector": 1.0,
+    "sentence": 1.0,
+}
+#: The same for folders; a folder named in the task and the files found in it count 1 each.
+FOLDER_WEIGHTS = {"card": 0.5, "vector": 0.5, "sentence": 0.5}
+#: Parts of a long task that are looked up one by one.
+MAX_PARTS = 8
+PART_CHARS = 140
+
+
+def _parts(query: str) -> list[str]:
+    """Split a task into groups of sentences, since one vector blurs several requests."""
+    out: list[str] = []
+    current = ""
+    for sentence in re.split(r"(?<=[。；！？\n])", query):
+        if current and len(current) + len(sentence) > PART_CHARS:
+            out.append(current)
+            current = ""
+        current += sentence
+    return [x for x in [*out, current] if len(x.strip()) > 8][:MAX_PARTS]
+
+
+def _by_meaning(
+    vector: VectorIndex, query: str, field_: str, top: int
+) -> tuple[list[str], list[str]]:
+    """Rank files or folders for the whole task, and for its sentences together."""
+    whole = [t for _, t, _, _, _ in vector.search(query, top, (field_,))]
+    votes: dict[str, float] = {}
+    for part in _parts(query):
+        for rank, (_, target, _, _, _) in enumerate(vector.search(part, top // 2, (field_,))):
+            votes[target] = votes.get(target, 0.0) + 1 / (RRF_K + rank)
+    return whole, sorted(votes, key=lambda t: (-votes[t], t))[:top]
+
+
+def _name_ranks(m: Map, terms: list[str]) -> list[str]:
+    """Rank files by the query words in their path; words in many paths count little."""
+    paths = {p: normalize(p) for p in m.sources}
+    names = {p: normalize(p.rsplit("/", 1)[-1]) for p in m.sources}
+    scores: dict[str, float] = {}
+    for term in terms:
+        key = normalize(term)
+        if len(key) < 2:
+            continue
+        found = [p for p, text in paths.items() if key in text]
+        if not found:
+            continue
+        weight = math.log(1 + len(paths) / len(found)) * min(len(key), 6)
+        for p in found:
+            scores[p] = scores.get(p, 0.0) + weight * (1.0 if key in names[p] else 0.4)
+    return sorted(scores, key=lambda p: (-scores[p], p))
+
+
+def search_files(
+    m: Map,
+    query: str,
+    limit: int = 12,
+    *,
+    vector: VectorIndex | None = None,
+    nodes: list[str] | None = None,
+) -> list[FileHit]:
+    """Rank the files a task probably needs; members of a series form one entry."""
+    terms = m.tokenizer.query_terms(query)
+    channels: dict[str, list[str]] = {"name": _name_ranks(m, terms)}
+    if terms:
+        words = fts_query(terms)
+        channels["card"] = [t for _, t, _, _ in m.fts(words, FILE_TOP, ("file",))]
+        rows = m.fts(words, 6 * FILE_TOP, ("segment",))
+        channels["text"] = [m.segments[t].source for _, t, _, _ in rows]
+    if vector is not None and vector.status == "ready":
+        channels["vector"], channels["sentence"] = _by_meaning(vector, query, "file", FILE_TOP)
+    if nodes:
+        channels["node"] = [p for n in nodes for p in m.node_files.get(n, [])[:3]]
+
+    scores: dict[str, float] = {}
+    for channel, paths in channels.items():
+        for rank, path in enumerate(list(dict.fromkeys(paths))[:FILE_TOP]):
+            scores[path] = scores.get(path, 0.0) + FILE_WEIGHTS[channel] / (RRF_K + rank)
+    flat = normalize(query)
+    for path in m.sources:
+        name = normalize(path.rsplit("/", 1)[-1].rsplit(".", 1)[0])
+        if len(name) >= 4 and name in flat:  # The task names the file.
+            scores[path] = scores.get(path, 0.0) + 1.0
+
+    for path in list(scores):
+        # Point to the version in force, unless the task names another one.
+        now = next(
+            (v.path for v in m.versions.get(m.sources[path].version_group, []) if v.authoritative),
+            path,
+        )
+        if now != path and scores[path] < 1.0:
+            scores[now] = max(scores.get(now, 0.0), scores.pop(path))
+
+    out: list[FileHit] = []
+    series: set[str] = set()
+    for path in sorted(scores, key=lambda p: (-scores[p], p)):
+        ident = m.sources[path].series
+        if ident in series:
+            continue
+        if ident:
+            series.add(ident)
+        out.append(FileHit(sorted(m.series[ident]) if ident else [path], path, scores[path]))
+        if len(out) >= limit:
+            break
+    return out
+
+
+@dataclass
+class FolderHit:
+    """A folder whose files probably belong to the task."""
+
+    path: str
+    files: list[str]
+    score: float
+
+
+def search_folders(
+    m: Map,
+    query: str,
+    hits: list[FileHit],
+    limit: int = 4,
+    *,
+    vector: VectorIndex | None = None,
+) -> list[FolderHit]:
+    """Rank folders by name, by what they hold, and by the files that matched.
+
+    Files that are used together are mostly kept together, while the text of a table
+    often says nothing about its purpose. So the neighbours of good hits are worth naming.
+    """
+    flat = normalize(query)
+    terms = m.tokenizer.query_terms(query)
+    channels: dict[str, list[str]] = {}
+    if terms:
+        channels["card"] = [t for _, t, _, _ in m.fts(fts_query(terms), FOLDER_TOP, ("folder",))]
+    if vector is not None and vector.status == "ready":
+        channels["vector"], channels["sentence"] = _by_meaning(vector, query, "folder", FOLDER_TOP)
+    scores: dict[str, float] = {}
+    for channel, paths in channels.items():
+        for rank, folder in enumerate(paths):
+            part = FOLDER_WEIGHTS[channel] * RRF_K / (RRF_K + rank)
+            scores[folder] = scores.get(folder, 0.0) + part
+    best = max((h.score for h in hits), default=0.0) or 1.0
+    # One member stands for a series: thirty like files are one reason, not thirty.
+    found = {h.best: min(h.score / best, 1.0) for h in hits}
+    leaves = Counter(normalize(f.rpartition("/")[2]) for f in m.folders)
+    for folder, members in m.folders.items():
+        gain = sum(found.get(s.path, 0.0) for s in members)
+        *parents, leaf = [normalize(x) for x in folder.split("/")]
+        if len(leaf) >= 2 and leaf in flat:
+            named = 1.0 + 0.5 * sum(len(p) >= 2 and p in flat for p in parents)
+            gain += named / leaves[leaf] ** 0.5
+        if gain:
+            scores[folder] = scores.get(folder, 0.0) + gain
+    ranked = [
+        FolderHit(f, [s.path for s in m.folders[f]], v / max(1.0, len(m.folders[f]) / 10) ** 0.5)
+        for f, v in scores.items()
+        if 2 <= len(m.folders.get(f, [])) <= MAX_FOLDER
+    ]
+    ranked.sort(key=lambda x: (-x.score, x.path))
+    out: list[FolderHit] = []
+    shown: set[str] = set()
+    for hit in ranked:
+        # Of nested folders, show only what the better one has not listed.
+        if len(set(hit.files) - shown) * 2 < len(hit.files):
+            continue
+        shown.update(hit.files)
+        out.append(hit)
+        if len(out) >= limit:
+            break
+    return out

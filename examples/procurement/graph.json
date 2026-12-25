@@ -1,0 +1,302 @@
+{
+  "version": 1,
+  "workspace": {
+    "name": "采购与预算示例",
+    "summary": "虚构的后勤采购资料：采购制度、采购申请记录、年度预算计划和周会纪要。"
+  },
+  "domains": [
+    {"id": "D_procure", "name": "采购管理", "summary": "采购申请、审批、验收和付款"},
+    {"id": "D_budget", "name": "预算管理", "summary": "年度预算科目与执行情况"},
+    {"id": "D_org", "name": "组织", "summary": "部门等被多个业务域引用的对象", "shared": true}
+  ],
+  "nodes": [
+    {
+      "id": "n_purchase_request",
+      "name": "采购申请",
+      "kind": "document",
+      "domain": "D_procure",
+      "aliases": ["请购单", "采购单", "purchase request"],
+      "summary": "部门使用年度预算采购物资或服务前提交的申请，每张对应一个预算科目。",
+      "status": "verified",
+      "attributes": [
+        {"name": "申请编号", "type": "id", "column": "申请编号", "key": true},
+        {"name": "申请部门", "type": "ref", "column": "申请部门", "description": "对应部门名称"},
+        {"name": "申请人", "type": "text", "column": "申请人"},
+        {"name": "类别", "type": "text", "column": "类别", "description": "与预算科目的类别一致"},
+        {"name": "金额", "type": "money", "unit": "元", "column": "金额(元)"},
+        {"name": "状态", "type": "enum", "column": "状态", "values": ["待审批", "已批准", "已驳回"]},
+        {"name": "申请日期", "type": "date", "column": "申请日期"}
+      ],
+      "data": [
+        {"files": ["数据/采购申请_2024.csv"], "header_row": 1, "rows": 6, "note": "PR-2024-006 没有金额"}
+      ],
+      "notes": [
+        {
+          "id": "r_one_budget_item",
+          "type": "rule",
+          "text": "每张采购申请只能对应一个预算科目",
+          "status": "verified",
+          "evidence": [{"segment": "s_policy_request", "role": "rule", "quote": "每张采购申请只能对应一个预算科目"}]
+        },
+        {
+          "id": "r_within_budget",
+          "type": "rule",
+          "text": "申请金额不得超过该科目当年剩余预算",
+          "status": "verified",
+          "evidence": [{"segment": "s_policy_request", "role": "rule", "quote": "申请金额不得超过该科目当年剩余预算"}]
+        },
+        {
+          "id": "c_approved_only",
+          "type": "caveat",
+          "text": "统计采购执行情况时只计状态为“已批准”的金额",
+          "evidence": [{"segment": "s_minutes", "role": "mentions", "quote": "以采购申请表中状态为“已批准”的金额为准"}]
+        },
+        {
+          "id": "c_missing_amount",
+          "type": "caveat",
+          "text": "PR-2024-006 没有填写金额，统计时应单列，不能按 0 计入",
+          "evidence": [{"segment": "s_minutes", "role": "mentions"}]
+        }
+      ],
+      "evidence": [
+        {"segment": "s_policy_request", "role": "defines"},
+        {"segment": "s_requests", "role": "data"}
+      ]
+    },
+    {
+      "id": "n_approval",
+      "name": "采购审批",
+      "kind": "process",
+      "domain": "D_procure",
+      "aliases": ["审批权限"],
+      "summary": "按单笔金额决定由谁审批采购申请；紧急维修可先采购后补办。",
+      "status": "verified",
+      "notes": [
+        {
+          "id": "r_tier_low",
+          "type": "rule",
+          "text": "单笔 5000 元及以下由申请部门负责人审批",
+          "condition": "金额 ≤ 5000",
+          "value": "申请部门负责人",
+          "status": "verified",
+          "evidence": [{"segment": "s_policy_approval", "role": "rule", "quote": "单笔金额 5000 元及以下，由申请部门负责人审批"}]
+        },
+        {
+          "id": "r_tier_mid",
+          "type": "rule",
+          "text": "单笔超过 5000 元、不超过 50000 元由分管副总审批",
+          "condition": "5000 < 金额 ≤ 50000",
+          "value": "分管副总",
+          "status": "verified",
+          "evidence": [{"segment": "s_policy_approval", "role": "rule", "quote": "单笔金额超过 5000 元、不超过 50000 元，由分管副总审批"}]
+        },
+        {
+          "id": "r_tier_high",
+          "type": "rule",
+          "text": "单笔超过 50000 元由总经理审批",
+          "condition": "金额 > 50000",
+          "value": "总经理",
+          "status": "verified",
+          "evidence": [{"segment": "s_policy_approval", "role": "rule", "quote": "单笔金额超过 50000 元，由总经理审批"}]
+        },
+        {
+          "id": "r_emergency",
+          "type": "rule",
+          "text": "紧急维修类采购可先采购后补办申请",
+          "exceptions": ["须在 3 个工作日内补齐审批"],
+          "status": "verified",
+          "evidence": [{"segment": "s_policy_approval", "role": "rule", "quote": "紧急维修类采购可先采购后补办申请，须在 3 个工作日内补齐审批"}]
+        },
+        {
+          "id": "c_old_threshold",
+          "type": "caveat",
+          "text": "2022 年版的审批阈值是 3000 元，已废止，以 2024 年修订版为准",
+          "evidence": [{"segment": "s_policy_2022_approval", "role": "mentions"}]
+        }
+      ],
+      "evidence": [{"segment": "s_policy_approval", "role": "defines"}]
+    },
+    {
+      "id": "n_acceptance",
+      "name": "验收",
+      "kind": "process",
+      "domain": "D_procure",
+      "aliases": ["验收单"],
+      "summary": "物资到货后由申请部门和行政部共同验收并填写验收单。",
+      "notes": [
+        {
+          "id": "p_acceptance",
+          "type": "procedure",
+          "text": "到货后申请部门与行政部共同验收，填写验收单",
+          "evidence": [{"segment": "s_policy_acceptance", "role": "rule", "quote": "物资到货后由申请部门和行政部共同验收，填写验收单"}]
+        }
+      ],
+      "evidence": [{"segment": "s_policy_acceptance", "role": "defines"}]
+    },
+    {
+      "id": "n_payment",
+      "name": "付款",
+      "kind": "process",
+      "domain": "D_procure",
+      "summary": "财务部凭审批通过的采购申请和验收单付款。",
+      "relevance": "support",
+      "notes": [
+        {
+          "id": "r_payment_docs",
+          "type": "rule",
+          "text": "付款须同时具备审批通过的采购申请和验收单",
+          "status": "verified",
+          "evidence": [{"segment": "s_policy_acceptance", "role": "rule", "quote": "财务部凭审批通过的采购申请和验收单付款"}]
+        }
+      ],
+      "evidence": [{"segment": "s_policy_acceptance", "role": "defines"}]
+    },
+    {
+      "id": "n_department",
+      "name": "部门",
+      "kind": "entity",
+      "domain": "D_org",
+      "summary": "提交采购申请、拥有预算科目的组织单位，如行政部、研发部、市场部。",
+      "attributes": [{"name": "名称", "type": "text", "values": ["行政部", "研发部", "市场部"]}]
+    },
+    {
+      "id": "n_budget_item",
+      "name": "预算科目",
+      "kind": "entity",
+      "domain": "D_budget",
+      "aliases": ["预算类别"],
+      "summary": "某部门某类别的年度计划金额，采购申请按类别占用对应科目。",
+      "attributes": [
+        {"name": "部门", "type": "ref", "column": "department"},
+        {"name": "类别", "type": "text", "column": "category", "key": true},
+        {"name": "计划金额", "type": "money", "unit": "元", "column": "planned"}
+      ],
+      "data": [
+        {"files": ["数据/预算计划_2024.json"], "table": "items", "rows": 4, "note": "只有计划数，没有实际执行数"}
+      ],
+      "notes": [
+        {
+          "id": "d_budget_key",
+          "type": "definition",
+          "text": "科目由部门和类别共同确定，类别名称与采购申请的类别一致",
+          "evidence": [{"segment": "s_policy_request", "role": "defines"}]
+        }
+      ],
+      "evidence": [{"segment": "s_budget", "role": "data"}]
+    },
+    {
+      "id": "n_budget_execution",
+      "name": "预算执行率",
+      "kind": "metric",
+      "domain": "D_budget",
+      "aliases": ["执行率"],
+      "summary": "某预算科目已批准采购金额占计划金额的比例。",
+      "notes": [
+        {
+          "id": "m_execution",
+          "type": "metric",
+          "text": "预算执行率 = 已批准采购申请金额合计 ÷ 科目计划金额",
+          "evidence": [{"segment": "s_minutes", "role": "mentions"}]
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_request_department",
+      "source": "n_purchase_request",
+      "target": "n_department",
+      "name": "提交部门",
+      "inverse_name": "提交的采购申请",
+      "category": "references",
+      "cardinality": "N:1",
+      "summary": "每张采购申请由一个部门提交",
+      "join": "采购申请.申请部门 = 部门.名称",
+      "evidence": [{"segment": "s_policy_request", "role": "defines"}]
+    },
+    {
+      "id": "e_request_budget",
+      "source": "n_purchase_request",
+      "target": "n_budget_item",
+      "name": "占用",
+      "inverse_name": "被占用于",
+      "category": "references",
+      "cardinality": "N:1",
+      "summary": "采购申请按类别占用本部门的一个预算科目",
+      "join": "采购申请.申请部门 = 预算科目.部门 且 采购申请.类别 = 预算科目.类别",
+      "status": "verified",
+      "evidence": [{"segment": "s_policy_request", "role": "defines", "quote": "每张采购申请只能对应一个预算科目，类别名称与预算科目名称一致"}]
+    },
+    {
+      "id": "e_budget_department",
+      "source": "n_budget_item",
+      "target": "n_department",
+      "name": "归属",
+      "category": "references",
+      "cardinality": "N:1",
+      "join": "预算科目.部门 = 部门.名称",
+      "evidence": [{"segment": "s_budget", "role": "data"}]
+    },
+    {
+      "id": "e_approval_request",
+      "source": "n_approval",
+      "target": "n_purchase_request",
+      "name": "审批",
+      "inverse_name": "审批流程",
+      "category": "participates",
+      "summary": "审批决定采购申请能否下单",
+      "evidence": [{"segment": "s_policy_general", "role": "rule", "quote": "采购须先提交采购申请，审批通过后方可下单"}]
+    },
+    {
+      "id": "e_approval_acceptance",
+      "source": "n_approval",
+      "target": "n_acceptance",
+      "name": "先于",
+      "category": "precedes",
+      "evidence": [{"segment": "s_policy_general", "role": "rule"}]
+    },
+    {
+      "id": "e_acceptance_payment",
+      "source": "n_acceptance",
+      "target": "n_payment",
+      "name": "先于",
+      "category": "precedes",
+      "evidence": [{"segment": "s_policy_acceptance", "role": "rule"}]
+    },
+    {
+      "id": "e_execution_request",
+      "source": "n_budget_execution",
+      "target": "n_purchase_request",
+      "name": "依赖",
+      "category": "depends_on",
+      "summary": "分子取已批准采购申请的金额"
+    },
+    {
+      "id": "e_execution_budget",
+      "source": "n_budget_execution",
+      "target": "n_budget_item",
+      "name": "依赖",
+      "category": "depends_on",
+      "summary": "分母取科目的计划金额"
+    }
+  ],
+  "sources": [
+    {"path": "制度/采购管理办法.md", "role": "policy", "domain": "D_procure", "summary": "2024 年修订的采购制度", "version_group": "采购管理办法", "authoritative": true},
+    {"path": "制度/采购管理办法_2022.md", "role": "policy", "domain": "D_procure", "summary": "2022 年版，已废止", "version_group": "采购管理办法"},
+    {"path": "数据/采购申请_2024.csv", "role": "record", "domain": "D_procure", "summary": "2024 年采购申请记录"},
+    {"path": "数据/预算计划_2024.json", "role": "data", "domain": "D_budget", "summary": "2024 年各部门各类别计划金额"},
+    {"path": "会议/周会纪要_0312.txt", "role": "minutes", "summary": "3 月 12 日周会，含统计口径说明"},
+    {"path": "会议/周会录音_0312.m4a", "role": "minutes", "parsed": false, "issue": "音频尚未转写"}
+  ],
+  "segments": [
+    {"id": "s_policy", "source": "制度/采购管理办法.md", "locator": "lines:1-26", "title": "采购管理办法（2024 年修订）"},
+    {"id": "s_policy_general", "source": "制度/采购管理办法.md", "locator": "lines:5-8", "heading_path": ["采购管理办法"], "title": "一、总则", "parent": "s_policy"},
+    {"id": "s_policy_request", "source": "制度/采购管理办法.md", "locator": "lines:10-14", "heading_path": ["采购管理办法"], "title": "二、采购申请", "summary": "申请内容、一单一科目、不得超预算", "parent": "s_policy"},
+    {"id": "s_policy_approval", "source": "制度/采购管理办法.md", "locator": "lines:16-21", "heading_path": ["采购管理办法"], "title": "三、审批权限", "summary": "按金额分三档审批，紧急维修例外", "parent": "s_policy"},
+    {"id": "s_policy_acceptance", "source": "制度/采购管理办法.md", "locator": "lines:23-26", "heading_path": ["采购管理办法"], "title": "四、验收与付款", "parent": "s_policy"},
+    {"id": "s_policy_2022_approval", "source": "制度/采购管理办法_2022.md", "locator": "lines:3-6", "title": "三、审批权限（2022 年版）"},
+    {"id": "s_requests", "source": "数据/采购申请_2024.csv", "locator": "rows:1-6", "title": "采购申请记录"},
+    {"id": "s_budget", "source": "数据/预算计划_2024.json", "locator": "json:/items", "title": "预算科目计划"},
+    {"id": "s_minutes", "source": "会议/周会纪要_0312.txt", "locator": "all", "title": "3 月 12 日周会纪要"}
+  ]
+}

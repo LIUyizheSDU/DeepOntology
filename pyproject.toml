@@ -1,0 +1,65 @@
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"
+
+[project]
+name = "deepontology-v2"
+version = "0.1.0"
+description = "Workspace knowledge map and read-only MCP navigation for agents"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "pydantic>=2.12,<3",
+  "mcp>=1.12,<2",
+  "pillow>=10",
+  "jieba>=0.42.1",
+  "pypdf>=5",
+  "python-docx>=1.2.0",
+  "python-pptx>=1.0.2",
+  "openpyxl>=3.1.5",
+  "xlrd>=2.0.2",
+  "msoffcrypto-tool>=5.4",
+  "pypdfium2>=5",
+  "lxml>=5",
+  "pathspec>=1",
+  "openai>=2",
+]
+
+[project.optional-dependencies]
+vector = [
+  "sqlite-vec>=0.1.6",
+  "fastembed>=0.7",
+]
+
+[project.scripts]
+deepontology-v2 = "deepontology_v2.cli:main"
+
+[dependency-groups]
+dev = [
+  "pytest>=8",
+  "ruff",
+  "mypy",
+]
+bench = [
+  "pyyaml>=6",
+]
+
+[tool.uv.build-backend]
+module-name = "deepontology_v2"
+
+[tool.mypy]
+strict = true
+files = ["src", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["jieba", "jieba.*", "sqlite_vec", "fastembed", "fastembed.*", "docx", "docx.*", "pptx", "pptx.*", "openpyxl", "openpyxl.*", "xlrd", "msoffcrypto", "pypdfium2", "pypdfium2.*", "lxml", "lxml.*"]
+ignore_missing_imports = true
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,46 @@
+# 建图配置示例。复制一份，按需修改，用 --config 传入。
+# 不写 [models] 时只解析文件、建全文索引，不调用模型。
+
+[scan]
+# .gitignore 语法。也可以在工作区根目录放一个 .ontologyignore 文件。
+ignore = []
+
+# 一次构建最多让模型做多少事。下面是默认值。
+[limits]
+extract_tokens = 3000000 # 深抽取最多读多少原文 token
+file_share = 0.1 # 其他文件轮到之前，单个文件最多占多少预算
+file_tokens = 40000 # 单个文件总共最多读多少，其余只供检索
+report_tokens = 12000 # 报告等不以规定为主的文件最多读多少
+tables = 600 # 最多解释多少种表结构
+vision_pages = 2000 # 最多读多少张图片和扫描页
+vision_pages_per_file = 40
+audit_share = 0.03 # 试抽占深抽取预算的比例
+
+[models.default]
+base_url = "https://api.deepseek.com"
+model = "deepseek-flash"
+api_key_env = "DEEPSEEK_API_KEY" # 环境变量名，不要在这里写密钥
+vision = true
+concurrency = 16 # 被限流时会自动降低
+# 其他兼容 OpenAI 接口的服务如果不认识 thinking 参数，改成 "none"
+thinking_style = "deepseek"
+
+# 可选：资料卡、核验等简单任务用的小模型。不写就用 default。
+# [models.small]
+# base_url = "https://api.example.com/v1"
+# model = "small-model"
+# api_key_env = "SMALL_MODEL_KEY"
+# thinking_style = "none"
+
+# 可选：读扫描页和图片的视觉模型。不写就用 default（需要 vision = true）。
+# [models.vision]
+# base_url = "https://api.example.com/v1"
+# model = "vision-model"
+# api_key_env = "VISION_MODEL_KEY"
+# vision = true
+# thinking_style = "none"
+
+# 可选：按任务调整。model 取 default / small / vision，thinking 取 off / low / high。
+# [tasks]
+# card = { model = "small", thinking = "off" }
+# extract = { model = "default", thinking = "high" }  # 更完整，但慢 2 到 3 倍

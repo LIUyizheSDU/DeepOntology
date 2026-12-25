@@ -1,0 +1,213 @@
+"""Overview, node, edge, domain and read views."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Any
+
+from deepontology_v2.model import Graph
+from deepontology_v2.store import Map, compile_graph
+from deepontology_v2.text import estimate_tokens
+from deepontology_v2.views import _source_tag, _version_notes, get_view, overview, read_view
+
+
+def test_unconfirmed_versions_are_not_called_outdated(
+    graph_data: dict[str, Any], workspace: Path, tmp_path: Path
+) -> None:
+    for source in graph_data["sources"]:
+        source.pop("authoritative", None)
+    compile_graph(Graph.model_validate(graph_data), workspace, tmp_path / "u.sqlite")
+    opened = Map(tmp_path / "u.sqlite")
+    try:
+        text = get_view(opened, "n_approval") + read_view(opened, "s_policy_approval")
+        assert "现行版未确认" in text and "非权威版本" not in text
+    finally:
+        opened.close()
+
+
+def test_overview_lists_domains_caveats_and_unparsed(m: Map) -> None:
+    text = overview(m)
+    for expected in ("[D_procure] 采购管理", "[D_org] 组织（共享）", "## 跨域关系", "## 注意事项"):
+        assert expected in text
+    assert "未解析：会议/周会录音_0312.m4a（音频尚未转写）" in text
+    assert estimate_tokens(text) <= 2600
+
+
+def test_overview_with_task_points_to_files_and_nodes(m: Map) -> None:
+    text = overview(m, "统计研发部 2024 年设备采购的预算执行率")
+    files, nodes = text.split("## 相关节点")
+    assert "## 相关文件夹" in files
+    assert any(path.rsplit("/", 1)[-1] in files for path in m.node_files["n_budget_execution"])
+    assert "预算执行率（n_budget_execution）" in nodes
+    assert "业务域" not in text
+    assert estimate_tokens(text) <= 1600
+
+
+def test_task_overview_warns_about_the_listed_files_only(m: Map) -> None:
+    text = overview(m, "统计研发部 2024 年设备采购的预算执行率")
+    listed, rest = text.split("## 使用时注意")
+    warned = re.findall(r"（([^（）]+)）$", rest.split("## 相关节点")[0], re.M)
+    assert warned and all(name in listed for name in warned)
+
+
+def test_copies_are_not_called_versions(m: Map) -> None:
+    first, second = list(m.sources.values())[:2]
+    for s in (first, second):
+        s.version_group = "cg_0123456789"
+    m.versions["cg_0123456789"] = [first, second]
+    note = _version_notes(m, [first.path])
+    assert note == [f"正文几乎相同，只有标题或编号不同，看一份即可：{first.path}、{second.path}"]
+    assert "另有正文相同的文件" in _source_tag(m, first)
+
+
+def test_several_nodes_in_one_call(m: Map) -> None:
+    text = get_view(m, "n_purchase_request, n_approval，n_missing")
+    assert text.count("｜业务域：") == 2
+    assert "未找到 ID「n_missing」" in text
+    many = get_view(m, ",".join(m.nodes))
+    assert estimate_tokens(many) <= 7000
+    if len(m.nodes) > 6:
+        assert "一次最多查看 6 项" in many
+
+
+def test_overview_respects_budget(m: Map) -> None:
+    text = overview(m, budget=120)
+    assert "篇幅所限省略" in text
+    assert estimate_tokens(text) <= 160
+
+
+def test_node_view_sections(m: Map) -> None:
+    text = get_view(m, "n_purchase_request")
+    for heading in (
+        "## 属性",
+        "## 数据",
+        "## 规则（2）",
+        "## 注意（2）",
+        "## 关系（4）",
+        "## 相关文件",
+    ):
+        assert heading in text
+    assert "- 金额（列 金额(元)，元）" in text
+    assert "← 采购审批（n_approval） 审批 本节点" in text
+    assert "原文" not in text.split("## 相关文件")[1]
+
+
+def test_node_view_with_text_includes_sources(m: Map) -> None:
+    text = get_view(m, "n_approval", with_text=True)
+    assert "## 原文" in text
+    assert "单笔金额超过 50000 元，由总经理审批" in text
+    assert "非权威版本" in text
+
+
+def test_edge_domain_note_and_segment_views(m: Map) -> None:
+    edge = get_view(m, "e_request_budget")
+    assert "关联方式：采购申请.申请部门 = 预算科目.部门" in edge
+    assert "数量关系：N:1" in edge
+    domain = get_view(m, "D_budget")
+    assert "预算执行率（n_budget_execution）" in domain and "与其他业务域的关系" in domain
+    note = get_view(m, "r_tier_high")
+    assert "采购审批（n_approval）" in note
+    assert 'read("s_requests")' in get_view(m, "s_requests")
+
+
+def test_unknown_id_suggests_search(m: Map) -> None:
+    text = get_view(m, "审批")
+    assert text.startswith("未找到 ID「审批」") and "可能是" in text
+
+
+def test_read_returns_bounded_segment(m: Map) -> None:
+    text = read_view(m, "s_policy_approval")
+    assert "文件：制度/采购管理办法.md（制度·权威版本）" in text
+    assert "紧急维修类采购" in text and "## 四、验收与付款" not in text
+    assert "上一段：s_policy_request" in text and "上级：s_policy" in text
+    assert "引用本段：采购审批（n_approval）" in text
+
+
+def test_read_pages_long_segments(m: Map) -> None:
+    first = read_view(m, "s_policy", page=1, page_tokens=60)
+    assert "第 1/" in first and 'read("s_policy", page=2)' in first
+    assert "不存在" in read_view(m, "s_policy", page=99, page_tokens=60)
+
+
+def test_read_rejects_other_ids(m: Map) -> None:
+    assert "不是段落 ID" in read_view(m, "n_approval")
+    assert "未找到段落" in read_view(m, "s_nothing")
+
+
+def test_read_flags_files_changed_after_compile(map_path: Path, workspace: Path) -> None:
+    path = workspace / "会议" / "周会纪要_0312.txt"
+    path.write_text(path.read_text(encoding="utf-8") + "4. 新增事项\n", encoding="utf-8")
+    m = Map(map_path)
+    try:
+        assert "文件在建图后已修改" in read_view(m, "s_minutes")
+    finally:
+        m.close()
+
+
+def test_a_series_without_a_simple_pattern_is_one_line(
+    graph_data: dict[str, Any], workspace: Path, tmp_path: Path
+) -> None:
+    paths = [f"看板/{x}看板.csv" for x in ("1月", "2月", "Q1", "Q2")]
+    graph_data["sources"] += [{"path": p, "series": "sg_1"} for p in paths]
+    node = next(n for n in graph_data["nodes"] if n["id"] == "n_approval")
+    node.setdefault("files", []).extend({"path": p, "role": "data"} for p in paths)
+    compile_graph(Graph.model_validate(graph_data), workspace, tmp_path / "s.sqlite")
+    opened = Map(tmp_path / "s.sqlite")
+    try:
+        lines = [x for x in get_view(opened, "n_approval").splitlines() if "看板" in x]
+        assert len(lines) == 1 and "（4 份）" in lines[0]
+        assert all(p.split("/")[1] in lines[0] for p in paths)
+        assert opened.file_nodes[paths[3]] == ["n_approval"]
+    finally:
+        opened.close()
+
+
+def test_domain_names_files_that_no_node_mentions(
+    graph_data: dict[str, Any], workspace: Path, tmp_path: Path
+) -> None:
+    graph_data["sources"].append(
+        {"path": "散件/通讯录.txt", "domain": "D_org", "summary": "各部门值班联系人"}
+    )
+    compile_graph(Graph.model_validate(graph_data), workspace, tmp_path / "d.sqlite")
+    opened = Map(tmp_path / "d.sqlite")
+    try:
+        text = get_view(opened, "D_org")
+        assert "没有节点提到的文件" in text and "散件/通讯录.txt — 各部门值班联系人" in text
+    finally:
+        opened.close()
+
+
+def test_several_nodes_share_the_room_for_sources(m: Map) -> None:
+    text = get_view(m, "n_purchase_request,n_approval", with_text=True)
+    assert text.count("## 原文") == 2 and estimate_tokens(text) <= 9500
+
+
+def test_statements_that_bind_the_reader_come_first(
+    graph_data: dict[str, Any], workspace: Path, tmp_path: Path
+) -> None:
+    def view(applies: str) -> tuple[float, str]:
+        for source in graph_data["sources"]:
+            source["applies"] = applies
+        compile_graph(Graph.model_validate(graph_data), workspace, tmp_path / "x.sqlite")
+        opened = Map(tmp_path / "x.sqlite")
+        try:
+            return opened.importance["n_approval"], get_view(opened, "n_approval")
+        finally:
+            opened.close()
+
+    outside, own = view("参考资料"), view("内部制度；适用：全公司")
+    assert outside[0] < own[0]
+    assert "（参考资料）" in outside[1] and "（参考资料）" not in own[1]
+
+
+def test_a_long_node_answers_the_question_first(m: Map) -> None:
+    node = m.nodes["n_approval"]
+    base = next(x for x in node.notes if x.type == "rule")
+    for i in range(80):
+        text = f"第 {i} 类物资的登记方式由仓库自行安排，并在月底之前统一整理归档备查"
+        node.notes.append(base.model_copy(update={"id": f"r_x{i}", "text": text}))
+    node.notes.append(base.model_copy(update={"id": "r_y", "text": "境外供应商付款要附汇率证明"}))
+    plain = get_view(m, "n_approval")
+    assert "没有列出" in plain and estimate_tokens(plain) <= 1700
+    assert "汇率证明" in get_view(m, "n_approval", about="境外付款需要什么汇率材料")

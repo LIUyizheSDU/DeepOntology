@@ -1,0 +1,9 @@
+{
+  "year": 2024,
+  "items": [
+    {"department": "行政部", "category": "办公用品", "planned": 20000},
+    {"department": "行政部", "category": "维修服务", "planned": 15000},
+    {"department": "研发部", "category": "设备采购", "planned": 200000},
+    {"department": "市场部", "category": "宣传物料", "planned": 30000}
+  ]
+}
