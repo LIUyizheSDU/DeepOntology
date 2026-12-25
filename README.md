@@ -149,3 +149,7 @@ uv run mypy
 ```
 
 构建状态、地图、下载的数据都放在 `.local/`，不入库。
+
+## 许可证
+
+[MIT](LICENSE)。引用的第三方内容见 [THIRD_PARTY.md](THIRD_PARTY.md)。
