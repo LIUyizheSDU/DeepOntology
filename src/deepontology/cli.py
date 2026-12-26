@@ -124,6 +124,9 @@ def _search(args: argparse.Namespace) -> int:
         {
             "query": query,
             "direct": result.direct,
+            "leads": [
+                {"id": i, "text": m.notes[i][1].text, "owner": m.notes[i][0]} for i in result.leads
+            ],
             "hits": hits,
             "files": [{"path": f.best, "score": round(f.score, 4)} for f in files],
         }
@@ -497,7 +500,7 @@ def _parser() -> argparse.ArgumentParser:
     with_json(p)
 
     p = command("read", _read, "读文件或段落")
-    p.add_argument("target", help="工作区里的文件路径，或段落 ID")
+    p.add_argument("target", help="文件路径、段落 ID、文件夹或通配符")
     p.add_argument("--page", type=int, default=1)
     p.add_argument("--sheet", default="", help="按行显示这个工作表")
     p.add_argument("--sql", default="", help="用 SQL 从表格里取数")

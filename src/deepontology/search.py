@@ -14,6 +14,9 @@ matches in the same channel add only a small bonus, so a node with many
 notes does not outrank a node that matches the question better. Small boosts
 follow for importance, verified status and authoritative sources. Segment
 hits also credit the nodes and edges that cite them.
+
+Beside the ranked targets, the statements of the whole map are ranked by
+themselves: the rule asked for may hang on a node that is not among the best.
 """
 
 from __future__ import annotations
@@ -22,10 +25,11 @@ import math
 import re
 from collections import Counter
 from dataclasses import dataclass, field
+from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
-from .model import normalize
-from .store import Map
+from .model import Note, normalize
+from .store import Map, source_line
 from .text import clip, fts_query, identifiers
 
 if TYPE_CHECKING:
@@ -49,6 +53,22 @@ MIN_SHOWN = 3
 SHORT_NAME = 6
 #: Share of a question's words, by rarity, that one hit must contain to answer it.
 DIRECT = 0.4
+#: Statements of the whole map that lead an answer, and the share of a question's words,
+#: by rarity, that each must contain itself or in the names of its source and node. Reports
+#: and outside documents speak of everything, so they must fit better to lead.
+LEADS = 3
+LEAD_MIN = 0.5
+LEAD_MIN_OUTSIDE = 0.7
+OUTSIDE_WEIGHT = 0.65
+#: Statements taken from the full text and from the vector index, best first.
+LEAD_FTS = 60
+LEAD_VECTOR = 40
+#: What the words found and the weight of the source add to the fused rank.
+LEAD_WORDS = 0.08
+LEAD_BINDING = 0.02
+#: Factors for caveats nobody has checked, and for statements of a replaced version.
+LEAD_UNCHECKED = 0.75
+LEAD_REPLACED = 0.75
 NOTE_LABELS = {
     "rule": "规则",
     "metric": "口径",
@@ -114,6 +134,8 @@ class SearchResult:
     semantic: str
     #: Whether a hit covers a good part of the question, or all are only similar.
     direct: bool = True
+    #: Statements of the whole map that fit best, whatever node they belong to.
+    leads: list[str] = field(default_factory=list)
 
 
 class _Collector:
@@ -166,6 +188,77 @@ def _coverage(m: Map, terms: list[str], hit: Hit) -> float:
     weights = {t: m.rarity(t) for t in terms}
     total = sum(weights.values())
     return sum(w for t, w in weights.items() if normalize(t) in flat) / total if total else 1.0
+
+
+def origin(m: Map, note: Note) -> str:
+    """Name where a statement comes from: titles, file names and headings of its sources."""
+    parts: list[str] = []
+    for ref in note.evidence[:3]:
+        seg = m.segments[ref.segment]
+        parts += [m.sources[seg.source].title, PurePosixPath(seg.source).stem]
+        parts += seg.heading_path[-2:]
+    return " ".join(dict.fromkeys(parts))
+
+
+def passage(m: Map, note: Note) -> str:
+    """Return the lines a statement was taken from, as far as they say more than it quotes."""
+    lines = (source_line(m.segment_text(r.segment).text, r.quote) for r in note.evidence[:2])
+    return " ".join(x for x in lines if x)
+
+
+def replaced(m: Map, note: Note) -> bool:
+    """Whether a statement comes only from versions that another file has replaced."""
+    files = {m.segments[r.segment].source for r in note.evidence}
+    return bool(files) and all(
+        not m.sources[f].authoritative
+        and any(v.authoritative for v in m.versions.get(m.sources[f].version_group, []))
+        for f in files
+    )
+
+
+def rank_notes(
+    m: Map, query: str, vector: VectorIndex | None = None, count: int = LEADS
+) -> list[str]:
+    """Rank the statements of the whole map for a question; return none that is off the point."""
+    asked = {normalize(t): m.rarity(t) for t in m.tokenizer.query_terms(query)}
+    total = sum(asked.values())
+    if not total:
+        return []
+    scores: dict[str, float] = {}
+    for rank, (unit, _, _, _) in enumerate(m.fts(fts_query(list(asked)), LEAD_FTS, ("note",))):
+        scores[unit] = scores.get(unit, 0.0) + 1 / (RRF_K + rank)
+    if vector is not None and vector.status == "ready":
+        for rank, (unit, *_) in enumerate(vector.search(query, LEAD_VECTOR, ("note",))):
+            scores[unit] = scores.get(unit, 0.0) + 1 / (RRF_K + rank)
+    ranked: list[tuple[float, str]] = []
+    for unit, fused in scores.items():
+        if unit not in m.notes:
+            continue
+        owner, note = m.notes[unit]
+        name = m.nodes[owner].name if owner in m.nodes else m.edges[owner].name
+        text = normalize(
+            f"{note.text} {note.condition} {origin(m, note)} {name} {passage(m, note)}"
+        )
+        share = sum(w for t, w in asked.items() if t in text) / total
+        weight = m.note_weight(note)
+        if share < (LEAD_MIN_OUTSIDE if weight < OUTSIDE_WEIGHT else LEAD_MIN):
+            continue
+        score = fused + LEAD_WORDS * share + LEAD_BINDING * weight
+        if note.type == "caveat" and note.status != "verified":
+            score *= LEAD_UNCHECKED
+        if replaced(m, note):
+            score *= LEAD_REPLACED
+        ranked.append((-score, unit))
+    out: list[str] = []
+    texts: set[str] = set()
+    for _, unit in sorted(ranked):
+        text = normalize(m.notes[unit][1].text)
+        if text not in texts:
+            texts.add(text)
+            out.append(unit)
+        if len(out) >= count:
+            break
+    return out
 
 
 def search(
@@ -253,12 +346,11 @@ def search(
 
     ranked = sorted(c.hits.values(), key=lambda h: (h.tier, -h.score, h.target))
     best = max((h.score for h in ranked), default=0.0)
-    children: dict[str, list[str]] = {}
-    for seg in m.graph.segments:
-        if seg.parent:
-            children.setdefault(seg.parent, []).append(seg.id)
+    leads = rank_notes(m, query, vector)
+    # The leading statements say what these passages say. A passage is not left out just
+    # because its node is shown: the node may not show what the passage is about.
+    quoted = {r.segment for i in leads for r in m.notes[i][1].evidence}
     shown: list[Hit] = []
-    shown_ids: set[str] = set()
     counts = dict.fromkeys(CAPS, 0)
     # Before nodes exist, segments are the only results: show more, from more files.
     caps = caps or CAPS
@@ -268,15 +360,8 @@ def search(
     for hit in ranked:
         if hit.tier > 0 and len(shown) >= MIN_SHOWN and hit.score < CUTOFF * best:
             break
-        if hit.kind == "segment":
-            owners = set(m.segment_owners.get(hit.target, []))
-            if owners and owners <= shown_ids:
-                continue
-            below = {
-                o for child in children.get(hit.target, []) for o in m.segment_owners.get(child, [])
-            }
-            if not owners and below & shown_ids:
-                continue
+        if hit.target in quoted:
+            continue
         if counts[hit.kind] >= caps[hit.kind]:
             continue
         if hit.kind == "segment" and not m.nodes:
@@ -286,11 +371,10 @@ def search(
             per_file[path] = per_file.get(path, 0) + 1
         counts[hit.kind] += 1
         shown.append(hit)
-        shown_ids.add(hit.target)
         if len(shown) >= limit:
             break
     direct = max((_coverage(m, terms, h) for h in shown), default=0.0) >= DIRECT
-    return SearchResult(query, terms, shown, len(ranked), semantic, direct)
+    return SearchResult(query, terms, shown, len(ranked), semantic, direct, leads)
 
 
 #: Folders with more files than this say little about any of them.

@@ -5,16 +5,17 @@ from __future__ import annotations
 import hashlib
 import math
 from collections.abc import Sequence
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from deepontology.model import Graph
+from deepontology.model import EvidenceRef, Graph
 from deepontology.search import Hit, search, search_files, search_folders
-from deepontology.store import Map, compile_graph
+from deepontology.store import Map, compile_graph, source_line
 from deepontology.text import is_local_name
-from deepontology.views import Session, overview, render_search, run_search
+from deepontology.views import Session, _note_line, overview, render_search, run_search
 
 
 def _targets(m: Map, query: str) -> list[str]:
@@ -185,7 +186,7 @@ def test_a_conversation_does_not_see_a_statement_twice(m: Map) -> None:
     first = run_search(m, "采购审批 总经理", session=session)
     assert "50000" in first
     second = run_search(m, "总经理 采购审批 金额", session=session)
-    assert "几乎相同" in second and "50000" not in second.split("原文")[0]
+    assert "几乎相同" in second and "规则：单笔超过 50000 元" not in second
     overview(m, "采购", session=session)  # Starts again, as after a compaction.
     assert "50000" in run_search(m, "采购审批 总经理", session=session)
 
@@ -200,3 +201,119 @@ def test_folders_are_found_by_name_and_content(m: Map) -> None:
 def test_unrelated_questions_are_said_to_have_no_direct_answer(m: Map) -> None:
     assert search(m, "采购审批 金额 总经理").direct
     assert not search(m, "量子 芯片 光刻 审批 温度 真空").direct
+
+
+def test_the_best_statements_of_the_map_lead(m: Map) -> None:
+    result = search(m, "单笔超过 50000 元由谁审批")
+    assert "r_tier_high" in result.leads and len(result.leads) <= 3
+    text = render_search(m, result)
+    head = text.split("\n1. ")[0]
+    assert "最相关的条目：" in head and "由总经理审批" in head and "n_approval" in head
+    assert text.count("由总经理审批") == 1  # The node below does not repeat it.
+
+
+def test_known_statements_make_room_for_new_ones(m: Map) -> None:
+    session = Session()
+    query = "采购审批 金额"
+    seen: list[str] = []
+    for _ in range(2):
+        run_search(m, query, session=session)
+        seen.append(",".join(sorted(session.notes)))
+    assert seen[0] != seen[1]  # What was shown took no places in the second answer.
+    assert "前面已给出、与此仍相关" in run_search(m, query, session=session)
+
+
+def test_a_question_without_an_answer_gets_no_leads(m: Map) -> None:
+    assert search(m, "员工宠物托管补贴").leads == []
+    assert "最相关的条目" not in run_search(m, "员工宠物托管补贴")
+
+
+def test_a_passage_is_left_out_only_if_a_leading_statement_cites_it(m: Map) -> None:
+    result = search(m, "单笔超过 50000 元由谁审批")
+    passages = {h.target for h in result.hits if h.kind == "segment"}
+    cited = {r.segment for i in result.leads for r in m.notes[i][1].evidence}
+    assert not passages & cited
+
+
+def test_outside_and_replaced_sources_do_not_lead(
+    graph_data: dict[str, Any], workspace: Path, tmp_path: Path
+) -> None:
+    node = next(n for n in graph_data["nodes"] if n["id"] == "n_approval")
+    text = "单笔超过 50000 元的采购须经公司总经理书面审批同意"
+    for key, name, applies in (
+        ("other", "甲校采购办法", "参考资料；发布：甲大学；适用：甲大学各院系"),
+        ("own", "本司采购办法", "内部制度；适用：全体员工；时间：2024 年起"),
+    ):
+        path = f"参考/{name}.md"
+        (workspace / "参考").mkdir(exist_ok=True)
+        (workspace / path).write_text(f"# {name}\n\n{text}（{name}）\n", encoding="utf-8")
+        ident = f"s_{key}"
+        graph_data["sources"].append(
+            {"path": path, "role": "policy", "parsed": True, "applies": applies, "title": name}
+        )
+        graph_data["segments"].append({"id": ident, "source": path, "locator": "lines:1-3"})
+        note: dict[str, Any] = {"id": f"r_{key}", "type": "rule", "text": f"{text}（{name}）"}
+        cite = {"segment": ident, "role": "rule", "quote": text}
+        note |= {"status": "verified", "evidence": [cite]}
+        node["notes"].append(note)
+    compile_graph(Graph.model_validate(graph_data), workspace, tmp_path / "o.sqlite")
+    opened = Map(tmp_path / "o.sqlite")
+    try:
+        text = run_search(opened, "单笔超过 50000 元的采购由谁审批")
+        lines = text.splitlines()
+        own = next(i for i, x in enumerate(lines) if "（本司采购办法）" in x)
+        other = next(i for i, x in enumerate(lines) if "（甲校采购办法）" in x)
+        assert own < other
+        # Whom a source binds, and since when, stands beside the statement.
+        assert "适用：全体员工，2024 年起" in lines[own]
+        assert "参考资料，甲大学，适用：甲大学各院系" in lines[other]
+    finally:
+        opened.close()
+
+
+def test_the_source_shown_is_the_one_that_counts(m: Map) -> None:
+    owner, note = m.notes["r_tier_high"]
+    outside = "s_policy_2022_approval"
+    m.binding[m.segments[outside].source] = 0.1
+    note = note.model_copy(
+        update={"evidence": [EvidenceRef(segment=outside), *note.evidence], "id": "r_two"}
+    )
+    m.notes["r_two"] = (owner, note)
+    assert "s_policy_approval" in _note_line(m, note)
+
+
+def test_a_statement_is_found_by_the_row_it_was_taken_from(
+    graph_data: dict[str, Any], tmp_path: Path
+) -> None:
+    text = "| 等级 | 情形 | 时限 |\n| B 级 | 单个门店无法收银 | 6小时内修复 |"
+    graph_data["segments"].append(
+        {
+            "id": "s_faults",
+            "source": graph_data["sources"][0]["path"],
+            "title": "时限",
+            "text": text,
+        }
+    )
+    graph_data["nodes"][0].setdefault("notes", []).append(
+        {
+            "id": "r_fault",
+            "type": "rule",
+            "text": "B 级设备故障的修复时限为6小时。",
+            "evidence": [{"segment": "s_faults", "quote": "6小时内修复"}],
+        }
+    )
+    path = tmp_path / "rows.sqlite"
+    compile_graph(Graph.model_validate(graph_data), None, path)
+    with closing(Map(path)) as m:
+        result = search(m, "门店无法收银多久修复")
+        assert result.leads[:1] == ["r_fault"]
+        assert "原文：B 级 | 单个门店无法收银 | 6小时内修复" in render_search(m, result)
+        # The question may also use only the words of the statement.
+        assert "原文：" not in render_search(m, search(m, "B 级设备故障修复时限"))
+
+
+def test_source_line_stays_short_and_adds_something() -> None:
+    assert source_line("甲\n乙 | 丙\n丁", "丙") == "乙 | 丙"
+    assert source_line("甲\n丙\n丁", "丙") == ""
+    assert source_line("甲", "没有的话") == ""
+    assert len(source_line("长" * 900 + "结论" + "长" * 900, "结论")) <= 240

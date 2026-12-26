@@ -208,7 +208,7 @@ def collect(
         ) -> Entity:
             if _SELF.match(name):
                 name = titles.get(uid) or name
-            name = _FILE.sub("", name)
+            name = _FILE.sub("", name).strip() or name
             known = pool.find(name) or pool.find(names.get(normalize(name), name))
             entity = known or pool.add(name)
             entity.domain = entity.domain or home
@@ -279,6 +279,8 @@ def collect(
                 Claim(source=entity.name, type="caveat", text=caveat.text, evidence=proof)
             )
         for j in m.joins:
+            if not j.target_entity.strip():
+                continue
             target = pool.add(j.target_entity)
             target.domain = target.domain or home
             if target is entity:

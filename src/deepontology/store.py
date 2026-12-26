@@ -73,7 +73,9 @@ class Unit:
 
     def card(self) -> str:
         """Return a compact natural-language text for embedding."""
-        parts = [p for p in (self.name, self.body, self.text[:400]) if p]
+        # The passage of a statement helps to find its words, but would blur its meaning.
+        text = "" if self.field == "note" else self.text[:400]
+        parts = [p for p in (self.name, self.body, text) if p]
         return "。".join(parts)
 
 
@@ -99,13 +101,40 @@ KNOWLEDGE = ("node", "note", "edge", "segment")
 FILE_OPENING = 600
 
 
-def series_summaries(graph: Graph) -> dict[str, str]:
-    """Return one purpose per file series; members other than the first have none."""
-    out: dict[str, str] = {}
+#: The longest piece of a passage that is shown or indexed with a statement.
+LINE_CHARS = 240
+
+
+def source_line(text: str, quote: str) -> str:
+    """Return the line or table row a quote stands in, or "" if it adds nothing.
+
+    A statement such as "Tier 2: solved within 4 hours" comes from a row that also
+    says which cases Tier 2 is about, and people ask about the case.
+    """
+    quote = quote.strip()
+    at = text.find(quote) if quote else -1
+    if at < 0:
+        return ""
+    start = text.rfind("\n", 0, at) + 1
+    end = text.find("\n", at + len(quote))
+    end = len(text) if end < 0 else end
+    room = max(0, LINE_CHARS - len(quote)) // 2
+    line = text[max(start, at - room) : min(end, at + len(quote) + room)].strip(" |\t\r")
+    return line if len(line) > len(quote) else ""
+
+
+def series_samples(graph: Graph) -> dict[str, Source]:
+    """Return the member of each file series that the description of the series is about."""
+    out: dict[str, Source] = {}
     for s in graph.sources:
         if s.series and s.summary:
-            out.setdefault(s.series, s.summary)
+            out.setdefault(s.series, s)
     return out
+
+
+def series_summaries(graph: Graph) -> dict[str, str]:
+    """Return one purpose per file series; members other than the first have none."""
+    return {series: s.summary for series, s in series_samples(graph).items()}
 
 
 #: A folder with at most this many files below it is one place, subfolders included.
@@ -169,7 +198,8 @@ def units(graph: Graph, texts: dict[str, str]) -> list[Unit]:
         body = " ".join(
             p for p in (note.text, note.condition, note.value, note.unit, *note.exceptions) if p
         )
-        out.append(Unit(note.id, owner, "note", note.id, "", body))
+        lines = (source_line(texts.get(r.segment, ""), r.quote) for r in note.evidence[:2])
+        out.append(Unit(note.id, owner, "note", note.id, "", body, " ".join(filter(None, lines))))
     for e in graph.edges:
         body = f"{names[e.source]} {e.name} {names[e.target]} {e.summary} {e.join}"
         out.append(Unit(e.id, e.id, "edge", "", f"{e.name} {e.inverse_name}".strip(), body))
@@ -426,7 +456,7 @@ class Map:
         for s in g.sources:
             if s.series:
                 self.series[s.series].append(s.path)
-        self._purposes = series_summaries(g)
+        self._samples = series_samples(g)
         self.binding = {s.path: binding(s) for s in g.sources}
         self.importance: dict[str, float] = {}
         for n in g.nodes:
@@ -447,8 +477,13 @@ class Map:
 
     def purpose(self, path: str) -> str:
         """Return what a file is for; members of a series share the purpose of the set."""
+        return self.sources[self.described_by(path)].summary or self.sources[path].title
+
+    def described_by(self, path: str) -> str:
+        """Return the file whose description :meth:`purpose` gives for a path."""
         source = self.sources[path]
-        return source.summary or self._purposes.get(source.series, "") or source.title
+        sample = self._samples.get(source.series)
+        return sample.path if sample and not source.summary else path
 
     def node_evidence(self, node_id: str) -> list[Any]:
         """Return evidence of a node and of its notes, node evidence first."""

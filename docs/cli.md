@@ -18,7 +18,7 @@
 | `overview [任务]` | 传入任务，列出可能要用的文件夹、文件、注意事项和节点 |
 | `search 问题` | 查一个具体问题 |
 | `get ID` | 查看节点、关系或业务域 |
-| `read 路径` | 读文件；表格可以用 `--sql` 取数 |
+| `read 路径` | 读文件；表格可以用 `--sql` 取数；路径是文件夹或通配符时列出文件，加 `--sql` 一起查询其中的表格 |
 | `fix ...` | 修正图谱：`merge`、`separate`、`rename`、`drop`、`wrong`、`current`、`list`、`undo` |
 | `serve` | 运行 MCP 服务，由客户端启动 |
 | `check`、`compile`、`embed`、`models` | 手写图谱和语义模型，见 [development.md](development.md) 和 [search.md](search.md) |

@@ -10,9 +10,11 @@ from pydantic import BaseModel, ConfigDict
 from ..model import normalize
 from .blocks import Column, Table
 from .extract import known_entities
+from .formulas import references
 from .guidance import about_file
 from .inventory import kind_of
 from .lookup import Lookup
+from .quotes import missing_numbers
 from .schemas import Card, Skeleton, TableJoin, TableMeaning
 from .select import UNREAD, file_roles
 from .work import Seg, Work
@@ -141,8 +143,11 @@ def _structure(table: Table) -> str:
     return "\n".join(lines)
 
 
-def _checked(meaning: TableMeaning, family: Family) -> TableMeaning:
-    """Drop columns, keys and joins that contradict the program's facts."""
+def _checked(meaning: TableMeaning, family: Family, seen: list[str]) -> TableMeaning:
+    """Drop what contradicts the program's facts, and caveats with numbers nobody gave.
+
+    *seen* is all the model could know about the table.
+    """
     columns = {c.name: c for c in family.table.columns}
     joins: list[TableJoin] = []
     for j in meaning.joins:
@@ -152,13 +157,24 @@ def _checked(meaning: TableMeaning, family: Family) -> TableMeaning:
     key = [k for k in meaning.key if k in columns]
     if len(key) == 1 and not columns[key[0]].unique:
         key = []
-    formulas = [c.formula for c in family.table.columns if c.formula]
+    cells = {normalize(c.name): references(c.formula) for c in family.table.columns if c.formula}
+    known = set().union(*cells.values())
     return meaning.model_copy(
         update={
             "columns": [c for c in meaning.columns if c.column in columns],
             "joins": joins,
             "key": key,
-            "formulas": meaning.formulas if formulas else [],
+            # A formula said of a column has to be the one in that column.
+            "formulas": [
+                f
+                for f in meaning.formulas
+                if cells and references(f.text) <= cells.get(normalize(f.metric), known)
+            ],
+            "caveats": [
+                c.model_copy(update={"columns": [x for x in c.columns if x in columns]})
+                for c in meaning.caveats
+                if not missing_numbers(c.text, seen)
+            ],
             "needs": [],
         }
     )
@@ -210,7 +226,7 @@ async def explain(
                     break
                 sections["补充材料"] = "\n\n".join(fresh)
             assert meaning is not None
-            meaning = _checked(meaning, family)
+            meaning = _checked(meaning, family, [*sections.values(), told])
             work.keep(key, "table", meaning)
         return TableResult(
             uid=uid,

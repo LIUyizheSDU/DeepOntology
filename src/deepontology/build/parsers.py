@@ -25,9 +25,10 @@ from typing import Any, Literal
 from ..locate import markdown_table
 from ..text import clip, estimate_tokens
 from .blocks import Block, Parsed, Table
-from .tables import table_block, text_of
+from .formulas import filled
+from .tables import header_row, kind_of_value, table_block, text_of
 
-PARSER_VERSION = "5"
+PARSER_VERSION = "8"
 
 TEXT = {".md", ".markdown", ".txt", ".rst", ".log", ".srt", ".vtt", ".tex"}
 CODE = {
@@ -193,7 +194,7 @@ def _grid_blocks(
     locate: Callable[[int, int, int, int], str],
     note: str,
 ) -> tuple[list[Block], list[Table]]:
-    from .tables import regions
+    from .tables import context, regions
 
     blocks: list[Block] = []
     tables: list[Table] = []
@@ -206,16 +207,17 @@ def _grid_blocks(
         if cells <= 2 and bottom - top <= 1 and i + 1 < len(spans):
             caption.append(" ".join(text_of(v) for r in rows for v in r if text_of(v)))
             continue
-        by_column: dict[int, str] = {}
-        for (r, c), formula in formulas.items():
-            if top <= r <= bottom and left <= c <= right:
-                by_column.setdefault(c - left, formula)
+        inside = {
+            (r, c): f for (r, c), f in formulas.items() if top <= r <= bottom and left <= c <= right
+        }
+        around = "" if caption else context(grid, spans, i)
+        caption += [f"表格上方：{around}"] if around else []
         block, table = table_block(
             rows,
             name,
             locate(top, bottom, left, right),
             first_row=top + 1,
-            formulas=by_column,
+            formulas=_by_column(rows, inside, top, left),
             note="；".join([*caption, *([note] if note else [])]),
         )
         caption = []
@@ -223,6 +225,57 @@ def _grid_blocks(
         if table is not None:
             tables.append(table)
     return blocks, tables
+
+
+#: Rules named for one column; a total below the rows is the usual second one.
+MAX_RULES = 3
+
+
+def _by_column(
+    rows: list[list[Any]], cells: dict[tuple[int, int], str], top: int, left: int
+) -> dict[int, str]:
+    """Write the formulas of each column as its own cells have them, the widest rule first.
+
+    A rule filled to the right is written once per column with the references of that column:
+    a shared "K5:M5 =D7/D5" was read as one formula for three different metrics.
+    *cells* are placed in the sheet, *rows* are the table whose corner is at *top*, *left*.
+    """
+    found: dict[int, dict[tuple[int, int], str]] = {}
+    for (r, c), formula in cells.items():
+        found.setdefault(c, {})[(r, c)] = formula
+    head = header_row(rows, max(map(len, rows), default=0))
+    out: dict[int, str] = {}
+    names = [
+        {i: _plain(v, (top + r, left + i) in cells) for i, v in enumerate(row) if text_of(v)}
+        for r, row in enumerate(rows)
+    ]
+    for c, own in found.items():
+        items = sorted(filled(own), key=lambda x: (x.top - x.bottom, x.top))
+        more = f"；另有 {len(items) - MAX_RULES} 种" if len(items) > MAX_RULES else ""
+        told = [f"{_heading(names, x.top - top, c - left, head)}{x}" for x in items[:MAX_RULES]]
+        out[c - left] = "；".join(told) + more
+    return out
+
+
+def _plain(value: Any, formula: bool) -> str:
+    """Return a cell that may be a heading as text, and "" for numbers, formulas and errors."""
+    text = text_of(value)
+    return "" if formula or text.startswith(("=", "#")) or kind_of_value(value) != "text" else text
+
+
+def _heading(names: list[dict[int, str]], row: int, column: int, head: int | None) -> str:
+    """Return the name a second row of headings gives to the formulas below it, or nothing.
+
+    Small forms often stack two tables: the column name at the top is wrong for the lower one.
+    """
+    if head is None:
+        return ""
+    for r in range(row - 1, head, -1):
+        used = names[r]
+        if len(used) >= 2 and column in used and all(used.values()):
+            name = used[column]
+            return "" if name == names[head].get(column) else f"（标题为「{clip(name, 40)}」）"
+    return ""
 
 
 def _trim(rows: Iterator[list[Any]]) -> list[list[Any]]:
@@ -252,6 +305,8 @@ class Sheet:
     #: Formulas by (row, column), both counted from 0.
     formulas: dict[tuple[int, int], str] = field(default_factory=dict)
     hidden: bool = False
+    #: Number of the first row; 0 if the names above the records are not part of the file.
+    start: int = 1
 
 
 def _sheet_blocks(sheets: list[Sheet]) -> Parsed:
@@ -307,6 +362,8 @@ def sheets_of(path: Path) -> tuple[list[Sheet], str]:
     if actual in {".csv", ".tsv"}:
         grid = _csv_grid(path)
         return ([Sheet(path.stem, grid)] if grid else []), ""
+    if actual in {".json", ".jsonl"}:
+        return [Sheet(n or path.stem, g, start=0) for n, g in _record_lists(_json(path))], ""
     raise ParseError("不是表格文件")
 
 
@@ -451,6 +508,24 @@ def _records(items: list[Any]) -> list[list[Any]] | None:
     return rows
 
 
+def _record_lists(data: Any, name: str = "", depth: int = 0) -> Iterator[tuple[str, list[Any]]]:
+    """Yield the lists of similar objects in JSON data as grids, by their place."""
+    if isinstance(data, list):
+        grid = _records(data)
+        if grid is not None:
+            yield name, grid
+    elif isinstance(data, dict) and depth < 6:
+        for key, value in data.items():
+            yield from _record_lists(value, f"{name}.{key}".strip("."), depth + 1)
+
+
+def _json(path: Path) -> Any:
+    text = _read(path)
+    if path.suffix.casefold() == ".jsonl":
+        return [json.loads(line) for line in text.splitlines() if line.strip()]
+    return json.loads(text)
+
+
 def _json_blocks(data: Any, pointer: str, name: str) -> Iterator[tuple[Block, Table | None]]:
     where = f"json:{pointer}" if pointer else "all"
     text = json.dumps(data, ensure_ascii=False, indent=1)
@@ -497,14 +572,10 @@ def _key_paths(data: Any, prefix: str = "", depth: int = 0) -> Iterator[str]:
 
 def parse_json(path: Path) -> Parsed:
     """Read JSON or JSON lines."""
-    text = _read(path)
     try:
-        if path.suffix.casefold() == ".jsonl":
-            data: Any = [json.loads(line) for line in text.splitlines() if line.strip()]
-        else:
-            data = json.loads(text)
+        data = _json(path)
     except (json.JSONDecodeError, RecursionError):
-        blocks = list(_markdown(text))
+        blocks = list(_markdown(_read(path)))
         return Parsed(blocks=blocks, issue="不是合法的 JSON，按纯文本收录")
     pairs = list(_json_blocks(data, "", ""))
     keys = sorted(set(_key_paths(data)))[:300]

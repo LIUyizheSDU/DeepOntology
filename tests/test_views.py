@@ -211,3 +211,28 @@ def test_a_long_node_answers_the_question_first(m: Map) -> None:
     plain = get_view(m, "n_approval")
     assert "没有列出" in plain and estimate_tokens(plain) <= 1700
     assert "汇率证明" in get_view(m, "n_approval", about="境外付款需要什么汇率材料")
+
+
+def test_a_big_series_says_how_its_names_vary_and_whose_summary_it_shows(
+    graph_data: dict[str, Any], workspace: Path, tmp_path: Path
+) -> None:
+    paths = [f"销售/2024{i:02}_销售数据.csv" for i in range(1, 13)]
+    graph_data["sources"] += [{"path": p, "series": "sg_1", "role": "data"} for p in paths]
+    graph_data["sources"][-12]["summary"] = "2024 年 1 月华东区的销售明细"
+    compile_graph(Graph.model_validate(graph_data), workspace, tmp_path / "s.sqlite")
+    opened = Map(tmp_path / "s.sqlite")
+    try:
+        text = overview(opened, "汇总全年销售数据，画出 202412 的销售趋势")
+        line = next(x for x in text.splitlines() if "销售数据.csv" in x)
+        assert "202401_销售数据.csv … 202412_销售数据.csv 共 12 份" in line
+        assert "以 202401_销售数据.csv 为例：2024 年 1 月华东区" in line
+    finally:
+        opened.close()
+
+
+def test_unchecked_caveats_are_marked(m: Map) -> None:
+    text = overview(m, "统计研发部 2024 年设备采购的预算执行率")
+    lines = text.split("## 使用时注意")[1].split("##")[0].strip().splitlines()
+    for line in lines:
+        note = next(x for _, x in m.graph.notes() if x.text[:30] in line)
+        assert ("[待确认]" in line) == (note.status == "proposed")

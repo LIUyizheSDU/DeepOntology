@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -67,7 +68,7 @@ def test_xlsx_regions_header_types_and_formulas(tmp_path: Path) -> None:
     assert columns["编号"].unique and columns["编号"].type == "text"
     assert columns["数量"].type == "number" and columns["数量"].high == "199"
     assert set(columns["品名"].values) == {"纸", "笔"}
-    assert columns["金额"].formula == "=C4*D4"
+    assert columns["金额"].formula == "E4:E203 =C4*D4（引用随单元格移动，E203 为 =C203*D203）"
     text = parsed.blocks[0].text
     assert "2024 年物资台账" in text and "共 200 行数据" in text and "W0150" not in text
     assert parsed.blocks[0].locator == "sheet:台账!A3:E203"
@@ -280,3 +281,80 @@ def test_pages_of_a_mislabelled_file_can_be_shown(tmp_path: Path) -> None:
     path = tmp_path / "培训.pptx"
     Image.new("RGB", (200, 100), "white").save(path, "PDF")
     assert [i[:2] for i in render(path, 1)] == [b"\xff\xd8"]
+
+
+@pytest.mark.parametrize(
+    ("rows", "names"),
+    [
+        (  # A second level under one name, and names that span both rows.
+            [["序号", "金额（元）", ""], ["", "单价", "合价"], ["1", 2, 3], ["2", 4, 5]],
+            ["序号", "金额（元）/单价", "金额（元）/合价"],
+        ),
+        (  # The upper row is too sparse to be found as the header by itself.
+            [
+                ["", "", "店内活动", "", "详细", ""],
+                ["月份", "主题", "促销", "推广", "时间", "资源"],
+                ["1月", "春", "a", "b", 1, 2],
+                ["2月", "夏", "a", "b", 1, 2],
+            ],
+            ["月份", "主题", "店内活动/促销", "店内活动/推广", "详细/时间", "详细/资源"],
+        ),
+        (  # The first row of data is no second level.
+            [["快捷键", "", "操作"], ["CTRL+C", "——", "复制"], ["CTRL+V", "——", "粘贴"]],
+            ["快捷键", "", "操作"],
+        ),
+        (  # Neither is a line with the unit above the table.
+            [
+                ["部门：甲局", "", "单位：万元"],
+                ["项目", "收入", "支出"],
+                ["一", 1, 2],
+                ["二", 1, 2],
+            ],
+            ["项目", "收入", "支出"],
+        ),
+    ],
+)
+def test_headers_of_several_rows_are_joined(rows: list[list[Any]], names: list[str]) -> None:
+    from deepontology.build.tables import header
+
+    found = header(rows, len(names))
+    assert found is not None and found[2] == names
+
+
+def test_what_stands_above_a_table_and_all_its_formulas_are_kept(tmp_path: Path) -> None:
+    from openpyxl import Workbook
+
+    book = Workbook()
+    sheet = book.active
+    sheet.append(["客户", "甲公司", "期间", "2024 年 3 月"])
+    sheet.append([])
+    sheet.append(["品名", "数量", "单价", "金额"])
+    for i in range(4, 9):
+        sheet.append([f"货{i}", i, 2, f"=B{i}*C{i}"])
+    sheet.append(["合计", "=SUM(B4:B8)", "", "=SUM(D4:D8)"])
+    path = tmp_path / "a.xlsx"
+    book.save(path)
+    parsed = parse(path)
+    text = next(b.text for b in parsed.blocks if "货4" in b.text)
+    assert "表格上方：客户 甲公司 期间 2024 年 3 月" in text
+    column = next(c for t in parsed.tables for c in t.columns if c.name == "金额")
+    assert column.formula == "D4:D8 =B4*C4（引用随单元格移动，D8 为 =B8*C8）；D9 =SUM(D4:D8)"
+
+
+def test_formulas_filled_to_the_right_are_told_for_each_column(tmp_path: Path) -> None:
+    from openpyxl import Workbook
+
+    book = Workbook()
+    sheet = book.active
+    assert sheet is not None
+    sheet.append(["店铺", "下单人数", "新客下单", "新客占比", "总付款率", "新客付款率"])
+    sheet.append(["甲", 10, 4, "=C2/B2", "=B4/B2", "=C4/C2"])
+    sheet.append(["店铺", "付款人数", "新客付款", "付款新客占比"])
+    sheet.append(["甲", 5, 1, "=C4/B4"])
+    source = tmp_path / "付款.xlsx"
+    book.save(source)
+    columns = {c.name: c.formula for c in parse(source).tables[0].columns}
+    assert columns["总付款率"] == "E2 =B4/B2"
+    assert columns["新客付款率"] == "F2 =C4/C2"
+    # The second row of headings names the lower formula.
+    assert columns["新客占比"] == "D2 =C2/B2；（标题为「付款新客占比」）D4 =C4/B4"

@@ -13,19 +13,28 @@ import threading
 import time
 from collections import OrderedDict
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
 from .build.parsers import Sheet, sheets_of
-from .build.tables import header_row, regions, text_of
+from .build.tables import context, header, regions, text_of
 from .text import clip
 
 SUFFIXES = {".xlsx", ".xlsm", ".xls", ".csv", ".tsv"}
+#: Lists of similar objects in these files can be queried, but are shown as they are.
+RECORDS = {".json", ".jsonl"}
 #: Original row number, so that a result can be traced and edited in the file.
 ROW = "行号"
+#: File of a row, when several files are queried together.
+FILE = "来源文件"
 SECONDS = 15.0
 MAX_RESULT = 2000
+#: Files of one query, and their size together.
+MAX_FILES = 60
+MAX_BYTES = 120_000_000
+#: SQLite joins at most this many tables in one view.
+MAX_UNION = 500
 _AMOUNT = re.compile(r"[-+]?[¥￥$€]?\s?\d{1,3}(,\d{3})+(\.\d+)?|[-+]?(0|[1-9]\d{0,10})(\.\d+)?")
 
 
@@ -47,6 +56,18 @@ class Region:
     first: int
     named: bool
     title: str = ""
+    #: Path of the file, when several are queried together.
+    file: str = ""
+
+    @property
+    def formulas(self) -> dict[tuple[int, int], str]:
+        """Return the formulas inside the region by row and column of the sheet."""
+        right = self.left + len(self.columns)
+        return {
+            (r, c): f
+            for (r, c), f in self.sheet.formulas.items()
+            if self.top <= r <= self.bottom and self.left <= c < right
+        }
 
     @property
     def rows(self) -> int:
@@ -89,7 +110,7 @@ def _records(t: Region) -> Iterator[list[Any]]:
     for r in range(t.first, t.bottom + 1):
         cells = t.sheet.grid[r][t.left : t.left + width]
         if any(text_of(v) for v in cells):
-            yield [r + 1, *map(_value, cells), *[None] * (width - len(cells))]
+            yield [r + t.sheet.start, *map(_value, cells), *[None] * (width - len(cells))]
 
 
 def _allow(action: int, *_: Any) -> int:
@@ -102,12 +123,78 @@ def _allow(action: int, *_: Any) -> int:
     return sqlite3.SQLITE_OK if action in allowed else sqlite3.SQLITE_DENY
 
 
-class Tables:
+class Queries:
+    """Tables loaded into one database in memory that can only be read."""
+
+    def __init__(self, tables: list[Region]) -> None:
+        self.regions = tables
+        self._db: sqlite3.Connection | None = None
+        self._lock = threading.Lock()
+
+    def _load(self, db: sqlite3.Connection) -> None:
+        for t in self.regions:
+            extra = [ROW, FILE] if t.file else [ROW]
+            names = ", ".join(f'"{c}"' for c in [*extra, *t.columns])
+            db.execute(f'CREATE TABLE "{t.name}" ({names})')
+            marks = ",".join("?" * (len(t.columns) + len(extra)))
+            rows = ([r[0], t.file, *r[1:]] if t.file else r for r in _records(t))
+            db.executemany(f'INSERT INTO "{t.name}" VALUES ({marks})', rows)
+
+    def _connect(self) -> sqlite3.Connection:
+        if self._db is None:
+            db = sqlite3.connect(":memory:", check_same_thread=False)
+            self._load(db)
+            db.commit()
+            db.set_authorizer(_allow)
+            self._db = db
+        return self._db
+
+    def query(self, sql: str, end: float = 0.0) -> tuple[list[str], list[tuple[Any, ...]], bool]:
+        """Run one SELECT; return column names, rows and whether rows were left out.
+
+        Several statements of one call share the time until *end*.
+        """
+        with self._lock:
+            db = self._connect()
+            end = end or time.monotonic() + SECONDS
+            db.set_progress_handler(lambda: int(time.monotonic() > end), 10_000)
+            try:
+                cursor = db.execute(sql.strip().rstrip(";；"))
+                rows = cursor.fetchmany(MAX_RESULT + 1)
+            except (sqlite3.Error, sqlite3.Warning) as error:
+                text = str(error)
+                if "interrupted" in text:
+                    text = f"查询超过 {SECONDS:.0f} 秒"
+                elif "not authorized" in text or "prohibited" in text:
+                    text = "只允许 SELECT 查询"
+                elif "ambiguous column" in text:
+                    column = text.rsplit(" ", 1)[-1]
+                    text = f"不止一个表有「{column}」这一列，请写明是哪个表的，如 t1.{column}"
+                raise TableError(text) from error
+            finally:
+                db.set_progress_handler(None, 0)
+            names = [d[0] for d in cursor.description or []]
+        return names, rows[:MAX_RESULT], len(rows) > MAX_RESULT
+
+
+def statements(sql: str) -> list[str]:
+    """Split a text into statements that end with a semicolon at the end of a line."""
+    out: list[str] = []
+    current = ""
+    for line in sql.splitlines(keepends=True):
+        current += line
+        if line.rstrip().endswith(";") and sqlite3.complete_statement(current):
+            out.append(current.strip())
+            current = ""
+    return [x for x in [*out, current.strip()] if x.strip(";； \n")]
+
+
+class Tables(Queries):
     """The tables of one file."""
 
     def __init__(self, path: Path) -> None:
         self.sheets, self.issue = sheets_of(path)
-        self.regions: list[Region] = []
+        super().__init__([])
         for sheet in self.sheets:
             title = ""
             spans = regions(sheet.grid)
@@ -118,9 +205,11 @@ class Tables:
                     title = " ".join(cells)
                     continue
                 width = right - left + 1
-                head = header_row(rows, width)
-                names = _names(rows[head] if head is not None else [], width)
-                above = [text_of(v) for r in rows[: head or 0] for v in r if text_of(v)]
+                found = header(rows, width)
+                first, head = (found[0], found[1]) if found else (0, None)
+                names = _names([*found[2]] if found else [], width)
+                above = [text_of(v) for r in rows[:first] for v in r if text_of(v)]
+                title = title or context(sheet.grid, spans, i)
                 self.regions.append(
                     Region(
                         name=f"t{len(self.regions) + 1}",
@@ -135,43 +224,49 @@ class Tables:
                     )
                 )
                 title = ""
-        self._db: sqlite3.Connection | None = None
-        self._lock = threading.Lock()
 
-    def _connect(self) -> sqlite3.Connection:
-        if self._db is not None:
-            return self._db
-        db = sqlite3.connect(":memory:", check_same_thread=False)
-        for t in self.regions:
-            names = ", ".join(f'"{c}"' for c in [ROW, *t.columns])
-            db.execute(f'CREATE TABLE "{t.name}" ({names})')
-            marks = ",".join("?" * (len(t.columns) + 1))
-            db.executemany(f'INSERT INTO "{t.name}" VALUES ({marks})', _records(t))
-        db.commit()
-        db.set_authorizer(_allow)
-        self._db = db
-        return db
 
-    def query(self, sql: str) -> tuple[list[str], list[tuple[Any, ...]], bool]:
-        """Run one SELECT; return column names, rows and whether rows were left out."""
+class Joined(Queries):
+    """The tables of several files, numbered through, each row with its file.
+
+    Tables with the same columns are also offered as one view. It is never used
+    unasked, because files of one kind may repeat rows of each other.
+    """
+
+    def __init__(self, files: list[tuple[str, Tables]]) -> None:
+        tables: list[Region] = []
+        for path, found in files:
+            for t in found.regions:
+                columns = [f"{c}_2" if c == FILE else c for c in t.columns]
+                name = f"t{len(tables) + 1}"
+                tables.append(replace(t, name=name, file=path, columns=columns))
+        super().__init__(tables)
+        alike: dict[tuple[str, ...], list[Region]] = {}
+        for t in tables:
+            if t.named:
+                alike.setdefault(tuple(t.columns), []).append(t)
+        #: Name of each view and its tables.
+        groups = [g for g in alike.values() if 1 < len(g) <= MAX_UNION]
+        self.views = [(f"u{i}", group) for i, group in enumerate(groups, 1)]
+        self.repeated: dict[str, int] = {}
+
+    def _load(self, db: sqlite3.Connection) -> None:
+        super()._load(db)
+        for name, group in self.views:
+            columns = ", ".join(f'"{c}"' for c in group[0].columns)
+            parts = [f'SELECT "{ROW}", "{FILE}", {columns} FROM "{t.name}"' for t in group]
+            db.execute(f'CREATE VIEW "{name}" AS ' + " UNION ALL ".join(parts))
+            found = db.execute(
+                f'SELECT COALESCE(SUM(n - 1), 0) FROM (SELECT COUNT(DISTINCT "{FILE}") n '
+                f'FROM "{name}" GROUP BY {columns})'
+            ).fetchone()
+            self.repeated[name] = int(found[0])
+
+    def overlap(self) -> dict[str, int]:
+        """Return for each view how many rows stand in more than one file."""
         with self._lock:
-            db = self._connect()
-            end = time.monotonic() + SECONDS
-            db.set_progress_handler(lambda: int(time.monotonic() > end), 10_000)
-            try:
-                cursor = db.execute(sql.strip().rstrip(";；"))
-                rows = cursor.fetchmany(MAX_RESULT + 1)
-            except (sqlite3.Error, sqlite3.Warning) as error:
-                text = str(error)
-                if "interrupted" in text:
-                    text = f"查询超过 {SECONDS:.0f} 秒"
-                elif "not authorized" in text or "prohibited" in text:
-                    text = "只允许 SELECT 查询"
-                raise TableError(text) from error
-            finally:
-                db.set_progress_handler(None, 0)
-            names = [d[0] for d in cursor.description or []]
-        return names, rows[:MAX_RESULT], len(rows) > MAX_RESULT
+            self._connect()
+        return self.repeated
 
 
 _cache: OrderedDict[tuple[str, int, int], Tables] = OrderedDict()

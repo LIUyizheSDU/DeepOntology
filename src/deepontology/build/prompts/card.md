@@ -4,7 +4,7 @@
 
 字段说明：
 - file：给出的文件编号，每个文件恰好一张卡。
-- purpose：一句话说明它在业务中的用途，写具体，不要写“这是一份文档”。
+- purpose：一句话说明它在业务中的用途，写具体，不要写“这是一份文档”。成套文件写全套共同的用途，不要写这一份特有的月份、日期、地区、人名和数字；它们由文件名和程序统计给出。
 - doc_type：policy 制度，template 模板，record 记录，report 报告，minutes 纪要，example 示例，draft 草稿，code 代码，data 数据，other 其他。
 - authority：official 正式发布，draft 草稿，personal 个人记录，external 外部资料，unknown 无法判断。只有材料里有依据时才能选 official，例如发文单位、文号或生效说明。
 - domains：1 至 3 个业务领域，用业务名称，不用部门代号或文件夹名。

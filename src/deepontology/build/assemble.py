@@ -5,7 +5,7 @@ from __future__ import annotations
 import fnmatch
 import hashlib
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 
 from ..model import (
     DataRef,
@@ -221,6 +221,33 @@ class Exporter:
         )
 
 
+_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def series_spans(work: Work) -> dict[str, str]:
+    """Tell for the members of a series which dates all its tables cover together.
+
+    One member is described for the whole series, and its dates are not those of the rest.
+    """
+    out: dict[str, str] = {}
+    for g in work.groups:
+        if g.kind != "series":
+            continue
+        ranges: dict[str, list[tuple[str, str]]] = defaultdict(list)
+        docs = [work.docs[uid] for uid in g.members if uid in work.docs]
+        for doc in docs:
+            for c in doc.content.tables[0].columns if doc.content.tables else []:
+                if c.type == "date" and _DAY.match(c.low) and _DAY.match(c.high):
+                    ranges[c.name].append((c.low[:10], c.high[:10]))
+        for name, found in ranges.items():
+            if len(found) == len(docs) >= 2 and len(set(found)) > 1:
+                first, last = min(x for x, _ in found), max(y for _, y in found)
+                text = f"全套 {len(docs)} 份，{name} {first} 至 {last}"
+                out.update(dict.fromkeys(g.members, text))
+                break
+    return out
+
+
 def assemble(
     work: Work,
     evidence: Graph,
@@ -263,6 +290,7 @@ def assemble(
         if uid != g.current
     }
     by_path = {d.path: uid for uid, d in work.docs.items()}
+    spans = series_spans(work)
     sources = []
     for s in evidence.sources:
         uid = by_path.get(s.path)
@@ -274,6 +302,8 @@ def assemble(
         card = cards.get(uid)
         home = of_file.get(uid, "")
         summary = card.purpose if card else ""
+        if uid in spans and summary:
+            summary = f"{summary}（{spans[uid]}）"
         if uid in excerpts:
             summary = f"{summary}（节选，完整内容见 {excerpts[uid]}）".strip()
         if work.docs[uid].treatment.note:

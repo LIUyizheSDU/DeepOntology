@@ -24,6 +24,11 @@ SAMPLE_ROWS = 5
 SMALL_TABLE_TOKENS = 800
 MAX_VALUES = 12
 CELL_CHARS = 160
+#: Rows a header may take, and the size of what may stand above a table as its context.
+MAX_HEADER = 3
+CONTEXT_ROWS = 3
+CONTEXT_CELLS = 12
+_LABELLED = re.compile(r"[^：:\d]{1,12}[：:]\s*\S")
 _NUMBER = re.compile(r"^[-+]?[¥$€]?\d{1,3}(,\d{3})+(\.\d+)?%?$|^[-+]?[¥$€]?\d+(\.\d+)?%?$")
 _DATE = re.compile(r"^\d{4}[-/.年]\d{1,2}([-/.月]\d{1,2}日?|月)?([ T]\d{1,2}:\d{2}(:\d{2})?)?$")
 
@@ -42,7 +47,7 @@ def text_of(value: Any) -> str:
     return " ".join(str(value).split())
 
 
-def _kind(value: Any) -> str:
+def kind_of_value(value: Any) -> str:
     if isinstance(value, bool):
         return "bool"
     if isinstance(value, int | float):
@@ -79,16 +84,19 @@ def _is_header(row: Sequence[Any], width: int, following: Sequence[Any] | None) 
     names = [text_of(v) for v in cells]
     if len(set(names)) < 0.8 * len(names):
         return False
-    texts = sum(_kind(v) == "text" for v in cells)
+    # "部门：… 单位：万元" tells about the table, it does not name its columns.
+    if 2 * sum(bool(_LABELLED.match(v)) for v in names) >= len(names):
+        return False
+    texts = sum(kind_of_value(v) == "text" for v in cells)
     if texts >= 0.8 * len(cells):
         return True
     # Years or months as column names: numeric headers over a text first column.
     return (
         bool(following)
-        and _kind(cells[0]) == "text"
+        and kind_of_value(cells[0]) == "text"
         and texts >= 1
         and len(cells) >= 3
-        and all(_kind(v) != "number" or 1900 <= (_as_number(v) or 0) <= 2100 for v in cells)
+        and all(kind_of_value(v) != "number" or 1900 <= (_as_number(v) or 0) <= 2100 for v in cells)
     )
 
 
@@ -134,11 +142,88 @@ def header_row(rows: Grid, width: int) -> int | None:
     )
 
 
+def _groups(upper: Sequence[Any], lower: Sequence[Any], width: int) -> list[str] | None:
+    """Join two header rows of merged cells, or return None if they are not such a pair.
+
+    A name of the upper row stands over the empty cells to its right. Below it there must
+    be at least two names, or none at all; a row of data does not keep to that.
+    """
+
+    def cell(row: Sequence[Any], i: int) -> str:
+        return text_of(row[i]) if i < len(row) else ""
+
+    over = [cell(upper, i) for i in range(width)]
+    under = [cell(lower, i) for i in range(width)]
+    filled = [i for i in range(width) if under[i]]
+    if not filled or any(
+        len(under[i]) > 40 or kind_of_value(lower[i]) != "text" or under[i].startswith("=")
+        for i in filled
+    ):
+        return None
+    out = [a or b for a, b in zip(over, under, strict=True)]
+    starts = [i for i in range(width) if over[i]]
+    joined = False
+    for start, end in zip(starts, [*starts[1:], width], strict=True):
+        parts = [i for i in range(start, end) if under[i]]
+        if not parts:
+            continue
+        if len(parts) < 2 and under[start]:
+            return None
+        # The last name may have only empty columns after it that belong to nobody.
+        if under[start] or len(parts) >= 1:
+            for i in parts:
+                out[i] = f"{over[start]}/{under[i]}"
+            joined = True
+    return out if joined else None
+
+
+def header(rows: Grid, width: int) -> tuple[int, int, list[str]] | None:
+    """Return the first and the last header row and the column names they give together.
+
+    Forms often have headers of two or three rows: "金额" over "单价" and "合价" becomes
+    "金额/单价" and "金额/合价".
+    """
+    found = header_row(rows, width)
+    if found is None:
+        return None
+    first = last = found
+    names = [text_of(v) for v in rows[found][:width]]
+    names += [""] * (width - len(names))
+    while last - first < MAX_HEADER - 1 and last + 2 < len(rows) and not all(names):
+        below = _groups(names, rows[last + 1], width)
+        if below is None:
+            break
+        names, last = below, last + 1
+    if first and last - first < MAX_HEADER - 1:
+        top = [text_of(v) for v in rows[first - 1][:width]]
+        named = [v for v in top if v]
+        # A title or a line such as "部门：… 单位：万元" is not a level of the header.
+        if len(named) >= 2 and not any(re.search("[：:]|^[=☐□]", v) or len(v) > 20 for v in named):
+            above = _groups(rows[first - 1], names, width)
+            if above is not None:
+                names, first = above, first - 1
+    return first, last, names
+
+
+def context(grid: Grid, spans: Sequence[tuple[int, int, int, int]], index: int) -> str:
+    """Return a few cells that stand alone above a table, such as its period or customer."""
+    if not index:
+        return ""
+    top, bottom, left, right = spans[index - 1]
+    rows = [row[left : right + 1] for row in grid[top : bottom + 1]]
+    cells = [text_of(v) for row in rows for v in row if text_of(v)]
+    if len(rows) > CONTEXT_ROWS or len(cells) > CONTEXT_CELLS:
+        return ""
+    if header_row(rows, right - left + 1) is not None:
+        return ""
+    return clip(" ".join(dict.fromkeys(cells)), 160)
+
+
 def _column(name: str, values: list[Any], formula: str) -> Column:
     present = [v for v in values if text_of(v)]
     texts = [text_of(v) for v in present]
     counts = Counter(texts)
-    kinds = Counter(_kind(v) for v in present)
+    kinds = Counter(kind_of_value(v) for v in present)
     kind = "text"
     if kinds:
         top, hits = kinds.most_common(1)[0]
@@ -149,7 +234,7 @@ def _column(name: str, values: list[Any], formula: str) -> Column:
         filled=round(len(present) / len(values), 3) if values else 0.0,
         distinct=len(counts),
         unique=len(present) == len(values) >= 3 and len(counts) == len(values),
-        formula=clip(formula, 120),
+        formula=clip(formula, 200),
     )
     if kind == "number":
         numbers = [n for n in map(_as_number, present) if n is not None]
@@ -193,11 +278,12 @@ def table_block(
 ) -> tuple[Block, Table | None]:
     """Turn one region into an atomic block, with statistics when it has a header."""
     width = max((len(r) for r in rows), default=0)
-    head = header_row(rows, width)
+    levels = header(rows, width)
+    top, head = (levels[0], levels[1]) if levels else (None, None)
     # Many rows of numbers or formulas without a header are still data, not a form.
     if head is None and len(rows) > 30:
         cells = [v for r in rows for v in r if text_of(v)]
-        plain = sum(_kind(v) == "text" and not text_of(v).startswith("=") for v in cells)
+        plain = sum(kind_of_value(v) == "text" and not text_of(v).startswith("=") for v in cells)
         headless = plain <= 0.6 * len(cells)
     else:
         headless = False
@@ -205,16 +291,16 @@ def table_block(
     caption: list[str] = []
     table: Table | None = None
     if head is not None or headless:
-        for row in rows[: head or 0]:
+        for row in rows[: top or 0]:
             text = " ".join(dict.fromkeys(text_of(v) for v in row if text_of(v)))
             if text:
                 caption.append(text)
-        names: Sequence[Any] = rows[head] if head is not None else []
+        names = levels[2] if levels else []
         body = [r for r in rows[0 if head is None else head + 1 :] if _filled(r)]
         columns = []
         for i in range(min(width, MAX_COLUMNS)):
             values = [r[i] if i < len(r) else None for r in body]
-            label = text_of(names[i]) if i < len(names) else ""
+            label = names[i] if i < len(names) else ""
             if not label and not any(text_of(v) for v in values):
                 continue
             columns.append(_column(label or f"第{i + 1}列", values, (formulas or {}).get(i, "")))
@@ -228,7 +314,7 @@ def table_block(
             header_row=None if head is None else first_row + head,
             columns=columns,
         )
-        shown = shown[head or 0 :]
+        shown = shown[top or 0 :]
     whole = markdown_table(shown)
     prefix = [*caption, *([note] if note else [])]
     if len(rows) <= 400 and estimate_tokens(whole) <= SMALL_TABLE_TOKENS:
@@ -237,7 +323,8 @@ def table_block(
         if used:
             parts.append("公式：" + "；".join(used))
     elif table is not None:
-        sample = markdown_table(shown[: SAMPLE_ROWS + 1])
+        extra = 1 if head is None or top is None else head - top + 1
+        sample = markdown_table(shown[: SAMPLE_ROWS + extra])
         parts = [*prefix, _describe(table), f"前 {SAMPLE_ROWS} 行：", sample]
     else:
         # A form or free layout: keep the text of the first rows, without empty cells.
