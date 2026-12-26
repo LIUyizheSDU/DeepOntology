@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: If you use DeepOntology in your work, please cite it.
+title: "DeepOntology: a map of office files that agents can query"
+type: software
+authors:
+  - name: DeepOntology contributors
+version: 0.1.0
+license: MIT
+keywords:
+  - knowledge graph
+  - ontology
+  - agents
+  - Model Context Protocol

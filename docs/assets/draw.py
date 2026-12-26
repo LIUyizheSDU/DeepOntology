@@ -72,8 +72,9 @@ def box(
 
 
 def arrow(x: int, y: int, length: int, c: dict[str, str]) -> str:
+    """An arrow whose dashes flow, unless the reader has asked for less motion."""
     return (
-        f'<path d="M{x} {y}h{length - 7}" stroke="{c["soft"]}" stroke-width="1.6"/>'
+        f'<path class="flow" d="M{x} {y}h{length - 7}" stroke="{c["soft"]}" stroke-width="1.8" stroke-dasharray="4 3"/>'
         f'<path d="M{x + length} {y}l-9-5v10z" fill="{c["soft"]}"/>'
     )
 
@@ -95,7 +96,11 @@ FLOW = {
 
 
 def flow(c: dict[str, str], lang: str) -> str:
-    w, gap, body = 218, 24, ""
+    w, gap = 218, 24
+    body = (
+        "<style>.flow{animation:flow .9s linear infinite}@keyframes flow{to{stroke-dashoffset:-14}}"
+        "@media (prefers-reduced-motion:reduce){.flow{animation:none}}</style>"
+    )
     edges = [c["ochre"], c["soft"], c["blue"], c["blue"]]
     for i, (title, lines) in enumerate(FLOW[lang]):
         x = 2 + i * (w + gap)

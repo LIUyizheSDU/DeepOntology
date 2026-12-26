@@ -1,0 +1,18 @@
+name: Idea / 建议
+description: Something that would save you or your agent work
+labels: [enhancement]
+body:
+  - type: textarea
+    id: task
+    attributes:
+      label: What were you (or your agent) trying to do? / 你或 agent 当时想做什么？
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How do you do it today, and what gets in the way? / 现在怎么做，哪里不顺？
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should happen instead? / 希望变成什么样？

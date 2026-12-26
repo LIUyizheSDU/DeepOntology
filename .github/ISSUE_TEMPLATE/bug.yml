@@ -1,0 +1,25 @@
+name: Something is wrong / 报告问题
+description: A command fails, a file is read wrongly, or the map contains a mistake
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please do not paste real company content or keys. 请不要粘贴真实的公司资料或密钥。
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect? / 发生了什么，本来应该怎样？
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How to reproduce it, if possible with a small made-up file / 怎样重现，最好附一个虚构的小文件
+      render: console
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `deepontology doctor --offline`
+      render: text

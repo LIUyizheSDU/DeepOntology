@@ -4,10 +4,23 @@
 uv sync --extra vector --group bench     # 安装全部依赖
 uv run pytest -q                         # 测试，不需要密钥
 uv run ruff check && uv run ruff format --check && uv run mypy
-python docs/assets/draw.py               # 重画 README 的图
+python docs/assets/draw.py               # 重画 README 的原理图和结果图
 ```
 
 安装没有带 `vector` 时，向量相关的测试会跳过。
+
+## 重做动图和短片
+
+README 顶部的动图、短片和分享用的预览图都由 `docs/assets/film/` 里的网页画出来，画面里的文件、节点、关系和连线取自自带示例。用浏览器打开 `docs/assets/film/index.html?mode=hero&lang=zh` 可以直接看效果，`mode` 还可以是 `film` 和 `social`。
+
+```bash
+python docs/assets/film/layout.py                        # 示例图谱变了才需要，生成 data.js
+node docs/assets/film/render.mjs hero zh docs/assets/hero-zh.gif
+node docs/assets/film/render.mjs film zh docs/assets/film-zh.mp4
+node docs/assets/film/render.mjs social en docs/assets/social-preview.png
+```
+
+需要的 Node 包写在 `render.mjs` 开头，不属于本项目的依赖。仓库的分享预览图要在 GitHub 的仓库设置里手动上传。
 
 ## 手写图谱
 
@@ -25,7 +38,7 @@ uv run deepontology search "请购单超过5万谁审批" --map .local/example.s
 ```
 .
 ├── README.md               英文说明；中文见 README.zh-CN.md
-├── docs/                   设计和参考文档（从 docs/README.md 开始读）
+├── docs/                   设计和参考文档（从 docs/README.md 开始读），assets/ 是 README 的图和短片
 ├── src/deepontology/
 │   ├── model.py            图谱文档模型和校验
 │   ├── store.py            编译成 SQLite 地图；只读访问
