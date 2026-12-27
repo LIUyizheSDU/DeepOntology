@@ -16,6 +16,7 @@ import os
 import statistics as st
 import threading
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -48,13 +49,14 @@ def median_wait(output: Path) -> float | None:
 class Gate:
     """Lets sessions through one by one, seconds apart, and none while the service is slow."""
 
-    def __init__(self, cfg: Settings, fast: float) -> None:
-        self.cfg, self.fast = cfg, fast
+    def __init__(self, cfg: Settings, fast: float, patience: float) -> None:
+        self.cfg, self.fast, self.patience = cfg, fast, patience
+        self.closed = ""  # why no more sessions may start
         self.lock = threading.Lock()
         self.good_until = 0.0
 
     def probe(self, _: int = 0) -> float:
-        """Seconds for a tiny request; 60 when it fails."""
+        """Seconds for a tiny request; 60 when it fails. A refused request closes the gate."""
         body = {
             "model": self.cfg.model,
             "stream": True,
@@ -72,15 +74,31 @@ class Gate:
             request = urllib.request.Request(url, json.dumps(body).encode(), headers)
             with urllib.request.urlopen(request, timeout=60) as answer:
                 answer.read()
+        except urllib.error.HTTPError as e:
+            if 400 <= e.code < 500 and e.code not in (408, 409, 425, 429):
+                self.closed = (
+                    f"{url} refused the request: HTTP {e.code} {e.reason}. "
+                    "Check the key, address and model."
+                )
+            return 60.0
         except OSError:
             return 60.0
         return time.time() - start
 
     def wait(self) -> None:
         with self.lock:
+            start = time.time()
             while time.time() > self.good_until:
-                with cf.ThreadPoolExecutor(3) as pool:
-                    seconds = st.median(pool.map(self.probe, range(3)))
+                if not self.closed:
+                    with cf.ThreadPoolExecutor(3) as pool:
+                        seconds = st.median(pool.map(self.probe, range(3)))
+                    if seconds > self.fast and time.time() - start > self.patience * 60:
+                        self.closed = (
+                            "the model service stayed slow or unreachable "
+                            f"for {self.patience:.0f} minutes"
+                        )
+                if self.closed:
+                    raise SystemExit(self.closed)
                 if seconds <= self.fast:
                     self.good_until = time.time() + 60
                     break
@@ -113,6 +131,7 @@ def main() -> None:
     p.add_argument("--jobs", type=int, default=30)
     p.add_argument("--slow", type=float, default=20.0)
     p.add_argument("--fast", type=float, default=10.0, help="probe time that counts as healthy")
+    p.add_argument("--patience", type=float, default=120, help="minutes to wait for the service")
     p.add_argument("--list", action="store_true", help="only list the slow pairs")
     a = p.parse_args()
     cfg = Settings.load(a.settings)
@@ -121,7 +140,8 @@ def main() -> None:
         print(slow_pairs(cfg, a.tag, a.reps, ids, a.slow))
         return
     run.set_keys(cfg)
-    gate = Gate(cfg, a.fast)
+    gate = Gate(cfg, a.fast, a.patience)
+    gate.wait()  # a wrong key or address shows before any session starts
 
     def session(s: Session) -> str:
         if not run.finished(cfg, s):

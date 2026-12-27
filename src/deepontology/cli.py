@@ -367,7 +367,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("workspace", type=Path, nargs="?", help="默认是当前所在的工作区")
     p.add_argument("-y", "--yes", action="store_true", help="同意模型花费，不再询问")
     p.add_argument("--max-tokens", type=int, metavar="N", help="预计超过 N 个 token 就停下")
-    p.add_argument("--no-model", action="store_true", help="不调用模型，只建全文索引")
+    p.add_argument("--no-model", action="store_true", help="不调用模型，在本机建全文和语义索引")
     p.add_argument("--no-vector", action="store_true", help="不计算语义检索的向量")
     p.add_argument("--dry-run", action="store_true", help="估算花费和工作量，不调用模型")
     p.add_argument("--detach", action="store_true", help="在后台运行，用 status 看进度")

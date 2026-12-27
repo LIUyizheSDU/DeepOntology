@@ -15,13 +15,12 @@ python docs/assets/draw.py               # 重画 README 的原理图和结果�
 
 README 的卡片、图表和流程图由 `docs/assets/draw.py` 画出，实验数字取自 `bench/results/n2.json`。
 
-宣传片、README 顶部的动图、旋转的地图和分享用的预览图是 `docs/assets/film/` 里的同一个网页：`world.js` 是三维场景，`film.js` 是分镜和文字动画，`copy.js` 是全部文案，`score.py` 合成配乐，并混入 `sfx/` 里的实录音效。画面里的文件、节点、关系和连线取自自带示例。每一帧只取决于时间，重复渲染结果相同。
+演示视频、README 的两张动图和分享用的预览图是 `docs/assets/film/` 里的同一个网页：`film.js` 是分镜，`style.css` 是样式，`copy.js` 是全部文案，`score.py` 合成配乐，并混入 `sfx/` 里的实录音效。画面里的文件名、规定和金额取自自带示例。每一帧只取决于时间，重复渲染结果相同。
 
 ```bash
 cd docs/assets/film
-python layout.py                                    # 示例图谱变了才需要，生成 data.js
-node render.mjs watch                               # 在浏览器里播放；?mode=film|hero|map|social&lang=en|zh
-node render.mjs hero zh ../hero-zh.webp
+node render.mjs watch                               # 在浏览器里播放；?mode=film|hero|social&lang=en|zh
+node render.mjs hero zh ../hero-zh.webp             # 三步说明它做什么
 uv run --no-project --with numpy --with scipy score.py score.wav
 SCORE=score.wav node render.mjs film zh ../film-zh.mp4
 ```

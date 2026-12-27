@@ -15,13 +15,7 @@
 | --- | --- | --- |
 | `keys.wav` | [Keyboard Typing](https://freesound.org/s/331656/) | Trollarch2 |
 | `page.wav` | [PageTurn.wav](https://freesound.org/s/346835/) | yatoimtop |
-| `paper.wav` | [Paper Flutter .wav](https://freesound.org/s/320913/) | mickdow |
 | `marker.wav` | [fast and slow marker strokes](https://freesound.org/s/351145/) | MBPiM |
-| `stamp.wav` | [traditional stamp.wav](https://freesound.org/s/470710/) | I.fekry |
-| `boom.wav` | [Bass Boom](https://freesound.org/s/268084/) | LordHannes |
-| `impact.wav` | [Cinematic Low Pitch Impact](https://freesound.org/s/408141/) | Jofae |
-| `crash.wav` | [Reverse Crash Cymbal Projection](https://freesound.org/s/383903/) | deleted_user_7146007 |
-| `pass.wav` | [swoosh](https://freesound.org/s/169867/) | Halgrimm |
 | `whoosh.wav` | [quick woosh](https://freesound.org/s/683101/) | florianreichelt |
 
 依赖包不包含在仓库里，由安装工具下载。2026-12-25 按 `uv.lock` 在 Linux、Python 3.12 上核对了每个包声明的许可证，都是 MIT、BSD、Apache-2.0、PSF、MPL-2.0 这类，与 MIT 不冲突。两点需要知道：

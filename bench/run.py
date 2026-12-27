@@ -52,14 +52,21 @@ def prepare(cfg: Settings, ids: list[str]) -> None:
     for t in ids:
         full, view = cfg.work / "tasks_full" / t, cfg.work / "tasks_view" / t / t
         if not full.exists():
-            shutil.copytree(cfg.tasks / t, full)
-            meta = json.loads((full / "metadata.json").read_text(encoding="utf-8"))
+            shutil.rmtree(view, ignore_errors=True)
+            fresh = (
+                cfg.work / "preparing" / t
+            )  # renamed at the end, so an interruption leaves no half task
+            shutil.rmtree(fresh, ignore_errors=True)
+            shutil.copytree(cfg.tasks / t, fresh)
+            meta = json.loads((fresh / "metadata.json").read_text(encoding="utf-8"))
             _normalize_task_meta(meta, task_id=t, expected_language="cn")
             meta["__metadata_path"] = f"{EVAL}/tasks/{t}/metadata.json"
-            write_json(full / "metadata.json", meta)
+            write_json(fresh / "metadata.json", meta)
             shutil.copytree(cfg.tasks / t, view)
             # The agent never sees the rubrics.
             write_json(view / "metadata.json", _agent_visible_metadata(meta))
+            full.parent.mkdir(parents=True, exist_ok=True)
+            fresh.rename(full)
         for group in cfg.groups:
             folder = cfg.work / "cfg" / f"{group}_{t}"
             folder.mkdir(parents=True, exist_ok=True)
@@ -238,10 +245,21 @@ def answer(cfg: Settings, s: Session) -> str:
     return f"exit {code}, attempts {n}"
 
 
+def graded(output: Path) -> bool:
+    """True when the judge finished; a grade cut short or with an error does not count."""
+    try:
+        j = json.loads(next(output.glob("rubrics_judge--*")).read_text(encoding="utf-8"))
+        return bool(j["summary"]["total"]) and not j["judge"].get("error")
+    except (StopIteration, ValueError, KeyError):
+        return False
+
+
 def judge(cfg: Settings, s: Session) -> str:
     """Score a session with the official judge."""
-    if list(cfg.output(s).glob("rubrics_judge--*")):
+    if graded(cfg.output(s)):
         return "kept"
+    for old in cfg.output(s).glob("rubrics_judge--*"):
+        old.unlink()
     root = cfg.root(s)
     mounts: list[Mount] = [
         (cfg.official, BENCH, "ro"),

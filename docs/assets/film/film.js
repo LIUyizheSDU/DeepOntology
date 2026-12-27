@@ -1,377 +1,186 @@
-// The film: 28 seconds, 120 beats a minute, one bar = 2 seconds. Cuts and hits sit on beats; score.py plays along.
-import * as THREE from "three";
-import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
-import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
-import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
-import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
-import { AMBER, BLUE, H, HOT, INK, LANG, MODE, PAPER, S, SOFT, W, WHITE, WIDE, backOut, clamp, expoIn, expoOut, mix, noise, part, smooth } from "./kit.js";
-import { camera, jitter, map, mapAt, orbit, setMap, setStorm, storm } from "./world.js";
+// The film, the README animation and the social preview: a page of ordinary HTML whose animations are moved by seek().
+//   ?mode=film|poster|hero|social&lang=en|zh   add &still to stop it from playing by itself
+const query = new URLSearchParams(location.search), mode = query.get("mode") || "film", zh = query.get("lang") === "zh";
+const C = COPY, stage = document.querySelector("main"), LENGTH = { film: 40, poster: 40, hero: 10, social: 1 }[mode];
+stage.classList.add(mode, zh ? "zh" : "en");
+document.documentElement.lang = zh ? "zh-CN" : "en";
 
-const COPY = window.COPY, EN = LANG === "en";
-/** The hero is a shorter cut of the film: [from, to] in film time. It ends where it begins. */
-export const CUTS = { film: [[0, 28]], hero: [[2.0, 3.6], [4.0, 5.9], [6.0, 13.5], [14.3, 18.0], [25.2, 27.3]], map: [[0, 12]], social: [[0, 1]] }[MODE];
-export const LENGTH = CUTS.reduce((sum, [a, b]) => sum + b - a, 0);
-
-// ---------------------------------------------------------------- picture
-
-const renderer = new THREE.WebGLRenderer({ preserveDrawingBuffer: true, antialias: false });
-renderer.setPixelRatio(1);
-renderer.setSize(W, H, false);
-const typeCanvas = document.createElement("canvas");
-typeCanvas.width = W; typeCanvas.height = H;
-const c = typeCanvas.getContext("2d");
-const typeTexture = new THREE.CanvasTexture(typeCanvas);
-typeTexture.premultiplyAlpha = true;
-typeTexture.minFilter = THREE.LinearFilter;
-typeTexture.generateMipmaps = false;
-
-const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType }));
-const render = new RenderPass(map, camera);
-composer.addPass(render);
-const bloom = new UnrealBloomPass(new THREE.Vector2(W, H), 0.55, 0.6, 0.86);
-composer.addPass(bloom);
-bloom.setSize(W / 2, H / 2); // light is soft anyway
-const last = new ShaderPass({
-  uniforms: { tDiffuse: { value: null }, type: { value: typeTexture }, full: { value: 0 }, split: { value: 0 }, rush: { value: 0 }, shift: { value: new THREE.Vector2() },
-    lean: { value: 0 }, flash: { value: 0 }, dim: { value: 0 }, time: { value: 0 }, aspect: { value: W / H }, grain: { value: MODE === "film" ? 0.035 : 0 } },
-  vertexShader: "varying vec2 v; void main() { v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-  fragmentShader: `
-    uniform sampler2D tDiffuse, type; uniform float full, split, rush, lean, flash, dim, time, aspect, grain; uniform vec2 shift; varying vec2 v;
-    // Colours keep their exact value up to 0.75 (the logo has to), only lights above that are rolled off.
-    vec3 tone(vec3 x) { x = max(x, 0.0); x = mix(x, 0.75 + 0.25 * (1.0 - exp(-(x - 0.75) / 0.25)), step(0.75, x)); return mix(12.92 * x, 1.055 * pow(x, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, x)); }
-    vec3 at(vec2 p) {
-      vec4 t = texture2D(type, p);
-      if (full > 0.5) return t.rgb;
-      float edge = length((p - 0.5) * vec2(1.0, 0.8));
-      return tone(texture2D(tDiffuse, p).rgb * (1.0 - dim)) * (1.0 - 0.55 * smoothstep(0.35, 0.85, edge)) * (1.0 - t.a) + t.rgb;
-    }
-    float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + time) * 43758.5453); }
-    void main() {
-      vec2 p = v - 0.5; p.x *= aspect;
-      p = mat2(cos(lean), -sin(lean), sin(lean), cos(lean)) * p; p.x /= aspect;
-      p = p + 0.5 + shift;
-      vec2 out_ = p - 0.5; vec3 sum = vec3(0.0); float n = rush > 0.001 ? 12.0 : 1.0;
-      for (float i = 0.0; i < n; i++) {
-        vec2 q = p - out_ * rush * (i / 12.0);
-        sum += split > 0.0001 ? vec3(at(q + out_ * split).r, at(q).g, at(q - out_ * split).b) : at(q);
-      }
-      vec3 done = sum / n + (hash(gl_FragCoord.xy) - 0.5) * grain;
-      gl_FragColor = vec4(mix(done, vec3(1.0), flash), 1.0);
-    }`,
-});
-last.uniforms.type.value = typeTexture; // ShaderPass copies its uniforms, textures included
-composer.addPass(last);
-
-// ---------------------------------------------------------------- type
-
-const DISPLAY = '"Archivo Variable","Noto Sans SC"', MONO = '"IBM Plex Mono","Noto Sans SC"';
-function font(size, { weight = 900, wide = true, family = DISPLAY } = {}) {
-  c.fontStretch = wide && EN ? "expanded" : "normal";
-  c.font = `${weight} ${size}px ${family}`;
+// ---------------------------------------------------------------- helpers
+const SOFT = "cubic-bezier(.2,.8,.2,1)", all = [];
+function add(parent, cls, style = "", html = "") {
+  const e = document.createElement("div");
+  e.className = cls; e.style.cssText = style; e.innerHTML = html;
+  parent.append(e);
+  return e;
 }
-/** Text at x, y (baseline). `width` shrinks it to fit. Returns the width it takes. */
-function say(text, x, y, size, color, { align = "left", alpha = 1, width = 0, track = 0, ...face } = {}) {
-  font(size, face);
-  c.letterSpacing = `${track}px`;
-  let long = c.measureText(text).width;
-  if (width && long > width) { size *= width / long; font(size, face); long = c.measureText(text).width; }
-  if (alpha > 0) {
-    c.save();
-    c.globalAlpha *= clamp(alpha);
-    c.textAlign = align; c.textBaseline = "alphabetic"; c.fillStyle = color;
-    c.fillText(text, x, y);
-    c.restore();
-  }
-  c.letterSpacing = "0px";
-  return long;
+function move(e, frames, at, seconds = 0.45, easing = SOFT, fill = "both") {
+  const a = e.animate(frames, { delay: at * 1000, duration: seconds * 1000, easing, fill });
+  a.pause(); all.push(a);
+  return e;
 }
-const size = (text, width, most, face) => { font(100, face); return Math.min(most, (width / c.measureText(text).width) * 100); };
-function around(x, y, draw, { scale = 1, sx = scale, sy = scale, turn = 0, skew = 0, alpha = 1 } = {}) {
-  c.save();
-  c.globalAlpha *= clamp(alpha);
-  c.translate(x, y); c.rotate(turn); c.transform(sx, 0, skew * sy, sy, 0, 0);
-  draw();
-  c.restore();
+const enter = (e, at, y = 18, seconds) => move(e, [{ opacity: 0, transform: `translateY(${y}px)` }, { opacity: 1, transform: "none" }], at, seconds);
+const leave = (e, at, seconds = 0.3) => move(e, [{ opacity: 1 }, { opacity: 0 }], at, seconds, "ease-in", "forwards");
+const wipe = (e, at, seconds = 0.45) => move(e, [{ transform: "scaleX(0)" }, { transform: "none" }], at, seconds);
+const pop = (e, at) => move(e, [{ opacity: 0, transform: "scale(1.5)" }, { opacity: 1, transform: "none" }], at, 0.28);
+const mark = (words) => `<em><i></i><span>${words}</span></em>`;
+const LOGO = (s) => `<svg width="${s}" height="${s}" viewBox="0 0 32 32"><path d="M9.5 8v15M22.5 8v15" stroke="#b7791f" stroke-width="1.6" stroke-dasharray="2 1.3"/><path d="M16 17 30 23.5 16 30 2 23.5z" fill="#b7791f"/><path d="M16 1.5 30 8 16 14.5 2 8z" fill="#1f5fd0"/><g fill="#fff"><circle cx="9.5" cy="8" r="1.6"/><circle cx="16" cy="5" r="1.6"/><circle cx="22.5" cy="8" r="1.6"/><circle cx="16" cy="11" r="1.6"/></g></svg>`;
+function type(e, words, at, seconds) { // letter by letter, without changing the layout
+  const letters = [...words].map((c) => `<span>${c}</span>`).join("");
+  e.innerHTML = letters;
+  [...e.children].forEach((s, i, l) => move(s, [{ opacity: 0 }, { opacity: 1 }], at + (seconds * i) / l.length, 0.01, "linear"));
 }
-/** A word that crashes in from large, on a beat. */
-function slam(text, x, y, big, color, t, at, options = {}) {
-  const v = part(t, at - 0.07, at + 0.2);
-  if (v <= 0) return;
-  around(x, y, () => say(text, 0, 0, big, color, options), { scale: mix(options.from || 2.2, 1, expoOut(v)) + 0.012 * Math.max(0, t - at), alpha: v * 5 });
-}
-/** A line that rises out of its own baseline. */
-function rise(text, x, y, big, color, t, at, options = {}) {
-  const v = part(t, at, at + 0.38);
-  if (v <= 0) return;
-  c.save();
-  c.beginPath(); c.rect(x - WIDE, y - big * 0.98, WIDE * 2, big * 1.26); c.clip();
-  say(text, x, y + big * 1.25 * (1 - expoOut(v)), big, color, options);
-  c.restore();
-}
-function fill(color, t = 1, from = "left") { // a colour that wipes over the picture
-  const v = expoOut(clamp(t));
-  c.fillStyle = color;
-  if (from === "left") { c.beginPath(); c.moveTo(-20, 0); c.lineTo((WIDE + 300) * v, 0); c.lineTo((WIDE + 300) * v - 260, 1080); c.lineTo(-20, 1080); c.fill(); }
-  if (from === "up") c.fillRect(-20, 1100 * (1 - v), WIDE + 40, 1100);
-  if (from === "right") { c.beginPath(); c.moveTo(WIDE + 20, 0); c.lineTo(WIDE - (WIDE + 300) * v + 260, 0); c.lineTo(WIDE - (WIDE + 300) * v, 1080); c.lineTo(WIDE + 20, 1080); c.fill(); }
-}
-function mark(x, y, k, dark = false) { // docs/assets/icon.svg, same paths
-  around(x, y, () => {
-    c.strokeStyle = dark ? INK : "#e2b35a"; c.lineWidth = 1.6; c.setLineDash([2, 1.3]);
-    c.stroke(new Path2D("M9.5 8v15M22.5 8v15")); c.setLineDash([]);
-    c.fillStyle = dark ? INK : "#e2b35a"; c.fill(new Path2D("M16 17 30 23.5 16 30 2 23.5z"));
-    c.fillStyle = dark ? INK : "#6fa3d8"; c.fill(new Path2D("M16 1.5 30 8 16 14.5 2 8z"));
-    c.fillStyle = dark ? AMBER : "#0f1721";
-    for (const [a, b] of [[9.5, 8], [16, 5], [22.5, 8], [16, 11]]) { c.beginPath(); c.arc(a, b, 1.6, 0, 7); c.fill(); }
-  }, { scale: k });
-}
-/** A page with a file name, lines of text and one sentence that a marker runs over. */
-function page(name, text, marked, end, w, h, ink, strike = 0) {
-  c.save();
-  c.shadowColor = "rgba(0,0,0,.45)"; c.shadowBlur = 70 * S; c.shadowOffsetY = 30 * S;
-  c.fillStyle = "#fffdf7"; c.fillRect(-w / 2, -h / 2, w, h);
-  c.restore();
-  const x = -w / 2 + 50, face = { weight: 500, wide: false };
-  c.fillStyle = INK; c.fillRect(-w / 2, -h / 2, w, 14);
-  say(name, x, -h / 2 + 82, 31, INK, { weight: 800, wide: false, width: w - 100 });
-  c.fillStyle = "#d9d2c2"; c.fillRect(x, -h / 2 + 108, w - 100, 3);
-  let y = -h / 2 + 172;
-  for (const line of text) { say(line, x, y, 33, "#38424d", { ...face, width: w - 100 }); y += 54; }
-  const long = Math.min(w - 90, say(marked, x, y + 14, 46, INK, { weight: 800, wide: false, alpha: 0, width: w - 100 }) + 22);
-  c.fillStyle = AMBER; c.fillRect(x - 10, y - 32, long * ink, 62);
-  say(marked, x, y + 14, 46, INK, { weight: 800, wide: false, width: w - 100 });
-  if (strike > 0) { c.strokeStyle = HOT; c.lineWidth = 16; c.lineCap = "round"; c.beginPath(); c.moveTo(x - 14, y + 8); c.lineTo(x - 14 + (long + 8) * strike, y + 8 - 18 * strike); c.stroke(); }
-  if (end) say(end, x, y + 84, 28, "#6b7480", { ...face, width: w - 100 });
+function paper(parent, style, name, [text, key], tag = "", at = 0) {
+  const d = add(parent, "doc", style, `<b>${name}${tag}</b>${text} ${mark(key)}`);
+  enter(d, at);
+  wipe(d.querySelector("em i"), at + 0.45, 0.4);
+  return d;
 }
 
-// ---------------------------------------------------------------- shots
+// ---------------------------------------------------------------- film
+function film() {
+  const scene = (from, to) => { const s = add(stage, "abs", "inset:0"); if (to) leave(s, to - 0.3); return s; };
+  const head = (words, from, to, sub) => {
+    const e = enter(add(stage, "head", "", words), from + 0.05, 14, 0.4); if (to) leave(e, to - 0.25, 0.2);
+    if (sub) { const s = enter(add(stage, "sub", "", sub), from + 0.5); leave(s, to - 0.25, 0.2); }
+  };
+  const TOP = 236, LEFT = 110, KIND = { docx: "#2b579a", md: "#5a6878", csv: "#1d7a46", xlsx: "#1d7a46" };
 
-const M = WIDE / 2, L = 110 + (WIDE - 1920) / 2, R = WIDE - L, ROOM = R - L;
-function typed(lines, count) { let left = count; return lines.map((l) => { const s = l.slice(0, Math.max(0, left)); left -= l.length; return s; }); }
+  // the folder stays on screen from the question to the right answer
+  const drive = add(stage, "panel", `left:${LEFT}px;top:${TOP}px;width:560px;height:764px`, `<div class="bar">${C.folder}</div>`);
+  const rows = C.files.map((f) => { const k = f.split(".").pop(); return add(drive, "row", f === C.files[0] ? "margin-top:14px" : "", `<span class="ico" style="background:${KIND[k]}">${k.toUpperCase()}</span><span>${f}</span>`); });
+  const light = (i, color, from, to) => { const l = document.createElement("div"); l.className = `lit ${color}`; rows[i].prepend(l); move(l, [{ opacity: 0 }, { opacity: 1 }], from, 0.25); if (to) leave(l, to); };
+  leave(drive, 26.7);
 
-function question(t) { // 0 - 2
-  fill(INK);
-  const all = COPY.ask.join("").length, shown = typed(COPY.ask, Math.floor(part(step(t), 0.12, 1.45) * all + 0.001)), leave = expoIn(part(t, 1.72, 2.0));
-  const big = size(COPY.ask.reduce((a, b) => (b.length > a.length ? b : a)), ROOM * 0.9, 210); // it grows a little while it is typed
-  around(L, 540, () => {
-    say(COPY.agent, 0, -big * 1.35 - 70, 34, SOFT, { weight: 500, wide: false, alpha: part(t, 0, 0.2) });
-    let at = [0, 0];
-    shown.forEach((line, i) => { const w = say(line, 0, -big * 0.62 + i * big * 1.08, big, i === 2 ? AMBER : WHITE); if (line) at = [w, i]; });
-    if (t < 1.5 || t % 0.25 < 0.14) { c.fillStyle = AMBER; c.fillRect(at[0] + 18, -big * 0.62 + at[1] * big * 1.08 - big * 0.74, big * 0.12, big * 0.84); }
-  }, { scale: 1 + 0.05 * t + leave * 3.4, alpha: 1 - leave * 0.6 });
-}
-function five(t, color = INK) { // the poster that shot 3 cuts in half
-  const at = 2.0;
-  slam(COPY.five, L - 30, 900, 1080, color, t, at, { from: 3.2 });
-  const x = L + (EN ? 740 : 720);
-  slam(COPY.days, x, 900, EN ? 330 : 420, color, t, at + 0.25, { width: R - x });
-}
-function policy(t) { // 2 - 4
-  fill(PAPER);
-  five(t);
-  const v = expoOut(part(t, 2.5, 2.95)), x = R - 370;
-  around(mix(WIDE + 700, x, v), 330 - 12 * (t - 2.5), () => page(COPY.policyName, COPY.policy, COPY.policyMark, "", 800, 480, smooth(part(t, 2.95, 3.3))), { turn: mix(0.5, 0.055, v) - 0.012 * (t - 2.5) });
-  rise(COPY.says, L, 1010, 46, INK, t, 3.0, { weight: 700, wide: false });
-}
-function wrong(t) { // 4 - 6
-  fill(HOT);
-  if (t < 5.0) {
-    const cut = expoOut(part(t, 4.0, 4.5)), slide = 150 * cut + 40 * (t - 4) ;
-    for (const half of [-1, 1]) { // the answer, cut along a slope and pushed apart
-      c.save();
-      c.beginPath();
-      if (half < 0) { c.moveTo(-400, -400); c.lineTo(WIDE + 400, -400); c.lineTo(WIDE + 400, 430); c.lineTo(-400, 690); } else { c.moveTo(-400, 690); c.lineTo(WIDE + 400, 430); c.lineTo(WIDE + 400, 1500); c.lineTo(-400, 1500); }
-      const push = [half * -slide * 0.9, half * slide * 0.75];
-      c.translate(...push); c.clip();
-      c.globalAlpha = 0.16; five(9, INK); c.globalAlpha = 1;
-      c.restore();
-    }
-    const big = size(COPY.wrong, ROOM + 60, 620);
-    slam(COPY.wrong, M, 540 + big * 0.36, big, INK, t, 4.06, { align: "center", from: 1.9 });
-    rise(COPY.since, L, 1000, 52, INK, t, 4.4, { weight: 800, wide: false });
-  } else {
-    const big = Math.min(...COPY.meeting.map((l) => size(l, ROOM, EN ? 340 : 300)));
-    COPY.meeting.forEach((line, i) => slam(line, L, 540 + (i - 1) * big * 0.98 + big * 0.36, big, i === 1 ? WHITE : INK, t, 5.0 + i * 0.25, { from: 1.5 }));
-  }
-}
-function brand(t) { // 8 - 10 and 25 - 28
-  const at = t < 12 ? 8.45 : 25.3, letters = "DeepOntology", big = 172, leave = t < 12 ? expoIn(part(t, 9.4, 9.85)) : 0;
-  font(big, { weight: 800 });
-  const whole = c.measureText(letters).width;
-  let x = M - whole / 2;
-  around(M, 830, () => {
-    for (let i = 0; i < letters.length; i++) {
-      font(big, { weight: 800 });
-      const w = c.measureText(letters[i]).width, v = part(t, at + i * 0.022, at + i * 0.022 + 0.42);
-      around(x - M + w / 2, (1 - expoOut(v)) * 190, () => say(letters[i], 0, 0, big, WHITE, { weight: 800, align: "center" }), { alpha: v * 3, turn: (1 - expoOut(v)) * 0.5 });
-      x += w;
-    }
-  }, { scale: 1 + leave * 1.4, alpha: 1 - leave });
-  return at;
-}
-function reveal(t) { // 8 - 10
-  brand(t);
-  rise(COPY.tag, M, 925, 46, "#d3deeb", t, 8.95, { weight: 500, wide: false, align: "center", alpha: 1 - part(t, 9.4, 9.65) });
-}
-function counting(t) { // 10 - 14.4
-  const gone = 1 - part(t, 14.0, 14.3);
-  COPY.counts.forEach(([n, what], i) => {
-    const at = 10.5 + i * 0.75, next = i < 3 ? at + 0.75 : 99, leave = expoIn(part(t, next - 0.12, next));
-    if (t < at - 0.05 || t >= next) return;
-    around(L, 830 - leave * 160, () => {
-      slam(String(Math.round(Number(n) * expoOut(part(step(t), at - 0.05, at + 0.4)))), 0, 0, 400, i === 3 ? AMBER : WHITE, t, at, { from: 1.35 });
-      rise(what, 8, 96, 74, WHITE, t, at + 0.06, { weight: 700, wide: false });
-    }, { alpha: (1 - leave) * gone });
-  });
-  rise(COPY.tied, L, 1000, 38, "#d3deeb", t, 12.95, { weight: 500, wide: false, alpha: gone });
-}
-function asked(t) { // 14 - 17
-  const v = backOut(part(t, 14.1, 14.4), 1.2), leave = expoIn(part(t, 15.75, 16.0));
-  if (v > 0 && leave < 1) {
-    font(50, { weight: 600, wide: false });
-    const w = c.measureText(COPY.query).width + 190;
-    around(M, 170 - leave * 260, () => {
-      c.fillStyle = "rgba(255,255,255,.96)"; c.beginPath(); c.roundRect(-w / 2, -58, w, 116, 58); c.fill();
-      c.strokeStyle = INK; c.lineWidth = 8; c.lineCap = "round"; c.beginPath(); c.arc(-w / 2 + 68, -5, 18, 0, 7); c.moveTo(-w / 2 + 82, 9); c.lineTo(-w / 2 + 96, 24); c.stroke();
-      const n = Math.floor(part(step(t), 14.15, 14.5) * COPY.query.length);
-      say(COPY.query.slice(0, n), -w / 2 + 126, 18, 50, INK, { weight: 600, wide: false });
-    }, { sx: v, sy: v });
-  }
-  const cards = [[COPY.policyName, COPY.policy, COPY.policyMark, "", 16.0, -1], [COPY.minutesName, COPY.minutes, COPY.minutesMark, COPY.minutesEnd, 16.25, 1]];
-  for (const [name, text, marked, end, at, s] of cards) {
-    const k = expoOut(part(t, at - 0.05, at + 0.4)), front = expoIn(part(t, 16.75, 17.0));
-    if (k <= 0) continue;
-    around(M + s * mix(1500, 455, k), 560 + s * 30 + (1 - k) * 200 - front * s * 40, () => {
-      page(name, text, marked, end, 820, 500, smooth(part(t, at + 0.2, at + 0.45)), s < 0 ? smooth(part(t, 16.55, 16.75)) : 0);
-    }, { turn: s * mix(0.5, 0.04, k), scale: (1 + 0.02 * (t - at)) * (1 + front * (s > 0 ? 1.6 : -0.3)), alpha: s < 0 ? 1 - front : 1 });
-  }
-}
-function three(t) { // 17 - 18
-  fill(AMBER);
-  slam(COPY.three, L - 30, 900, 1080, INK, t, 17.0, { from: 3.2 });
-  const x = L + (EN ? 740 : 720);
-  slam(COPY.days, x, 900, EN ? 330 : 420, INK, t, 17.12, { width: R - x + 60 });
-  rise(COPY.from, x + 10, EN ? 420 : 330, 74, INK, t, 17.25, { weight: 800, wide: false, width: R - x });
-  rise(COPY.both, x + 10, EN ? 510 : 430, 74, INK, t, 17.38, { weight: 500, wide: false, width: R - x });
-}
-function posters(t) { // 18 - 20
-  const i = Math.min(3, Math.floor((t - 18) * 2)), at = 18 + i * 0.5, words = COPY.posters[i], u = t - at;
-  fill([AMBER, INK, BLUE, PAPER][i]);
-  fill([INK, BLUE, PAPER, INK][i], u / 0.2, ["left", "up", "right", "left"][i]);
-  if (i === 0) {
-    const big = 262;
-    words.forEach((w, k) => around(mix(k % 2 ? WIDE + 900 : -900, 0, expoOut(part(u, k * 0.04, k * 0.04 + 0.25))) - 40 * u * (k % 2 ? 1 : -1), 0, () => say(w, L, 260 + k * 250, big, [WHITE, AMBER, HOT, "#7db4ec"][k])));
-  }
-  if (i === 1) { slam(words[0], L - 20, 700, 760, WHITE, u, 0.04, { from: 1.7, width: ROOM }); rise(words[1], L, 985, 120, INK, u, 0.1, { weight: 800 , width: ROOM }); }
-  if (i === 2) {
-    around(R - 250, 830, () => say("”", 0, 400, 1200, AMBER, { align: "center" }), { scale: mix(0.4, 1, expoOut(part(u, 0, 0.3))), turn: 0.12 - u * 0.1 });
-    const big = Math.min(...words.map((l) => size(l, ROOM * 0.86, 270)));
-    words.forEach((w, k) => rise(w, L, 540 + (k - 0.62) * big * 1.05, big, INK, u, 0.02 + k * 0.05));
-  }
-  if (i === 3) { slam(words[0], L - 20, 900, 1050, AMBER, u, 0.04, { from: 1.7 }); rise(words[1], L + 720, 560, 150, WHITE, u, 0.08, { width: R - L - 720 }); rise(words[2], L + 720, 740, 150, WHITE, u, 0.14, { width: R - L - 720 }); }
-}
-function race(t) { // 20 - 24
-  fill(INK);
-  if (t < 22) {
-    COPY.same.forEach((line, i) => { const v = expoOut(part(t, 20 + i * 0.25, 20.3 + i * 0.25)); say(line, L + (i * ROOM) / 3 + (1 - v) * 500, 190, 62, i === 2 ? AMBER : WHITE, { alpha: v, width: ROOM / 3 - 40 }); });
-    const clock = 1053 * part(step(t), 20.6, 21.85) ** 1.15;
-    [[1053, SOFT], [865, AMBER]].forEach(([end, color], i) => {
-      const now = Math.min(clock, end), y = 330 + i * 330, long = (ROOM * now) / 1053, stopped = now >= end && i === 1;
-      say(COPY.lanes[i], L, y + 26, 54, WHITE, { weight: 700, wide: false, alpha: part(t, 20.35, 20.6) });
-      c.fillStyle = "rgba(255,255,255,.07)"; c.fillRect(L, y + 62, ROOM, 130);
-      const glow = c.createLinearGradient(L, 0, L + long + 1, 0);
-      glow.addColorStop(0, i ? "#8a4a00" : "#2b3644"); glow.addColorStop(1, color);
-      c.fillStyle = glow; c.fillRect(L, y + 62, long, 130);
-      if (!stopped && now > 0 && now < end) for (let k = 0; k < 9; k++) { c.fillStyle = `rgba(255,255,255,${0.5 * noise(k + i * 9)})`; const w = 80 + 300 * noise(k * 3 + Math.floor(t * 30)); c.fillRect(L + long - w, y + 68 + k * 14, w, 3); }
-      const pop = stopped ? 1 + 0.35 * Math.exp(-9 * (t - 21.62)) : 1;
-      around(R, y + 34, () => say(`${Math.round(now).toLocaleString("en-US")}${COPY.unit}`, 0, 0, 84, i ? AMBER : WHITE, { align: "right", weight: 800 }), { scale: pop, alpha: part(t, 20.5, 20.7) });
+  const talk = (s) => add(s, "panel", `left:720px;top:${TOP}px;width:1090px;height:764px`, `<div class="bar">${C.chat}</div>`);
+
+  // 0-12: one file, one wrong answer
+  head(C.heads.ask, -1, 3.4);
+  const first = scene(0, 12), chat = talk(first); chat.style.height = "570px";
+  const ask = add(chat, "me", "top:92px"); type(ask, C.question, 0.4, 1.1);
+  move(ask, [{ opacity: 0 }, { opacity: 1 }], 0.3, 0.2);
+  head(C.heads.one, 3.4, 7.4);
+  const no = enter(add(chat, "tag red", "position:absolute;right:24px;top:9px", C.without), 3.4, 0);
+  light(0, "red", 3.9, 12);
+  const y = 212;
+  enter(add(chat, "step", `top:${y}px`, `<span class="dot" style="background:#8a97a6"></span>${C.opened}`), 3.8);
+  paper(chat, `left:36px;right:36px;top:${y + 46}px`, C.policy, C.policyText, "", 4.2);
+  const bad = enter(add(chat, "answer bad", `top:${y + 206}px;height:122px;display:flex;align-items:center`, `<strong>${C.five}</strong>`), 5.6);
+  head(C.heads.moved, 7.4, 12);
+  light(2, "amber", 7.8, 12);
+  const other = paper(first, `left:720px;top:${TOP + 594}px;width:1090px;height:170px;border-color:#efc968;background:#fffaf0;font-size:31px;padding:24px 36px`, C.minutes, C.minutesText, `<span class="tag" style="background:#fff0c4;color:#8a5200;font-size:22px;padding:5px 14px">${C.missed}</span>`, 7.8);
+  other.querySelector("b").style.fontSize = "26px";
+  pop(add(bad, "verdict red", "", C.wrong), 9.6);
+  const word = bad.querySelector("strong"), s = add(bad, "strike", `left:30px;top:60px;height:5px;width:${word.offsetWidth}px`);
+  wipe(s, 9.4, 0.3);
+
+  // 12-20: the folder becomes a map
+  head(C.heads.map, 12, 20, C.mapSub);
+  const map = scene(12, 20), NS = "http://www.w3.org/2000/svg", wires = document.createElementNS(NS, "svg");
+  wires.classList.add("wires"); map.append(wires);
+  const wire = (d, color, at, dash) => {
+    const p = document.createElementNS(NS, "path"); p.setAttribute("d", d); p.style.stroke = color; wires.append(p);
+    const n = p.getTotalLength(); p.style.strokeDasharray = n;
+    move(p, [{ strokeDashoffset: n }, { strokeDashoffset: 0 }], at, 0.6, "ease-in-out");
+  };
+  C.files.forEach((_, i) => light(i, "blue", 12.5 + i * 0.16, 13.6 + i * 0.12));
+  const BOX = [[880, 246, 930, 326], [880, 606, 930, 118], [880, 752, 930, 118], [880, 898, 930, 118]], FROM = [[0, 2], [3], [4], [5]];
+  C.cards.forEach((c, i) => {
+    const [x, top, w, h] = BOX[i], at = [14.2, 16.4, 16.7, 17][i];
+    const lines = c.lines.map(([tag, say, from], k) => i
+      ? `<div class="from" style="font-size:24px;margin-top:8px;display:flex;justify-content:space-between"><span style="color:var(--ink);font-weight:500">${say}</span><span>${from}</span></div>`
+      : `<div class="line"><div class="say" style="margin-top:20px;font-size:32px"><u class="${k ? "n" : "o"}">${tag}</u>${say}</div><div class="from" style="margin-left:${zh ? 58 : 78}px;font-size:24px">${from}</div></div>`).join("");
+    const card = enter(add(map, `card ${i ? "" : "main"}`, `left:${x}px;top:${top}px;width:${w}px;height:${h}px;${i ? "padding:16px 26px" : "padding:28px 32px"}`, `<h3 style="${i ? "font-size:27px" : "font-size:40px"}">${c.name}<small>${c.kind}</small></h3>${lines}`), at);
+    card.querySelectorAll(".line").forEach((l, k) => enter(l, at + 0.5 + k * 0.7));
+    FROM[i].forEach((f, k) => {
+      const y0 = TOP + 66 + 14 + 36 + f * 72 + 2, y1 = i ? top + h / 2 : top + 128 + k * 104, x0 = 672, bend = 776;
+      wire(`M${x0} ${y0}C${bend} ${y0} ${bend} ${y1} ${x} ${y1}`, i ? "#9fb0c3" : k ? "#14804a" : "#1f5fd0", at + 0.2 + k * 0.7);
+      light(f, i ? "blue" : k ? "amber" : "blue", at + 0.1 + k * 0.7, 20);
     });
-    return;
-  }
-  const big = size(COPY.faster, ROOM + 40, 620);
-  fill(BLUE, (t - 21.96) / 0.25, "up");
-  slam(COPY.faster, M, 640, big, WHITE, t, 22.05, { align: "center", from: 2.4 });
-  rise(COPY.per, L, 850, 150, INK, t, 22.3, { width: ROOM });
-  rise(COPY.small, L, 990, 30, WHITE, t, 22.55, { weight: 500, wide: false, width: ROOM });
+  });
+
+  // 20-27: the same question, answered from both files
+  head(C.heads.again, 20, 27);
+  const second = scene(20, 27), chat2 = talk(second);
+  enter(chat2, 20, 0, 0.3);
+  add(chat2, "tag blue", "position:absolute;right:24px;top:9px", C.withMap);
+  add(chat2, "me", "top:92px", C.question);
+  enter(add(chat2, "step", `top:${y}px`, `<span class="dot"></span>${C.searched}<span class="tag blue" style="font-size:22px;padding:4px 14px">${C.found}</span>`), 20.5);
+  light(0, "blue", 20.8, 27); light(2, "blue", 21.1, 27);
+  const half = `width:498px;height:176px;top:${y + 58}px;`;
+  paper(chat2, half + "left:36px", C.policy, C.policyText, `<span class="tag grey" style="font-size:20px;padding:3px 12px">${C.old}</span>`, 20.8);
+  paper(chat2, half + "right:36px;border-color:#9fd6b8", C.minutes, C.minutesText, `<span class="tag green" style="font-size:20px;padding:3px 12px">${C.now}</span>`, 21.1);
+  const good = enter(add(chat2, "answer good", `top:${y + 262}px`, `<strong>${C.three}</strong><p>${C.threeMore}</p><p style="color:var(--green);font-weight:650;font-size:24px">${C.sources}${zh ? "：" : ": "}${C.minutes}${zh ? "；" : "; "}${C.policy}</p>`), 22);
+  pop(add(good, "verdict green", "", `✓ ${C.right}`), 22.7);
+
+  // 27-33: what else
+  head(C.heads.more, 27, 33);
+  const more = scene(27, 33);
+  const tiles = C.tiles.map(([a, b], i) => enter(add(more, "tile", `left:${110 + (i % 2) * 870}px;top:${230 + (i >> 1) * 396}px`, `<h3>${a}</h3><p>${b}</p>`), 27.3 + i * 0.6));
+  const at = (i) => 27.5 + i * 0.6;
+  const chips = add(tiles[0], "chips");
+  C.kinds.forEach((k, i) => enter(add(chips, "chip", "", k), at(0) + i * 0.08, 10, 0.3));
+  const list = (tile, rows, colors, start) => { const l = add(tile, "lines"); rows.forEach(([a, b], i) => enter(add(l, "", "", `<span>${a}</span><span class="tag ${colors[i]}">${b}</span>`), start + i * 0.15, 10, 0.3)); };
+  list(tiles[1], C.versions, ["grey", "green", "grey"], at(1));
+  enter(add(tiles[2], "sheet", "left:38px;top:166px;width:368px", C.join[0]), at(2), 10); enter(add(tiles[2], "sheet", "right:38px;top:166px;width:368px", C.join[1]), at(2) + 0.12, 10);
+  enter(add(tiles[2], "total", "", `<span>${C.join[2]}</span><span>${C.join[3]}</span>`), at(2) + 0.5, -14);
+  list(tiles[3], C.rules, ["blue", "blue", "red"], at(3));
+
+  // 33-37: the measurement
+  head(C.heads.proof, 33, 37, C.bench);
+  const proof = scene(33, 37), SHARE = [[1, 865 / 1053], [1, 2.76 / 3.12], [0.56, 0.598]];
+  C.bars.forEach(([name, a, b, change], i) => {
+    const [, big, unit] = change.match(/^(\S+)\s*(.*)$/), m = enter(add(proof, "metric", `left:${110 + i * 580}px;top:300px`, `<h3>${name}</h3><strong>${big}<small>${unit}</small></strong>`), 33.1 + i * 0.1);
+    [a, b].forEach((value, k) => {
+      const l = add(m, "lane", `top:${272 + k * 126}px`, `<p style="color:${k ? "var(--blue)" : "var(--soft)"}"><span>${C.lanes[k]}</span><span style="color:var(--ink)">${value}</span></p><div style="width:${SHARE[i][k] * 100}%;background:${k ? "var(--blue)" : "#a9b5c2"}"></div>`);
+      wipe(l.querySelector("div"), 33.4 + i * 0.1 + k * 0.15, 0.5);
+    });
+  });
+
+  // 37-40: name and first command
+  const end = add(stage, "abs", "inset:0;text-align:center");
+  enter(add(end, "abs", "left:0;right:0;top:190px;display:flex;align-items:center;justify-content:center;gap:30px", `${LOGO(150)}<span class="name" style="font-size:116px">DeepOntology</span>`), 37.1);
+  enter(add(end, "abs", `left:0;right:0;top:400px;font-size:${zh ? 68 : 60}px;font-weight:700`, C.heads.end), 37.4);
+  const cmd = enter(add(end, "cmd", "left:50%;top:556px", "$ deepontology demo"), 37.7); cmd.style.marginLeft = `${-cmd.offsetWidth / 2}px`;
+  enter(add(end, "abs", "left:0;right:0;top:730px;font-size:32px;font-weight:550;color:var(--soft);line-height:1.7", `${C.works}<br>${C.open}`), 38);
 }
-function ending(t) { // 24 - 28
-  brand(t);
-  rise(COPY.end, M, 950, 66, AMBER, t, 25.75, { weight: 800, align: "center" });
-  const v = expoOut(part(t, 26.1, 26.5));
-  say(COPY.open, M, 1022, 34, "#d3deeb", { weight: 500, wide: false, align: "center", alpha: v });
+
+// ---------------------------------------------------------------- README: what it does, in three steps
+function hero() {
+  const X = [28, 392, 856], W = [330, 430, 396], c = C.cards;
+  const col = C.steps.map(([a, b], i) => add(stage, `part ${i === 1 ? "main" : ""}`, `left:${X[i]}px;width:${W[i]}px`, `<h2><span>${i + 1}</span>${a}</h2><p>${b}</p>`));
+  const body = col.map((k) => { const b = add(k, "abs", "inset:0"); leave(b, 9.65, 0.3); return b; });
+  C.files.slice(0, 7).forEach((f, i) => { const k = f.split(".").pop(); const r = add(col[0], "file", `top:${112 + i * 62}px`, `<span class="ico ${k}">${k.toUpperCase()}</span>${f.replace(/(-18)?\.\w+$/, "").replace("06-18", "06").replace(" (current)", "")}`); const l = add(body[0], "scan", `top:${108 + i * 62}px`); move(l, [{ opacity: 0 }, { opacity: 1 }], 0.3 + i * 0.12, 0.25); if (i && i !== 2) leave(l, 1.6 + i * 0.1); r.style.zIndex = 1; });
+  const main = enter(add(body[1], "fact on", "top:112px;height:212px", `<h3>${c[0].name}</h3>`), 1.4);
+  [[C.old, "grey", C.short[0], C.policy], [C.now, "green", C.short[1], C.minutes]].forEach(([tag, color, say, from], k) => enter(add(main, "abs", `left:20px;top:${62 + k * 72}px;white-space:nowrap`, `<span class="tag ${color}">${tag}</span> <b style="font-size:${zh ? 22 : 19}px">${say}</b><small>${from}</small>`), 1.8 + k * 0.6));
+  [c[1], c[2], c[3]].forEach((f, k) => enter(add(body[1], "fact", `top:${338 + k * 74}px;height:62px`, `<h3>${f.name}<span class="tag blue">${f.kind}</span></h3>`), 3 + k * 0.25));
+  enter(add(body[2], "said", "top:112px", C.question), 4.2);
+  const a = enter(add(body[2], "answer good", `left:20px;right:20px;top:226px;height:322px;padding:22px 24px`, `<strong>${C.three}</strong><p>${C.threeMore}</p>`), 5.2);
+  enter(add(a, "abs", "left:24px;right:24px;bottom:20px;font-size:20px;line-height:1.55;font-weight:600;color:var(--green)", `${C.sources}<br>1. ${C.minutes}<br>2. ${C.policy}`), 5.9);
+  [0, 1].forEach((i) => enter(add(stage, "arrow", `left:${X[i + 1] - 34}px`, `<svg width="34" height="34" viewBox="0 0 34 34"><path d="M5 17h21M18 8l9 9-9 9" fill="none" stroke="#1f5fd0" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`), -2));
 }
+
+// ---------------------------------------------------------------- social preview
+function sources(parent, a, b) {
+  paper(parent, "top:122px", C.policy, C.policyText, `<span class="tag grey">${C.old}</span>`, a);
+  paper(parent, "top:252px;border-color:#9fd6b8", C.minutes, C.minutesText, `<span class="tag green">${C.now}</span>`, b);
+}
+
 function social() {
-  setMap({ view: { x: 0, y: 0.95, z: 0, turn: 2.4, tilt: 0.42, tall: 3.35, fov: 38, roll: -0.03, sx: 0.54, sy: 0 }, time: 1 });
-  c.fillStyle = "rgba(4,7,12,.0)";
-  mark(L - 20, 130, 6.4);
-  say("DeepOntology", L + 200, 252, 96, WHITE, { weight: 800 });
-  ["Office files in.", "A map your agent", "can query out."].forEach((l, i) => say(l, L, 520 + i * 126, 110, i ? WHITE : AMBER, { weight: 900 }));
-  say("Every answer keeps its source.", L, 930, 42, "#d3deeb", { weight: 500, wide: false });
+  add(stage, "abs", "left:70px;top:70px;display:flex;align-items:center;gap:18px", `${LOGO(76)}<span class="name" style="font-size:54px;letter-spacing:-1px">DeepOntology</span>`);
+  add(stage, "abs", "left:70px;top:210px;font-size:58px;line-height:1.16;font-weight:800;letter-spacing:-1.5px;white-space:nowrap", C.social.join("<br>"));
+  add(stage, "abs", "left:72px;top:392px;width:500px;font-size:29px;line-height:1.42;font-weight:500;color:var(--soft)", C.socialSub);
+  const c = add(stage, "col right", "right:56px;top:74px;width:560px", `<span class="tag blue">${C.withMap}</span>`);
+  add(c, "step", "", `<span class="dot"></span>${C.found}`);
+  sources(c, -2, -2);
+  add(add(c, "answer good", "", `<strong>${C.three}</strong>`), "verdict green", "", `✓ ${C.right}`);
 }
 
-const HITS = [[2, 1], [4.06, 1.3], [5, 0.5], [5.25, 0.5], [5.5, 0.6], [6, 0.4], [6.5, 0.4], [7, 0.5], [8.12, 1.6], [16, 0.5], [16.25, 0.6], [17, 1.5], [18, 0.4], [18.5, 0.5], [19, 0.4], [19.5, 0.5], [21.62, 0.3], [22.05, 1.4], [25.2, 0.7]];
-
-const step = (t) => Math.floor(t * 30 + 1e-6) / 30; // digits change once per frame, or the open shutter mixes them
-
-/** Draw film time t. */
-function draw(t) {
-  const u = last.uniforms;
-  c.setTransform(S, 0, 0, S, 0, 0);
-  c.clearRect(-10, -10, WIDE + 20, 1100);
-  let world = null, dim = 0;
-  if (MODE === "map") { orbit(t); world = map; }
-  else if (MODE === "social") { social(); world = map; }
-  else if (t < 2) question(t);
-  else if (t < 4) policy(t);
-  else if (t < 6) wrong(t);
-  else if (t < 8) { setStorm(t - 6); world = storm; }
-  else if (t < 10) { mapAt(t); world = map; reveal(t); }
-  else if (t < 17) { mapAt(t); world = map; counting(t); asked(t); dim = 0.62 * smooth(part(t, 15.95, 16.3)); }
-  else if (t < 18) three(t);
-  else if (t < 20) posters(t);
-  else if (t < 24) race(t);
-  else { mapAt(t); world = map; ending(t); dim = part(t, 27.6, 28); c.globalAlpha = 1; }
-  if (t >= 10 && t < 16 && MODE !== "map" && MODE !== "social") say(COPY.demo, R, 1040, 25, SOFT, { weight: 500, wide: false, align: "right", alpha: part(t, 10.6, 11) });
-  if (t > 27.6 && MODE === "film") { c.fillStyle = `rgba(4,7,12,${part(t, 27.6, 27.95)})`; c.fillRect(-10, -10, WIDE + 20, 1100); }
-
-  let kick = 0, x = 0, y = 0, lean = 0;
-  if (MODE === "film" || MODE === "hero") for (const [at, force] of HITS) {
-    if (t < at || t > at + 0.6) continue;
-    const d = t - at, k = force * Math.exp(-9 * d);
-    kick += k; x += k * Math.sin(d * 71 + at) * 0.007; y += k * Math.cos(d * 83 + at) * 0.011; lean += k * Math.sin(d * 59) * 0.006;
-  }
-  u.shift.value.set(x, y); u.lean.value = lean;
-  u.split.value = 0.0 + 0.010 * kick + 0.012 * (t > 7 && t < 8 ? (t - 7) ** 2 : 0);
-  const into = (from, to) => (t < to ? expoIn(part(t, from, to)) : 0), after = (at, fade) => (t >= at && t < at + 1 ? Math.exp(-fade * (t - at)) : 0);
-  u.rush.value = MODE === "map" || MODE === "social" ? 0 : 0.30 * into(1.75, 2) + 0.45 * into(7.4, 8) + 0.35 * after(8, 14) + 0.26 * into(9.4, 9.9) + 0.26 * (t >= 9.9 ? after(9.9, 5) : 0) + 0.22 * into(16.7, 17);
-  u.flash.value = MODE === "map" || MODE === "social" ? 0 : (t >= 8 && t < 9 ? 0.6 * Math.exp(-11 * (t - 8)) : 0) + (t >= 25.18 && t < 26 ? 0.25 * Math.exp(-9 * (t - 25.18)) : 0);
-  u.dim.value = dim; u.time.value = (t * 60) % 97; u.full.value = world ? 0 : 1;
-  typeTexture.needsUpdate = true;
-  if (world) { render.scene = world; render.enabled = true; composer.passes[1].enabled = true; } else { render.enabled = false; composer.passes[1].enabled = false; }
-  composer.render();
-}
-
-// ---------------------------------------------------------------- playback
-
-const canvas = document.querySelector("canvas");
-canvas.width = W; canvas.height = H;
-const screen = canvas.getContext("2d", { alpha: false });
-const FAST = [[1.7, 2.3], [2.45, 2.9], [3.95, 4.4], [4.95, 5.7], [6, 8.5], [9.5, 10.8], [15.9, 17.4], [18, 20], [20, 20.8], [21.9, 22.3]];
-const cutAt = (time) => { let left = time; for (const [a, b] of CUTS) { if (left < b - a) return [a + left, b]; left -= b - a; } return [CUTS.at(-1)[1] - 1e-3, 99]; };
-/** Show output time `time`. With `blur` the shutter stays open for half a frame, sampled several times. */
-window.seek = (time, fps = 30, blur = true) => {
-  const [t, end] = cutAt(time), n = blur || MODE === "social" ? (FAST.some(([a, b]) => t >= a && t < b) ? 6 : 4) : 1;
-  for (let i = 0; i < n; i++) {
-    jitter.x = ((i + 0.5) / n - 0.5) / W; jitter.y = (((i * 3) % n + 0.5) / n - 0.5) / H; // samples a little apart smooth the edges
-    draw(MODE === "social" ? t : Math.min(t + (i / n) * (0.6 / fps), end - 1e-4));
-    screen.globalAlpha = 1 / (i + 1);
-    screen.drawImage(renderer.domElement, 0, 0);
-  }
-  screen.globalAlpha = 1;
-};
-window.film = { LENGTH, W, H };
-if (!new URLSearchParams(location.search).has("still")) {
-  await window.loadType?.();
-  const start = performance.now();
-  (function play() { window.seek(((performance.now() - start) / 1000) % LENGTH, 30, false); requestAnimationFrame(play); })();
-}
+await Promise.all([400, 500, 550, 600, 650, 700, 750, 800].flatMap((w) => ["Archivo Variable", "Noto Sans SC"].map((f) => document.fonts.load(`${w} 20px "${f}"`, JSON.stringify(C) + "DeepOntology$✓"))));
+({ film, poster: film, hero, social })[mode]();
+if (mode === "poster") add(stage, "abs", "inset:0;background:rgba(20,32,46,.28);display:flex;align-items:center;justify-content:center", `<svg width="220" height="220" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="#1f5fd0"/><path d="M40 30 72 50 40 70z" fill="#fff"/></svg>`);
+// The README animation opens on the finished picture, so that a still of it explains itself.
+const START = { hero: 6.6 }[mode] || 0;
+window.seek = (t) => { t = (t + START) % LENGTH; for (const a of all) a.currentTime = t * 1000; };
+window.film = { LENGTH };
+seek(0);
+if (!query.has("still")) { const from = performance.now(); (function tick() { seek(((performance.now() - from) / 1000) % LENGTH); requestAnimationFrame(tick); })(); }

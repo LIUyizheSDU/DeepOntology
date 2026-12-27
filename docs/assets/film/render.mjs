@@ -1,6 +1,6 @@
 // Render the README pictures of this folder. Needs Node 20+, Chromium, and once, here or in a parent folder:
-//   npm i --no-save three playwright-core ffmpeg-static @fontsource-variable/archivo @fontsource/ibm-plex-mono @fontsource/noto-sans-sc
-//   node render.mjs film|hero|map|social en|zh OUTPUT [--at 1.5,8]     film takes the sound from score.py: SCORE=score.wav
+//   npm i --no-save playwright-core ffmpeg-static @fontsource-variable/archivo @fontsource/noto-sans-sc
+//   node render.mjs film|hero|poster|social en|zh OUTPUT [--at 1.5,8]   film takes the sound from score.py: SCORE=score.wav
 //   node render.mjs watch                                              play it in a browser
 // CHROME points to a Chromium executable, PAGES sets how many render at once. --at writes single PNG frames.
 import { spawn } from "node:child_process";
@@ -29,25 +29,23 @@ if (mode === "watch") { console.log(`${site}?mode=film&lang=en`); await new Prom
 
 const { chromium } = await import("playwright-core");
 const { default: ffmpeg } = await import("ffmpeg-static");
-const FPS = { film: 30, hero: 20, map: 15, social: 1 }[mode];
+const FPS = { film: 30, hero: 15 }[mode];
 const browsers = [];
-async function open() { // a browser for every page, because the pages of one browser share a single graphics process
-  const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+async function open() {
+  const browser = await chromium.launch({ executablePath: process.env.CHROME });
   browsers.push(browser);
-  const page = await browser.newPage();
+  const page = await browser.newPage({ viewport: ["film", "poster"].includes(mode) ? { width: 1920, height: 1080 } : { width: 1280, height: 640 } });
   page.on("pageerror", (e) => console.error(String(e)));
   page.on("console", (m) => { if (m.type() === "error") console.error(m.text()); });
   await page.goto(`${site}?mode=${mode}&lang=${lang}&still`);
   await page.waitForFunction(() => window.film, null, { timeout: 60000 });
   return page;
 }
-const shot = async (page, t) => Buffer.from(await page.evaluate(([t, fps]) => {
-  seek(t, fps);
-  return document.querySelector("canvas").toDataURL("image/png").split(",")[1];
-}, [t, FPS]), "base64");
+const shot = async (page, t) => { await page.evaluate((t) => seek(t), t); return page.screenshot(); };
 
-if (flag === "--at" || mode === "social") {
-  const list = (times || "0").split(",");
+const STILL = { social: "0", poster: "25.5" }[mode];
+if (flag === "--at" || STILL) {
+  const list = (times || STILL).split(",");
   await Promise.all([0, 1, 2, 3, 4, 5].map(async (k) => {
     if (k >= list.length) return;
     const page = await open();
@@ -66,8 +64,8 @@ await Promise.all(Array.from({ length: PAGES }, async (_, k) => {
 await Promise.all(browsers.map((b) => b.close()));
 const sound = mode === "film" && process.env.SCORE ? ["-i", process.env.SCORE, "-c:a", "aac", "-b:a", "192k", "-shortest"] : [];
 const encode = mode === "film"
-  ? [...sound, "-c:v", "libx264", "-preset", "slow", "-crf", "21", "-vf", "scale=out_color_matrix=bt709", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
-  : ["-c:v", "libwebp_anim", "-quality", process.env.QUALITY || (mode === "hero" ? "28" : "35"), "-compression_level", "5", "-loop", "0"];
+  ? [...sound, "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-vf", "scale=out_color_matrix=bt709", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
+  : ["-c:v", "libwebp_anim", "-quality", process.env.QUALITY || "60", "-compression_level", "5", "-loop", "0"];
 const [code] = await once(spawn(ffmpeg, ["-y", "-loglevel", "error", "-framerate", String(FPS), "-i", join(work, "%05d.png"), ...encode, resolve(output)], { stdio: "inherit" }), "exit");
 if (process.env.KEEP) console.log(work); else rmSync(work, { recursive: true });
 process.exit(code);

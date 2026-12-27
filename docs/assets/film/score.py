@@ -1,7 +1,7 @@
 """Synthesise the soundtrack of the film: uv run --with numpy --with scipy score.py score.wav
 
-120 beats a minute, one bar = 2 seconds, D minor. The music is computed here. Keys, paper, marker,
-stamp and the weight under the big hits are recordings in sfx/, all CC0 (see THIRD_PARTY.md).
+A light, even accompaniment: 120 beats a minute, one bar = 2 seconds, D major. The music is computed
+here. Keys, paper and marker are recordings in sfx/, all CC0 (see THIRD_PARTY.md).
 Times are film times, see film.js.
 """
 
@@ -12,7 +12,7 @@ import numpy as np
 from scipy.io import wavfile
 from scipy.signal import butter, fftconvolve, sosfilt
 
-RATE, LENGTH = 48000, 28.0
+RATE, LENGTH = 48000, 40.0
 random = np.random.default_rng(7)
 dry = np.zeros((int(RATE * LENGTH), 2))
 wet = np.zeros_like(dry)  # goes through the reverb
@@ -55,13 +55,6 @@ def clip(name, low=0, speed=1.0, start=0.0, seconds=None):
     return x / np.abs(x).max()
 
 
-def into(at, seconds, gain):  # a reversed crash that ends on the hit
-    crash = clip("crash", 300)[-int(seconds * RATE) :]
-    crash *= np.linspace(0, 1, len(crash)) ** 0.7
-    put(dry, at - seconds, crash, gain)
-    put(wet, at - seconds, crash, gain * 0.5)
-
-
 def note(semitones):  # 0 = D3
     return 146.83 * 2 ** (semitones / 12)
 
@@ -70,30 +63,9 @@ def sweep(f):  # phase of a changing frequency
     return 2 * np.pi * np.cumsum(f) / RATE
 
 
-def saw(f, t, phase=0.0):  # band-limited enough after the filters below
-    return 2 * ((f * t + phase) % 1) - 1
-
-
 def kick():
-    t = clock(0.4)
-    return (
-        np.sin(sweep(46 + 130 * np.exp(-t * 38))) * np.exp(-t * 9)
-        + 0.12 * np.sin(2 * np.pi * 180 * t) * np.exp(-t * 30)
-        + 0.30 * random.normal(size=len(t)) * np.exp(-t * 400)
-    )
-
-
-def boom(size=1.0):
-    t = clock(2.4)
-    low = np.sin(sweep(38 + 70 * np.exp(-t * 9))) * np.exp(-t * 3.4)
-    crack = band(random.normal(size=len(t)), 0, 2600) * np.exp(-t * 11)
-    return np.tanh((low * 1.3 + crack * 1.1) * 1.4) * 0.8 * size
-
-
-def clap():
-    t = clock(0.28)
-    shape = sum(np.exp(-np.maximum(t - d, 0) * 38) * (t >= d) for d in (0, 0.011, 0.023))
-    return band(random.normal(size=len(t)), 900, 6500) * shape * 0.5
+    t = clock(0.3)
+    return np.sin(sweep(52 + 70 * np.exp(-t * 40))) * np.exp(-t * 13)
 
 
 def hat(long=0.045):
@@ -101,20 +73,15 @@ def hat(long=0.045):
     return band(random.normal(size=len(t)), 7500, 0) * np.exp(-t / long)
 
 
-def whoosh(seconds, up=True, top=5200):
+def key(f, seconds=1.4):  # soft electric piano
     t = clock(seconds)
-    u = t / seconds if up else 1 - t / seconds
-    noise, out = random.normal(size=len(t)), np.zeros(len(t))
-    for k in range(8):  # crossfade a row of band filters
-        centre = 180 * (top / 180) ** (k / 7)
-        out += band(noise, centre * 0.7, centre * 1.4) * np.exp(-((u * 7 - k) ** 2) / 0.9)
-    return out * u**2.2
-
-
-def pluck(f, bright=2600):
-    t = clock(0.5)
-    tone = saw(f, t) + saw(f * 1.006, t, 0.3) + 0.6 * np.sign(np.sin(2 * np.pi * f / 2 * t))
-    return band(tone, 0, bright) * np.exp(-t * 11) * 0.3
+    bark = np.sin(2 * np.pi * 2 * f * t) * np.exp(-t * 6) * 1.5
+    return (
+        (np.sin(2 * np.pi * f * t + bark) + 0.12 * np.sin(2 * np.pi * 4 * f * t) * np.exp(-t * 9))
+        * np.exp(-t * 3.2)
+        * np.minimum(t / 0.004, 1)
+        * 0.4
+    )
 
 
 def bell(f):
@@ -128,174 +95,85 @@ def bell(f):
     )
 
 
-# --- 0-2: the question is typed; a held low note waits below it
-t = clock(2.0)
-put(wet, 0, band(saw(note(-24), t) + saw(note(-23.9), t), 0, 260) * np.minimum(t / 0.6, 1), 0.16)
-put(dry, 0.12, clip("keys", 180, seconds=1.36), 0.62, -0.1)
-put(wet, 0.12, clip("keys", 400, seconds=1.36), 0.10, 0.2)
-put(wet, 1.2, whoosh(0.8), 0.4)
-into(2, 0.6, 0.22)
-
-# --- 2-8: poster hits on the beat, then the storm
-for at, size in ((2, 1.0), (4, 1.15), (6, 0.8)):
-    put(dry, at, boom(size), 0.75)
-    put(wet, at, boom(size), 0.25)
-    put(dry, at, clip("impact"), 0.50 * size)
-put(dry, 2.25, kick(), 0.7)
-put(dry, 2.44, clip("whoosh"), 0.30, 0.5)  # the page flies in
-put(dry, 2.44, clip("page"), 0.60, 0.4)
-put(dry, 2.95, clip("marker", 250), 0.42, 0.4)
-for at in (2, 2.5, 3, 3.5, 3.75, 4.5, 5, 5.25, 5.5, 5.75):
-    put(dry, at, kick(), 0.62)
-for at in (3, 5, 5.25, 5.5):
-    put(dry, at, clap(), 0.5)
-    put(wet, at, clap(), 0.25)
-put(dry, 4.05, clip("stamp"), 0.75)  # "wrong" comes down like a stamp
-t = clock(1.0)  # and a sour buzz
-put(wet, 4.0, band(saw(note(-12), t) + saw(note(-11), t), 0, 1500) * np.exp(-t * 3.5), 0.24)
-for at in np.arange(6, 7.6, 0.25):
-    put(dry, at, kick(), 0.5)
-for at in np.concatenate([np.arange(6, 7, 0.125), np.arange(7, 7.9, 0.0625)]):  # roll
-    put(dry, at, clap(), 0.10 + 0.22 * (at - 6) / 2)
-t = clock(1.92)
-u = t / 1.92
-flutter = band(random.normal(size=len(t)), 700, 5000) * (0.5 + 0.5 * np.sin(sweep(9 + 26 * u)))
-put(dry, 6, flutter, 0.05)
-paper = clip("paper", 350) * np.linspace(0.45, 1, len(clip("paper"))) ** 1.2
-put(dry, 6, paper, 0.75, -0.7)
-put(dry, 6.07, clip("paper", 350, speed=1.18) * 0.9, 0.55, 0.7)
-into(7.93, 1.7, 0.40)
-rise = sweep(note(-12) * 2 ** (u * 2))
-put(wet, 6, band(np.sign(np.sin(rise)) + np.sign(np.sin(rise * 1.007)), 200, 4200) * u**1.8, 0.13)
-put(dry, 6, whoosh(1.92, top=8000), 0.42)
-
-# --- 8-10: the drop, the name
-put(dry, 8, boom(1.3), 0.95)
-put(wet, 8, boom(1.0), 0.5)
-put(dry, 8, clip("boom"), 0.75)
-for k, n in enumerate((0, 7, 12, 15, 19)):
-    put(wet, 8 + 0.004 * k, bell(note(n)), 0.16, (k - 2) * 0.3)
-for k, n in enumerate((12, 15, 19, 24, 27, 31)):
-    put(wet, 8.45 + k * 0.045, pluck(note(n), 5000), 0.30, (k - 2.5) * 0.25)
-put(dry, 9.3, whoosh(0.7), 0.40)
-put(dry, 9.05, clip("pass", 300), 1.10)
-
-# --- 10-24: the groove. One chord a bar: Dm, B flat, F, C
-CHORDS = [(0, 3, 7), (-4, 0, 3), (3, 7, 10), (-2, 2, 5)]
-for bar in range(5, 14):
-    start, chord = bar * 2.0, CHORDS[(bar - 5) % 4]
-    if bar >= 12:
-        chord = [CHORDS[1], CHORDS[0]][bar - 12]
-    t = clock(2.05)
-    swell = np.minimum(t / 0.05, 1) * np.minimum((2.05 - t) / 0.08, 1)
-    for k, n in enumerate((*chord, chord[0] + 12)):
-        pad = band(
-            saw(note(n), t, 0.1 * k) + saw(note(n + 0.09), t) + saw(note(n - 0.08), t, 0.5),
-            160,
-            1500 + 160 * (bar - 5),
+# --- the accompaniment: one chord a bar, D, B minor, G, A
+CHORDS = [(0, 4, 7, 14), (-3, 0, 4, 11), (-7, 0, 4, 9), (-5, 2, 7, 11)]
+MOOD = [(-3, 0, 4, 7), (-7, -3, 0, 4)]  # while the answer is wrong
+for bar in range(20):
+    start, wrong = bar * 2.0, 4 <= bar < 6
+    chord = MOOD[bar - 4] if wrong else CHORDS[bar % 4]
+    if bar == 19:
+        chord = CHORDS[0]
+    level = 0.55 if bar < 2 or wrong else 0.8 if bar < 10 else 1.0
+    t = clock(2.1)
+    pad = sum(np.sin(2 * np.pi * note(n + d) * t + n) for n in chord for d in (0, 0.06, 12.04))
+    put(wet, start, pad * np.minimum(t / 0.3, 1) * np.minimum((2.1 - t) / 0.3, 1), 0.012)
+    if bar == 19:
+        for k, n in enumerate((0, 7, 12, 16, 19)):
+            put(wet, start + k * 0.05, key(note(n), 2.0), 0.35, (k - 2) * 0.2)
+        put(
+            music,
+            start,
+            np.sin(2 * np.pi * note(-12) * clock(1.8)) * np.exp(-clock(1.8) * 1.6),
+            0.25,
         )
-        put(music, start, pad * swell, 0.052, (k - 1.5) * 0.5)
-    if bar >= 12:
         continue
-    root = chord[0] - 24 + (12 if chord[0] < 0 else 0)
-    for step in range(16):
-        at = start + step * 0.125
-        if 16.75 <= at < 17:  # a breath before the answer
+    for step, pick in enumerate((0, 2, 1, 3, 2, 1, 3, 2)):
+        if bar < 2 and step % 2:
             continue
-        s = clock(0.13)
-        if step % 4:
-            tone = np.tanh(
-                2 * band(saw(note(root), s) + saw(note(root + 0.07), s), 0, 480 + 90 * (step % 3))
+        tone, at = key(note(chord[pick] + 12)), start + step * 0.25
+        put(music, at, tone, (0.34 if step % 4 == 0 else 0.24) * level, 0.35 * (-1) ** step)
+        put(wet, at, tone, 0.09 * level, -0.35 * (-1) ** step)
+    if bar >= 2:
+        t = clock(0.42)
+        for beat in (0, 1.5, 2) if not wrong else (0,):
+            low = np.sin(2 * np.pi * note(chord[0] - 12) * t) + 0.35 * np.sin(
+                2 * np.pi * note(chord[0]) * t
             )
-            put(music, at, tone * np.minimum((0.13 - s) / 0.02, 1), 0.26)
-        top = [*chord, chord[1] + 12, chord[2], chord[0] + 12][(step * 5 + bar) % 6] + 12
-        put(music, at, pluck(note(top), 1800 + 260 * (bar - 5)), 0.17, 0.6 * (-1) ** step)
-        put(wet, at + 0.1875, pluck(note(top), 1500), 0.06, -0.6 * (-1) ** step)
-        put(dry, at, hat(0.09 if step % 4 == 2 else 0.03), 0.20 if step % 4 == 2 else 0.10, 0.25)
-    for beat in range(4):
-        at = start + beat * 0.5
-        if at == 16.5:
-            continue
-        put(dry, at, kick(), 0.8)
-        if beat % 2:
-            put(dry, at, clap(), 0.75)
-            put(wet, at, clap(), 0.35)
+            put(
+                music,
+                start + beat * 0.5,
+                low * np.exp(-t * 5) * np.minimum(t / 0.01, 1),
+                0.19 * level,
+            )
+    if bar >= 6:
+        for beat in range(4):
+            if beat % 2 == 0:
+                put(dry, start + beat * 0.5, kick(), 0.30)
+            put(dry, start + beat * 0.5 + 0.25, hat(0.03), 0.10, 0.25)
 
 # --- what the picture does
-for i in range(4):  # counters
-    put(wet, 10.5 + i * 0.75, bell(note(24 + (0, 3, 7, 12)[i])), 0.10)
-put(dry, 14.15, clip("keys", 250, start=0.35, seconds=0.38), 0.90, 0.1)
-put(dry, 14.6, whoosh(0.6), 0.35)
-t = clock(0.65)  # the beams run down to the files
-put(wet, 15.3, np.sin(sweep(note(36) * 2 ** (-2.2 * t / 0.65))) * (1 - t / 0.65), 0.12)
-for at, pan in ((15.95, -0.6), (16.2, 0.6)):
-    put(dry, at - 0.06, clip("whoosh"), 0.28, pan)
-    put(dry, at - 0.06, clip("page", speed=1.0 + 0.1 * pan), 0.62, pan)
-    put(dry, at + 0.25, clip("marker", 250), 0.38, pan * 0.6)
-put(dry, 16.55, whoosh(0.45), 0.40)
-into(17, 1.0, 0.34)
-put(dry, 17, boom(1.3), 0.9)
-put(wet, 17, boom(0.9), 0.4)
-put(dry, 17, clip("boom"), 0.65)
-for k, n in enumerate((0, 7, 12, 16, 19)):
-    put(wet, 17, bell(note(n + 12)), 0.13, (k - 2) * 0.3)
-for at in (18, 18.5, 19, 19.5):
-    put(dry, at - 0.05, clip("whoosh", speed=1 + 0.2 * (at % 1)), 0.55, 0.5 if at % 1 else -0.5)
-    put(dry, at, boom(0.5), 0.35)
-    put(dry, at, clip("stamp"), 0.30)
-t = clock(1.25)  # the race
-put(
-    dry,
-    20.6,
-    band(np.sign(np.sin(sweep(90 * 2 ** (2.4 * t / 1.25)))), 0, 1800) * np.minimum(t / 0.1, 1),
-    0.06,
-)
-put(wet, 21.62, bell(note(31)), 0.35, 0.3)
-put(dry, 21.75, whoosh(0.28), 0.30)
-into(22, 0.9, 0.30)
-put(dry, 22, boom(1.2), 0.85)
-put(wet, 22, boom(0.9), 0.35)
-put(dry, 22, clip("impact"), 0.60)
-
-# --- 24-28: back to the mark
-put(dry, 24, kick(), 0.8)
-put(dry, 24.2, whoosh(1.0), 0.32)
-into(25.2, 1.2, 0.30)
-put(dry, 25.2, boom(1.0), 0.8)
-put(wet, 25.2, boom(0.9), 0.5)
-put(dry, 25.2, clip("boom"), 0.60)
-for k, n in enumerate((12, 15, 19, 24, 27, 31, 36)):
-    put(wet, 25.3 + k * 0.045, pluck(note(n), 5000), 0.30, (k - 3) * 0.2)
-for k, n in enumerate((0, 7, 12, 15)):
-    put(wet, 25.75, bell(note(n + 12)), 0.13, (k - 1.5) * 0.4)
+put(dry, 0.4, clip("keys", 180, seconds=1.0), 0.42, 0.25)  # the question
+for at in (4.2, 7.8, 20.8, 21.1):  # a page opens, a marker runs over it
+    put(dry, at - 0.05, clip("page"), 0.34, 0.2)
+    put(dry, at + 0.45, clip("marker", 250), 0.22, 0.2)
+for n, at in ((-5, 9.6), (-6, 9.78)):  # outdated
+    put(wet, at, key(note(n), 0.9), 0.85)
+for i in range(9):  # the folder is read, file by file
+    put(dry, 12.5 + i * 0.16, key(note((0, 2, 4, 7, 9, 12, 14, 16, 19)[i] + 12), 0.3), 0.22, -0.5)
+for i, at in enumerate((14.2, 14.9, 16.4, 16.7, 17.0)):  # cards of the map
+    put(wet, at, bell(note((12, 14, 16, 19, 24)[i])), 0.13, 0.3)
+for n, at in ((12, 22.7), (16, 22.8), (19, 22.9), (24, 23.0)):  # correct
+    put(wet, at, bell(note(n)), 0.24)
+for i in range(4):
+    put(wet, 27.3 + i * 0.6, bell(note((12, 16, 19, 24)[i])), 0.12, (-0.4, 0.4)[i % 2])
+for at in (3.4, 7.4, 12, 20, 27, 33, 37):  # a new sentence at the top
+    put(dry, at - 0.05, clip("whoosh"), 0.10)
 
 # --- mix
 if len(sys.argv) > 2:  # the parts, for measuring
     np.savez(sys.argv[2], dry=dry, wet=wet, music=music)
-duck = np.ones(len(dry))
-t = clock(0.3)
-for beat in np.arange(10, 24, 0.5):
-    i = int(beat * RATE)
-    duck[i : i + len(t)] = np.minimum(duck[i : i + len(t)], 0.25 + 0.75 * (t / 0.3) ** 0.8)
-music *= duck[:, None] * 2.1
-t = clock(2.2)
+t = clock(1.4)
 room = np.stack(
-    [band(random.normal(size=len(t)), 250, 6500) * np.exp(-t * 2.9) for _ in range(2)], 1
+    [band(random.normal(size=len(t)), 300, 6000) * np.exp(-t * 4.5) for _ in range(2)], 1
 )
 room /= np.sqrt((room**2).sum(0))
 tail = np.stack(
-    [fftconvolve(wet[:, k] + 0.25 * music[:, k], room[:, k])[: len(dry)] for k in range(2)], 1
+    [fftconvolve(wet[:, k] + 0.2 * music[:, k], room[:, k])[: len(dry)] for k in range(2)], 1
 )
-mix = dry + music + 0.55 * wet + 0.6 * tail
-quiet = int(7.93 * RATE), int(8.0 * RATE)  # one breath before the drop
-mix[slice(*quiet)] *= np.linspace(1, 0, quiet[1] - quiet[0])[:, None] ** 2
-mix = np.stack([band(mix[:, k], 32, 0) for k in range(2)], 1)
-# Laptops and phones play little below 100 Hz: less weight there, more voice above, one centre for the bass.
-mix -= 0.45 * shelf(mix, 90, "low")
-mix += 0.75 * shelf(mix, 1800, "high")
-deep = shelf(mix, 110, "low")
-mix += deep.mean(1, keepdims=True) - deep
-mix = np.tanh(mix / np.percentile(np.abs(mix), 99.7) * 1.1)
-fade = np.clip((LENGTH - np.arange(len(mix)) / RATE) / 1.0, 0, 1)[:, None]
-mix = mix * fade / np.abs(mix).max() * 0.63
+mix = dry + 1.5 * music + 0.7 * wet + 0.5 * tail
+mix = np.stack([band(mix[:, k], 40, 0) for k in range(2)], 1)
+mix += 1.3 * shelf(mix, 1500, "high")  # laptops and phones: a little more voice above
+mix = np.tanh(mix / np.percentile(np.abs(mix), 99.8) * 0.9)
+fade = np.clip((LENGTH - np.arange(len(mix)) / RATE) / 0.8, 0, 1)[:, None]
+mix = mix * fade / np.abs(mix).max() * 0.7
 wavfile.write(sys.argv[1], RATE, (mix * 32767).astype(np.int16))

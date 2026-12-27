@@ -98,7 +98,10 @@ def read_session(output: Path, group: str, rep: int, task: str) -> Row:
     judged = list(output.glob("rubrics_judge--*"))
     if not judged:
         return {**row, "err": "not judged"}
-    j = json.loads(judged[0].read_text(encoding="utf-8"))
+    try:
+        j = json.loads(judged[0].read_text(encoding="utf-8"))
+    except ValueError:
+        return {**row, "err": "grade cut short"}
     passed, total = j["summary"]["passed"], j["summary"]["total"]
     if not total or j["judge"].get("error"):
         return {**row, "err": f"judge: {str(j['judge'].get('error'))[:80]}"}
@@ -117,6 +120,8 @@ def compare(rows: list[Row], graph: str) -> dict[str, Any]:
     for x in rows:
         cells[x["t"], x["c"]].append(x)
     tasks = sorted({t for t, _ in cells if (t, NONE) in cells and (t, graph) in cells}, key=int)
+    if not tasks:
+        raise SystemExit("no task has a graded session in both groups")
     keys = ("ok", *(k for k, _, _ in MEASURES))
     mean = {(t, c, k): st.mean(x[k] for x in v) for (t, c), v in cells.items() for k in keys}
 
@@ -147,10 +152,9 @@ def compare(rows: list[Row], graph: str) -> dict[str, Any]:
         return found
 
     solvable = [t for t in tasks if max(mean[t, NONE, "ok"], mean[t, graph, "ok"]) > 0.1]
-    tables = {
-        "全部": table(tasks, "全部"),
-        "去掉两组都≤10%的题": table(solvable, "去掉两组都≤10%的题"),
-    }
+    tables = {"全部": table(tasks, "全部")}
+    if solvable:
+        tables["去掉两组都≤10%的题"] = table(solvable, "去掉两组都≤10%的题")
     groups = {}
     for c in (NONE, graph):
         mine = [x for x in rows if x["c"] == c]
@@ -190,7 +194,6 @@ def main() -> None:
         graph = cfg.graph_group
         reps = [int(r) for r in a.reps.split(",")]
         sessions = [Session(g, r, t, a.tag) for g in cfg.groups for r in reps for t in cfg.ids()]
-        sessions = [s for s in sessions if cfg.root(s).is_dir()]
         jobs = [(cfg.output(s), s.group, s.rep, s.task) for s in sessions]
         with cf.ProcessPoolExecutor() as pool:
             found = list(pool.map(read_session, *zip(*jobs, strict=True), chunksize=4))

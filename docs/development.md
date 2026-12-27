@@ -6,22 +6,22 @@
 uv sync --extra vector --group bench     # install all dependencies
 uv run pytest -q                         # run tests without a key
 uv run ruff check && uv run ruff format --check && uv run mypy
-python docs/assets/draw.py               # redraw the README diagrams and results charts
+python docs/assets/draw.py               # redraw the README diagrams and results chart
+uv run python bench/reproduce.py         # check the README numbers against the recorded sessions
 ```
 
 Tests for vectors are skipped if you install without `vector`.
 
 ## Redraw the pictures and the film
 
-`docs/assets/draw.py` draws the cards, charts and diagrams of the README. The benchmark numbers come from `bench/results/n2.json`.
+`docs/assets/draw.py` draws the cards, the results chart and the diagrams of the README. The benchmark numbers come from `bench/results/n2.json`.
 
-The film, the animation at the top of the README, the turning map and the social preview image are one web page in `docs/assets/film/`: `world.js` holds the 3D scenes, `film.js` the shots and the type, `copy.js` every word, `score.py` synthesises the music and mixes in the recorded effects from `sfx/`. Files, nodes, relations and connecting lines come from the bundled example. Every frame depends only on its time, so rendering twice gives the same pictures.
+The film, the two animations of the README and the social preview image are one web page in `docs/assets/film/`: `film.js` holds the shots, `style.css` the look, `copy.js` every word, `score.py` synthesises the music and mixes in the recorded effects from `sfx/`. File names, rules and totals come from the bundled example. Every frame depends only on its time, so rendering twice gives the same pictures.
 
 ```bash
 cd docs/assets/film
-python layout.py                                    # writes data.js, only needed when the example map changed
-node render.mjs watch                               # play it in a browser; ?mode=film|hero|map|social&lang=en|zh
-node render.mjs hero en ../hero-en.webp
+node render.mjs watch                               # play it in a browser; ?mode=film|hero|social&lang=en|zh
+node render.mjs hero en ../hero-en.webp             # what it does, in three steps
 uv run --no-project --with numpy --with scipy score.py score.wav
 SCORE=score.wav node render.mjs film en ../film-en.mp4
 ```

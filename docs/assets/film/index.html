@@ -1,17 +1,12 @@
 <!doctype html>
 <meta charset="utf-8">
 <title>DeepOntology film</title>
-<style>body { margin: 0; background: #070b12 } canvas { display: block; max-width: 100% }</style>
-<canvas></canvas>
-<!-- Serve with `node render.mjs watch`: it adds three.js and the fonts. -->
-<script type="importmap">{ "imports": { "three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } }</script>
+<link rel="stylesheet" href="style.css">
+<main></main>
+<!-- Serve with `node render.mjs watch`: it adds the fonts. -->
 <script src="copy.js"></script>
-<script src="data.js"></script>
 <script type="module">
-  const files = ["@fontsource-variable/archivo/wdth.css", "@fontsource/ibm-plex-mono/500.css", ...[500, 600, 700, 800, 900].map((w) => `@fontsource/noto-sans-sc/${w}.css`)];
+  const files = ["@fontsource-variable/archivo/wdth.css", ...[400, 500, 600, 700, 800].map((w) => `@fontsource/noto-sans-sc/${w}.css`)];
   await Promise.all(files.map((f) => new Promise((done) => { const l = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `/node_modules/${f}`, onload: done }); document.head.append(l); })));
-  // Canvas text does not load web fonts by itself: ask for every character in every weight.
-  const words = JSON.stringify([COPY, MAP.nodes.map((n) => n.zh + n.en)]) + "DeepOntology0123456789−%,.”」 Office files in. A map your agent can query out. Every answer keeps its source.";
-  await Promise.all([500, 600, 700, 800, 900].flatMap((w) => [`${w} expanded 20px "Archivo Variable"`, `${w} 20px "Archivo Variable"`, `${w} 20px "Noto Sans SC"`].map((f) => document.fonts.load(f, words))));
   await import("./film.js");
 </script>

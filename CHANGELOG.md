@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Not
 - `read` shows the formulas of a spreadsheet, with the range each one fills.
 - A demo that needs no key, and a skill that teaches agents to build and query maps.
 - Documentation in English and Chinese.
+- `bench/reproduce.py` recomputes the README results from the recorded sessions, and with `--full` runs the whole experiment again.
 
 ### Changed
 
