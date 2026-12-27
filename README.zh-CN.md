@@ -2,7 +2,7 @@
 
 <p align="center"><b>给你的文件画一张知识地图，让 AI 找对答案，并说清出处。</b></p>
 
-<p align="center"><img src="docs/assets/hero-zh.webp" alt="三步。1：你的文件，例如制度、纪要和表格。2：知识地图，“紧急采购”下面同时记着旧规定 5 个工作日和 7 月 1 日起 3 个工作日的新规定，各有出处。3：AI 回答 3 个工作日内，并列出两处出处。" width="100%"></p>
+<p align="center"><img src="docs/assets/hero-zh.webp" alt="桌上铺着各种文件。一束光扫过，每页的关键句被划出来，升到桌面上方连成一张地图，每一条仍连着原来那一页。AI 助手问紧急采购几天内要补手续，跳到地图上，旧规定 5 个工作日和新规定 3 个工作日连同两页原文一起出现，它回答 3 个工作日。" width="100%"></p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1f5fd0?style=flat-square" alt="MIT 许可证"></a>

@@ -1,186 +1,245 @@
-// The film, the README animation and the social preview: a page of ordinary HTML whose animations are moved by seek().
+// The film, the README animation and the social preview. One canvas, drawn from the time alone.
 //   ?mode=film|poster|hero|social&lang=en|zh   add &still to stop it from playing by itself
+// kit.js draws pages, notes and the agent; world.js holds the desk and the map; this file is the story.
+import { C, INK, BLUE, AMBER, PEN, GREEN, RED, BACK, THREAD, clamp, mix, on, smooth, brake, back, pop, ring, shown, tint, cam, project, flat, upright, pinned, between, place, g, size, use, plain, box, say, wide, shade, line, curve, faded, marks, page, note, agent, bubble, tick } from "./kit.js";
+import { H, SIGNED, docs, doc, hub, world, lying } from "./world.js";
+
 const query = new URLSearchParams(location.search), mode = query.get("mode") || "film", zh = query.get("lang") === "zh";
-const C = COPY, stage = document.querySelector("main"), LENGTH = { film: 40, poster: 40, hero: 10, social: 1 }[mode];
-stage.classList.add(mode, zh ? "zh" : "en");
-document.documentElement.lang = zh ? "zh-CN" : "en";
+const LENGTH = { film: 40, poster: 40, hero: 10, social: 1 }[mode], tall = mode === "film" || mode === "poster";
+size(tall ? 1920 : 1280, tall ? 1080 : 640, 1920);
+const TALL = tall ? 1080 : 960;
 
-// ---------------------------------------------------------------- helpers
-const SOFT = "cubic-bezier(.2,.8,.2,1)", all = [];
-function add(parent, cls, style = "", html = "") {
-  const e = document.createElement("div");
-  e.className = cls; e.style.cssText = style; e.innerHTML = html;
-  parent.append(e);
-  return e;
+// ---------------------------------------------------------------- moving the camera and the agent
+function shoot(t, keys) { // keys: [time, seconds, {what changes}], each move starts from where the last one ended
+  const now = { x: 0, y: 0, z: 0, zoom: 1, pitch: 0, yaw: 0, sx: 960, sy: TALL / 2 };
+  for (const [at, d, to] of keys) { const k = d ? smooth(on(t, at, d)) : +(t >= at); for (const p in to) now[p] = mix(now[p], to[p], k); }
+  Object.assign(cam, now);
 }
-function move(e, frames, at, seconds = 0.45, easing = SOFT, fill = "both") {
-  const a = e.animate(frames, { delay: at * 1000, duration: seconds * 1000, easing, fill });
-  a.pause(); all.push(a);
-  return e;
+// hops: [time, seconds, height, where()] with where() -> [x, y, scale] on the screen
+function walk(t, hops, look = {}) {
+  let i = 0; while (i + 1 < hops.length && t >= hops[i + 1][0]) i++;
+  const [at, d, high, where] = hops[i], to = where(), from = i ? hops[i - 1][3]() : to, k = i ? on(t, at, d) : 1, next = hops[i + 1]?.[0] ?? 1e9;
+  const x = mix(from[0], to[0], smooth(k) * 0.35 + k * 0.65), y = mix(from[1], to[1], k), size = mix(from[2], to[2], k), air = high * 4 * k * (1 - k);
+  const since = t - at - d, way = Math.sign(to[0] - from[0]);
+  const land = since > 0 && i ? 0.34 * Math.exp(-9 * since) * Math.cos(since * 17) : 0, crouch = 0.2 * smooth(on(t, next - 0.16, 0.14)), stretch = k < 1 ? -0.16 * Math.sin(k * Math.PI) : 0;
+  const idle = 0.018 * Math.sin(t * 4.2), beat = (t * 0.37) % 1;
+  if (k >= 1 || air < 400) { use([size, 0, 0, size * mix(1, 0.45, clamp(cam.pitch)), x, y]); const r = 56 * (1 - clamp(air / 500)); for (const q of [1.2, 1]) { g.beginPath(); g.ellipse(0, 0, r * q, r * q * 0.42, 0, 0, 7); g.fillStyle = "rgba(18,28,48,.16)"; g.fill(); } }
+  agent([size, 0, 0, size, x, y - air], { squash: land + crouch + stretch + idle, lag: k < 1 ? -way * 0.9 * Math.cos(k * 2.4) : -way * 0.5 * ring(since + 0.05, 2.6, 4) + 0.06 * Math.sin(t * 3), lean: k < 1 ? -way * 0.12 * Math.cos(k * 3) : 0, blink: beat > 0.96 ? 1 : 0, look: [way * (k < 1 ? 1 : 0), 0], ...look });
+  return [x, y - air - 132 * size, size];
 }
-const enter = (e, at, y = 18, seconds) => move(e, [{ opacity: 0, transform: `translateY(${y}px)` }, { opacity: 1, transform: "none" }], at, seconds);
-const leave = (e, at, seconds = 0.3) => move(e, [{ opacity: 1 }, { opacity: 0 }], at, seconds, "ease-in", "forwards");
-const wipe = (e, at, seconds = 0.45) => move(e, [{ transform: "scaleX(0)" }, { transform: "none" }], at, seconds);
-const pop = (e, at) => move(e, [{ opacity: 0, transform: "scale(1.5)" }, { opacity: 1, transform: "none" }], at, 0.28);
-const mark = (words) => `<em><i></i><span>${words}</span></em>`;
-const LOGO = (s) => `<svg width="${s}" height="${s}" viewBox="0 0 32 32"><path d="M9.5 8v15M22.5 8v15" stroke="#b7791f" stroke-width="1.6" stroke-dasharray="2 1.3"/><path d="M16 17 30 23.5 16 30 2 23.5z" fill="#b7791f"/><path d="M16 1.5 30 8 16 14.5 2 8z" fill="#1f5fd0"/><g fill="#fff"><circle cx="9.5" cy="8" r="1.6"/><circle cx="16" cy="5" r="1.6"/><circle cx="22.5" cy="8" r="1.6"/><circle cx="16" cy="11" r="1.6"/></g></svg>`;
-function type(e, words, at, seconds) { // letter by letter, without changing the layout
-  const letters = [...words].map((c) => `<span>${c}</span>`).join("");
-  e.innerHTML = letters;
-  [...e.children].forEach((s, i, l) => move(s, [{ opacity: 0 }, { opacity: 1 }], at + (seconds * i) / l.length, 0.01, "linear"));
+const land = (t, list) => list.reduce((s, at) => s + ring(t - at, 2.2, 6), 0);
+const inWorld = (x, y, z = 0, s = 1) => () => { const [X, Y] = project(x, y, z); return [X, Y, cam.zoom * s]; };
+const onScreen = (x, y, s) => () => [x, y, s];
+
+function label(text, k) { // the few letters that name a scene
+  if (k <= 0) return; const px = 40, w = wide(text, px, 800) + 56;
+  use(pinned(72 - (1 - k) * 60, 984)); faded(k, () => { box(0, -40, w, 76, 38, INK); say(text, 28, -2, px, { weight: 800, color: "#fff" }); });
 }
-function paper(parent, style, name, [text, key], tag = "", at = 0) {
-  const d = add(parent, "doc", style, `<b>${name}${tag}</b>${text} ${mark(key)}`);
-  enter(d, at);
-  wipe(d.querySelector("em i"), at + 0.45, 0.4);
-  return d;
+const veil = (k) => faded(k, () => { plain(); g.fillStyle = "#1b55c0"; g.fillRect(0, 0, 1920, TALL); });
+
+// ---------------------------------------------------------------- the same pieces in the film and in the README animation
+const penAt = (t, scan) => (d) => (d.id === "staff" ? 0 : brake(on(t, scan(d.x) + 0.02, 0.35)));
+const STORY = new Set(["hub", "policy", "minutes"]), TABLES = new Set(["contracts", "suppliers"]);
+
+// Two pages held up side by side: which one counts?
+function compare(t, s, { policy, minutes, scale, from, strike, done }) {
+  const k = (late) => smooth(on(t, from + late, 0.85)) * (1 - smooth(on(t, done + late * 0.6, 0.6)));
+  const old = smooth(on(t, strike, 0.5)) * (1 - on(t, done, 0.5)), A = scale * mix(1, 0.9, old), B = scale * mix(1, 1.06, old);
+  s.away.policy = { k: k(0), to: pinned(policy[0], policy[1] + old * 16, A, -0.02 - old * 0.03) };
+  s.away.minutes = { k: k(0.14), to: pinned(minutes[0], minutes[1], B, 0.012) };
+  return () => { for (const id of ["policy", "minutes"]) if (s.away[id].k > 0) page(doc[id], lying(doc[id], s), { pen: 1, lift: 26 * s.away[id].k, grey: id === "policy" ? old * 0.9 : 0, strike: id === "policy" ? brake(on(t, strike, 0.35)) * (1 - on(t, done, 0.3)) : 0 }); };
+}
+function sourceLines(t, at, until, bub, s) { // from the answer back to both pages
+  const a = shown(t, at, until, 0.7); if (a <= 0) return;
+  [["policy", 0.45], ["minutes", 1]].forEach(([id, strong], i) => {
+    const [x, y, w, h] = marks(doc[id])[0], M = lying(doc[id], s), to = i ? place(M, -doc[id].w / 2 + 30, doc[id].h / 2 + 2) : place(M, -doc[id].w / 2, y + h / 2), from = i ? bub.low : bub.side;
+    const p = i ? curve(from, [from[0] + 60, bub.dip], [to[0] - 60, bub.dip], to, 0, a) : curve(from, [mix(from[0], to[0], 0.5), from[1]], [mix(from[0], to[0], 0.5), to[1]], to, 0, a);
+    plain(); faded(strong, () => { line(p, 7, i ? PEN : "#fff", [[17, 11], -t * 40]); });
+  });
 }
 
-// ---------------------------------------------------------------- film
-function film() {
-  const scene = (from, to) => { const s = add(stage, "abs", "inset:0"); if (to) leave(s, to - 0.3); return s; };
-  const head = (words, from, to, sub) => {
-    const e = enter(add(stage, "head", "", words), from + 0.05, 14, 0.4); if (to) leave(e, to - 0.25, 0.2);
-    if (sub) { const s = enter(add(stage, "sub", "", sub), from + 0.5); leave(s, to - 0.25, 0.2); }
+// ---------------------------------------------------------------- the film
+function film(t) {
+  shoot(t, [
+    [0, 0, { zoom: 1.0, y: 0 }], [0, 2.4, { zoom: 1.05 }], [2.2, 1.6, { zoom: 1.16, x: 60, y: -20 }], [4.0, 0.9, { zoom: 2.05, x: -205, y: -28 }], [5.1, 0.7, { x: -165 }],
+    [6.9, 1.0, { zoom: 0.985, x: 0, y: 0 }], [8.9, 2.2, { pitch: 1.08, yaw: -0.42, zoom: 0.7, z: 380 }], [10.9, 3.0, { yaw: 0.2, zoom: 0.71 }],
+    [13.5, 1.0, { x: -165, y: 0, z: H + 60, zoom: 1.2, yaw: 0.12 }], [15.3, 1.3, { x: 0, y: 0, z: 380, zoom: 0.71, yaw: 0.04 }], [17.2, 4, { yaw: 0.14 }],
+    [20.9, 1.0, { x: 420, y: 60, z: H + 30, zoom: 1.12, yaw: -0.05 }], [22.4, 3.6, { yaw: 0.05 }], [25.8, 1.2, { x: -500, y: -330, z: 60, zoom: 1.75, yaw: -0.16 }], [27.8, 0.85, { x: -480, y: -300, z: H - 10, zoom: 1.5 }], [28.7, 1.0, { x: -40, y: 0, z: 380, zoom: 0.72, yaw: 0.02 }],
+  ]);
+  const scan = (x) => 7.7 + ((x + 1000) / 2000) * 2.3, visits = [[0, 375, 0.1], [560, 375, 2.2], [280, 0, 2.62], [280, -375, 3.04], [-560, -375, 3.46]];
+  const fresh = 27.2; // a new edition of the travel rules lands
+  const s = {
+    away: {}, noteScale: 1.2, flow: t * 34, lock: shown(t, 7.2, 40, 0.3), scan: t > 7.6 && t < 10.4 ? -1000 + ((t - 7.7) / 2.3) * 2000 : -2000,
+    pen: penAt(t, scan), rise: (d) => (d.note ? smooth(on(t, scan(d.x) + 1.35 + 0.25 * (d.n % 3), 1.25)) : 0),
+    lift: (d) => {
+      const step = visits.filter(([x, y]) => Math.abs(d.x - x) < 9 && Math.abs(d.y - y) < 20).reduce((a, v) => a + 26 * Math.abs(ring(t - v[2] - 0.38, 1.4, 5)), 0);
+      const read = d.id === "staff" ? 0 : 30 * Math.max(0, ring(t - scan(d.x) + 0.05, 1.1, 4)), told = d.id === "minutes" ? 46 * smooth(on(t, 5.3, 0.4)) * (1 - on(t, 6.9, 0.4)) : 0;
+      return step + read + told;
+    },
+    slab: smooth(on(t, 9.7, 1.5)), hub: pop(t, 11.5), edges: on(t, 11.5, 1.7), sag: -70 * ring(t - 14.42, 1.5, 3.4) , ripple: t - 15.5 > 0 && t < 18 ? t - 15.5 : 0,
+    look: (d) => (d.id === "minutes" ? { ring: smooth(on(t, 5.55, 0.45)) * (1 - on(t, 6.9, 0.3)), pen: t < 7 ? 0 : penAt(t, scan)(d) } : d.id === "travel" ? { grey: 1.3 * on(t, fresh - 0.15, 0.2) } : {}),
+    pulse: (d) => (STORY.has(d.id) ? on(t, 16.0, 0.75) : TABLES.has(d.id) ? on(t, 21.9, 0.5) : d.id === "travel" ? 1 - on(t, 27.85, 0.7) : 0),
+    noteLook: (n) => {
+      const mine = STORY.has(n.id) ? shown(t, 15.7, 21, 0.4) : TABLES.has(n.id) ? shown(t, 21.4, 26, 0.35) : n.id === "travel" ? shown(t, 28.5, 40, 0.3) : 0;
+      return { scale: 1 + 0.16 * mine, glow: mine, flip: n.id === "travel" ? Math.cos(smooth(on(t, 28.5, 0.55)) * Math.PI * 2) : 1 };
+    },
   };
-  const TOP = 236, LEFT = 110, KIND = { docx: "#2b579a", md: "#5a6878", csv: "#1d7a46", xlsx: "#1d7a46" };
+  s.only = t < 21 ? STORY : t < 26 ? TABLES : new Set(["travel"]);
+  s.focus = t < 21 ? shown(t, 15.7, 20.6) : t < 26 ? shown(t, 21.3, 25.6) : shown(t, 27.4, 40);
 
-  // the folder stays on screen from the question to the right answer
-  const drive = add(stage, "panel", `left:${LEFT}px;top:${TOP}px;width:560px;height:764px`, `<div class="bar">${C.folder}</div>`);
-  const rows = C.files.map((f) => { const k = f.split(".").pop(); return add(drive, "row", f === C.files[0] ? "margin-top:14px" : "", `<span class="ico" style="background:${KIND[k]}">${k.toUpperCase()}</span><span>${f}</span>`); });
-  const light = (i, color, from, to) => { const l = document.createElement("div"); l.className = `lit ${color}`; rows[i].prepend(l); move(l, [{ opacity: 0 }, { opacity: 1 }], from, 0.25); if (to) leave(l, to); };
-  leave(drive, 26.7);
-
-  const talk = (s) => add(s, "panel", `left:720px;top:${TOP}px;width:1090px;height:764px`, `<div class="bar">${C.chat}</div>`);
-
-  // 0-12: one file, one wrong answer
-  head(C.heads.ask, -1, 3.4);
-  const first = scene(0, 12), chat = talk(first); chat.style.height = "570px";
-  const ask = add(chat, "me", "top:92px"); type(ask, C.question, 0.4, 1.1);
-  move(ask, [{ opacity: 0 }, { opacity: 1 }], 0.3, 0.2);
-  head(C.heads.one, 3.4, 7.4);
-  const no = enter(add(chat, "tag red", "position:absolute;right:24px;top:9px", C.without), 3.4, 0);
-  light(0, "red", 3.9, 12);
-  const y = 212;
-  enter(add(chat, "step", `top:${y}px`, `<span class="dot" style="background:#8a97a6"></span>${C.opened}`), 3.8);
-  paper(chat, `left:36px;right:36px;top:${y + 46}px`, C.policy, C.policyText, "", 4.2);
-  const bad = enter(add(chat, "answer bad", `top:${y + 206}px;height:122px;display:flex;align-items:center`, `<strong>${C.five}</strong>`), 5.6);
-  head(C.heads.moved, 7.4, 12);
-  light(2, "amber", 7.8, 12);
-  const other = paper(first, `left:720px;top:${TOP + 594}px;width:1090px;height:170px;border-color:#efc968;background:#fffaf0;font-size:31px;padding:24px 36px`, C.minutes, C.minutesText, `<span class="tag" style="background:#fff0c4;color:#8a5200;font-size:22px;padding:5px 14px">${C.missed}</span>`, 7.8);
-  other.querySelector("b").style.fontSize = "26px";
-  pop(add(bad, "verdict red", "", C.wrong), 9.6);
-  const word = bad.querySelector("strong"), s = add(bad, "strike", `left:30px;top:60px;height:5px;width:${word.offsetWidth}px`);
-  wipe(s, 9.4, 0.3);
-
-  // 12-20: the folder becomes a map
-  head(C.heads.map, 12, 20, C.mapSub);
-  const map = scene(12, 20), NS = "http://www.w3.org/2000/svg", wires = document.createElementNS(NS, "svg");
-  wires.classList.add("wires"); map.append(wires);
-  const wire = (d, color, at, dash) => {
-    const p = document.createElementNS(NS, "path"); p.setAttribute("d", d); p.style.stroke = color; wires.append(p);
-    const n = p.getTotalLength(); p.style.strokeDasharray = n;
-    move(p, [{ strokeDashoffset: n }, { strokeDashoffset: 0 }], at, 0.6, "ease-in-out");
+  // which pages leave the desk
+  const pages = compare(t, s, { policy: [1010, 540], minutes: [1545, 540], scale: 2.12, from: 16.7, strike: 18.3, done: 20.7 });
+  const up = (late) => smooth(on(t, 22.3 + late, 0.8)) * (1 - smooth(on(t, 25.75, 0.6)));
+  s.away.contracts = { k: up(0), to: pinned(1010, 500, 2.6) }; s.away.suppliers = { k: up(0.12), to: pinned(1622, 500, 2.6) };
+  if (t > fresh - 0.4 && t < 40) s.over = () => {
+    const d = doc.travel, k = on(t, fresh - 0.4, 0.45), z = 190 * (1 - k * k) + 24 * Math.abs(ring(t - fresh - 0.05, 1.6, 6));
+    if (k > 0) page({ ...d, n: 61 }, flat(d.x + 12 - 1100 * (1 - brake(k)), d.y + 8, z, 0.05 - 0.5 * (1 - k)), { lift: z * 0.4 + 6, pen: brake(on(t, fresh + 0.3, 0.35)) });
   };
-  C.files.forEach((_, i) => light(i, "blue", 12.5 + i * 0.16, 13.6 + i * 0.12));
-  const BOX = [[880, 246, 930, 326], [880, 606, 930, 118], [880, 752, 930, 118], [880, 898, 930, 118]], FROM = [[0, 2], [3], [4], [5]];
-  C.cards.forEach((c, i) => {
-    const [x, top, w, h] = BOX[i], at = [14.2, 16.4, 16.7, 17][i];
-    const lines = c.lines.map(([tag, say, from], k) => i
-      ? `<div class="from" style="font-size:24px;margin-top:8px;display:flex;justify-content:space-between"><span style="color:var(--ink);font-weight:500">${say}</span><span>${from}</span></div>`
-      : `<div class="line"><div class="say" style="margin-top:20px;font-size:32px"><u class="${k ? "n" : "o"}">${tag}</u>${say}</div><div class="from" style="margin-left:${zh ? 58 : 78}px;font-size:24px">${from}</div></div>`).join("");
-    const card = enter(add(map, `card ${i ? "" : "main"}`, `left:${x}px;top:${top}px;width:${w}px;height:${h}px;${i ? "padding:16px 26px" : "padding:28px 32px"}`, `<h3 style="${i ? "font-size:27px" : "font-size:40px"}">${c.name}<small>${c.kind}</small></h3>${lines}`), at);
-    card.querySelectorAll(".line").forEach((l, k) => enter(l, at + 0.5 + k * 0.7));
-    FROM[i].forEach((f, k) => {
-      const y0 = TOP + 66 + 14 + 36 + f * 72 + 2, y1 = i ? top + h / 2 : top + 128 + k * 104, x0 = 672, bend = 776;
-      wire(`M${x0} ${y0}C${bend} ${y0} ${bend} ${y1} ${x} ${y1}`, i ? "#9fb0c3" : k ? "#14804a" : "#1f5fd0", at + 0.2 + k * 0.7);
-      light(f, i ? "blue" : k ? "amber" : "blue", at + 0.1 + k * 0.7, 20);
+  plain(); g.fillStyle = BACK; g.fillRect(0, 0, 1920, TALL);
+  if (t < 30.5) world(s);
+  veil(0.9 * Math.max(shown(t, 16.7, 20.8, 0.8), shown(t, 22.3, 25.8, 0.8)));
+  if (t < 30.5) { pages(); tables(t, s); }
+
+  if (t < 30.5) {
+    const hops = [
+      [-1, 0.1, 0, onScreen(960, -300, 1.2)], [0.12, 0.4, 0, inWorld(0, 400, 0, 1.25)], [2.2, 0.38, 150, inWorld(560, 390, 0, 1.25)], [2.62, 0.38, 150, inWorld(280, 20, 0, 1.25)], [3.04, 0.38, 70, inWorld(280, -262, 0, 1.25)], [3.46, 0.42, 60, inWorld(-560, -262, 0, 1.25)], [3.96, 0.46, 190, inWorld(-462, 92, 0, 1.0)],
+      [6.95, 0.6, 420, onScreen(300, -320, 1.4)], [13.95, 0.47, 0, inWorld(-165, 118, H, 1.12)], [16.7, 0.75, 260, onScreen(380, 900, 1.95)], [26.0, 0.75, 260, inWorld(-405, -205, 0, 0.92)],
+    ];
+    const bad = on(t, 5.95, 0.1) * (t < 7 ? 1 : 0), happy = shown(t, 19.0, 20.9, 0.05) > 0.5 || shown(t, 24.75, 26, 0.05) > 0.5 || t > 28.55;
+    const [hx, hy, hs] = walk(t, hops, { mood: bad ? -1 : happy ? 1 : 0, ...(t > 0.6 && t < 2 ? { look: [0, -1] } : t > 5.35 && t < 5.95 ? { look: [1, 0] } : t > 17.4 && t < 19 ? { look: [1, -0.4] } : t > 23 && t < 24.7 ? { look: [1, -0.4] } : t > 26.8 && t < 28.6 ? { look: [-0.9, t < 27.15 || t > 27.9 ? -1 : 0] } : {}) });
+    bubble(hx, hy, C.question, Math.max(0, pop(t, 0.6)) * (1 - on(t, 2.05, 0.15)), { px: 50 });
+    [2.5, 2.92, 3.34, 3.8].forEach((a) => bubble(hx, hy, ["?"], pop(t, a, 0.16) * (1 - on(t, a + 0.2, 0.08)), { px: 54, side: 0, weight: 800 }));
+    bubble(hx + 10 * ring(t - 5.95, 7, 7), hy, [C.old], pop(t, 4.55) * (1 - on(t, 6.8, 0.15)), { px: 62, side: 0, weight: 800, mark: bad ? "no" : "", badge: pop(t, 5.95, 0.3) });
+    bubble(hx, hy, C.question, pop(t, 14.55) * (1 - on(t, 15.35, 0.16)), { px: 46 });
+    if (t > 17.5 && t < 22) {
+      const k = pop(t, 18.95, 0.5) * (1 - on(t, 20.65, 0.2)), px = Math.min(72, 440 / wide(C.now, 1, 800)), w = bubble(hx, hy, [C.now], k, { px, side: 0, weight: 800, mark: "yes" });
+      sourceLines(t, 19.4, 20.6, { side: [hx + w / 2 + 6, hy - 24 - px * 1.1], low: [hx + 120, hy + 130], dip: 1010 }, s);
+    }
+    bubble(hx, hy, C.sumQuestion, pop(t, 21.35) * (1 - on(t, 23.6, 0.16)), { px: zh ? 46 : 40, side: 0 });
+    if (t > 23.7 && t < 26.2) {
+      const got = SIGNED.reduce((a, v, i) => a + (t > arrive(i) ? v : 0), 0), bump = 1 + 0.07 * SIGNED.reduce((a, _, i) => a + Math.max(0, ring(t - arrive(i), 3, 12)), 0);
+      bubble(hx, hy, [C.sum(got)], pop(t, 23.75, 0.3) * bump * (1 - on(t, 25.7, 0.2)), { px: 62, side: 0, weight: 800, mark: t > 24.8 ? "yes" : "", badge: pop(t, 24.8, 0.3) });
+      amounts(t, s, [hx, hy - 90]);
+    }
+  }
+  race(t); ending(t);
+  [["alone", 0.5, 6.8], ["build", 7.7, 13.5], ["ask", 14.4, 20.8], ["join", 21.4, 25.8], ["update", 26.5, 29.7]].forEach(([k, a, b]) => label(C.acts[k], shown(t, a, b, 0.35)));
+}
+
+// ---------------------------------------------------------------- one question, two spreadsheets
+const arrive = (i) => 23.95 + i * 0.14;
+const rowSpot = (id, j, s, x) => place(lying(doc[id], s), x, -doc[id].h / 2 + 50 + 20 + j * 17.4 + 8);
+function tables(t, s) {
+  const c = doc.contracts, p = doc.suppliers; if (!(s.away.contracts.k > 0)) return;
+  const hitSupplier = brake(on(t, 23.0, 0.25)), link = (i) => smooth(on(t, 23.15 + i * 0.05, 0.35)), off = 1 - on(t, 25.6, 0.3);
+  const mine = (r) => r[1] === "S006", order = (j) => c.rows.slice(0, j).filter(mine).length, dim = on(t, 23.2, 0.4) * off;
+  page(p, lying(p, s), { pen: 0, lift: 26 * s.away.suppliers.k, rows: { hit: (r) => (r[0] === "S006" ? hitSupplier * off : 0), mine: (r) => r[0] === "S006", dim } });
+  page(c, lying(c, s), { pen: 0, lift: 26 * s.away.contracts.k, rows: { hit: (r, j) => (mine(r) ? on(link(order(j)), 0.8, 0.2) * off : 0), mine, dim }, amounts: 1 });
+  plain(); const from = rowSpot("suppliers", 5, s, -p.w / 2 + 14);
+  if (hitSupplier > 0) faded(off, () => c.rows.forEach((r, j) => { if (!mine(r)) return; const k = link(order(j)), to = rowSpot("contracts", j, s, c.w / 2 - 10); if (k > 0) line(curve(from, [from[0] - 60, from[1]], [to[0] + 60, to[1]], to, 0, k), 7, GREEN); }));
+}
+function amounts(t, s, to) { // the matching amounts fly into the answer
+  let i = -1;
+  doc.contracts.rows.forEach((r, j) => {
+    if (r[1] !== "S006") return; i++;
+    const k = on(t, arrive(i) - 0.45, 0.45); if (k <= 0 || k >= 1) return;
+    const a = rowSpot("contracts", j, s, 70), e = k * k * (3 - 2 * k), x = mix(a[0], to[0], e), y = mix(a[1], to[1], e) - 120 * 4 * e * (1 - e) * 0.6;
+    use(pinned(x, y, mix(1, 0.85, e) * (1 - on(k, 0.86, 0.14)))); const w = wide(r[2], 32, 800) + 34; shade(w, 50, 10, 8, 0.35); box(-w / 2, -25, w, 50, 10, "#6fdca9"); say(r[2], 0, 0, 32, { weight: 800, align: "center" });
+  });
+}
+
+// ---------------------------------------------------------------- the measured difference: same tasks, the true ratio of times
+const START = 30.45, SPAN = 2.6, RATIO = 865 / 1053, TRACK = [250, 1450], FOLD = 36.2;
+function race(t) {
+  if (t < 29.8 || t >= FOLD) return;
+  const a = smooth(on(t, 29.8, 0.55)), b = smooth(on(t, 29.88, 0.55)), N = 8, away = smooth(on(t, 33.15, 0.4));
+  plain(); g.fillStyle = AMBER; g.fillRect(-1920 + 1920 * a, 0, 1920, 541); g.fillStyle = BLUE; g.fillRect(1920 - 1920 * b, 540, 1920, 540);
+  [0, 1].forEach((lane) => {
+    const top = lane * 540, y = top + 325, shift = (lane ? 1 - b : a - 1) * 1920, ink = lane ? "#fff" : INK, X = (i) => mix(...TRACK, i / N);
+    const long = SPAN * (lane ? RATIO : 1), end = START + long, run = clamp((t - START) / long), over = t - end, going = run > 0 && run < 1;
+    use(pinned(shift, 0)); faded(1 - on(t, FOLD - 0.35, 0.25), () => say(C.lanes[lane], 72, top + 86, 52, { weight: 800, color: ink }));
+    faded(1 - away, () => {
+      if (lane) line([[X(0), y + 46], [X(N), y + 46]], 6, "rgba(255,255,255,.5)");
+      for (let i = 0; i <= N; i++) { // over every file, or along the map with a look at three of them
+        const hit = 12 * Math.abs(ring(t - START - (i / N) * long, 2, 6)) * (t > START ? 1 : 0), picks = [0, 3, 8, 13, 16, 17, 19, 20, 5];
+        if (lane && [2, 5, 7].includes(i)) { use(pinned(shift, 0)); line([[X(i), y + 60], [X(i), y + 120]], 5, "#fff", [[9, 7], 0]); page({ ...docs[picks[i]], title: "" }, pinned(X(i) + shift, y + 152 + hit, 0.42)); }
+        if (lane) { const n = docs.filter((q) => q.note)[i].note; note({ ...n, label: "", color: i % 3 === 1 ? "#6fdca9" : PEN }, pinned(X(i) + shift, y + 46 + hit, 1.9)); }
+        else page({ ...docs[picks[i]], title: "" }, pinned(X(i) + shift, y + 84 + hit, 0.6, (i % 2 ? 1 : -1) * 0.05));
+      }
+      use(pinned(shift + TRACK[1] + 92, y + 30)); line([[0, 0], [0, -200]], 9, ink); for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) { g.fillStyle = (r + c) % 2 ? "#fff" : INK; g.fillRect(5 + c * 30, -200 + r * 30, 30, 30); }
+      const sec = Math.round(Math.min(1053 * clamp((t - START) / SPAN), lane ? 865 : 1053));
+      use(pinned(shift + 1848, top + 92, 1 + 0.2 * Math.max(0, ring(over, 2, 5)))); say(sec.toLocaleString("en-US") + (zh ? " 秒" : " s"), 0, 0, 84, { weight: 800, align: "right", color: ink });
+      const f = run * N, k = f % 1, high = going ? 88 * 4 * k * (1 - k) : over > 0 ? 70 * Math.abs(Math.sin(over * 6)) * Math.exp(-over * 1.3) : 0;
+      agent([1.6, 0, 0, 1.6, X(f) + shift, y + (lane ? 22 : 24) - high], { squash: going ? 0.17 * Math.cos(k * Math.PI * 2) : 0.018 * Math.sin(t * 5), look: [run < 1 ? 1 : 0, 0], lag: going ? -0.7 : 0.1 * Math.sin(t * 5), mood: over > 0 ? 1 : 0 });
     });
   });
-
-  // 20-27: the same question, answered from both files
-  head(C.heads.again, 20, 27);
-  const second = scene(20, 27), chat2 = talk(second);
-  enter(chat2, 20, 0, 0.3);
-  add(chat2, "tag blue", "position:absolute;right:24px;top:9px", C.withMap);
-  add(chat2, "me", "top:92px", C.question);
-  enter(add(chat2, "step", `top:${y}px`, `<span class="dot"></span>${C.searched}<span class="tag blue" style="font-size:22px;padding:4px 14px">${C.found}</span>`), 20.5);
-  light(0, "blue", 20.8, 27); light(2, "blue", 21.1, 27);
-  const half = `width:498px;height:176px;top:${y + 58}px;`;
-  paper(chat2, half + "left:36px", C.policy, C.policyText, `<span class="tag grey" style="font-size:20px;padding:3px 12px">${C.old}</span>`, 20.8);
-  paper(chat2, half + "right:36px;border-color:#9fd6b8", C.minutes, C.minutesText, `<span class="tag green" style="font-size:20px;padding:3px 12px">${C.now}</span>`, 21.1);
-  const good = enter(add(chat2, "answer good", `top:${y + 262}px`, `<strong>${C.three}</strong><p>${C.threeMore}</p><p style="color:var(--green);font-weight:650;font-size:24px">${C.sources}${zh ? "：" : ": "}${C.minutes}${zh ? "；" : "; "}${C.policy}</p>`), 22);
-  pop(add(good, "verdict green", "", `✓ ${C.right}`), 22.7);
-
-  // 27-33: what else
-  head(C.heads.more, 27, 33);
-  const more = scene(27, 33);
-  const tiles = C.tiles.map(([a, b], i) => enter(add(more, "tile", `left:${110 + (i % 2) * 870}px;top:${230 + (i >> 1) * 396}px`, `<h3>${a}</h3><p>${b}</p>`), 27.3 + i * 0.6));
-  const at = (i) => 27.5 + i * 0.6;
-  const chips = add(tiles[0], "chips");
-  C.kinds.forEach((k, i) => enter(add(chips, "chip", "", k), at(0) + i * 0.08, 10, 0.3));
-  const list = (tile, rows, colors, start) => { const l = add(tile, "lines"); rows.forEach(([a, b], i) => enter(add(l, "", "", `<span>${a}</span><span class="tag ${colors[i]}">${b}</span>`), start + i * 0.15, 10, 0.3)); };
-  list(tiles[1], C.versions, ["grey", "green", "grey"], at(1));
-  enter(add(tiles[2], "sheet", "left:38px;top:166px;width:368px", C.join[0]), at(2), 10); enter(add(tiles[2], "sheet", "right:38px;top:166px;width:368px", C.join[1]), at(2) + 0.12, 10);
-  enter(add(tiles[2], "total", "", `<span>${C.join[2]}</span><span>${C.join[3]}</span>`), at(2) + 0.5, -14);
-  list(tiles[3], C.rules, ["blue", "blue", "red"], at(3));
-
-  // 33-37: the measurement
-  head(C.heads.proof, 33, 37, C.bench);
-  const proof = scene(33, 37), SHARE = [[1, 865 / 1053], [1, 2.76 / 3.12], [0.56, 0.598]];
-  C.bars.forEach(([name, a, b, change], i) => {
-    const [, big, unit] = change.match(/^(\S+)\s*(.*)$/), m = enter(add(proof, "metric", `left:${110 + i * 580}px;top:300px`, `<h3>${name}</h3><strong>${big}<small>${unit}</small></strong>`), 33.1 + i * 0.1);
-    [a, b].forEach((value, k) => {
-      const l = add(m, "lane", `top:${272 + k * 126}px`, `<p style="color:${k ? "var(--blue)" : "var(--soft)"}"><span>${C.lanes[k]}</span><span style="color:var(--ink)">${value}</span></p><div style="width:${SHARE[i][k] * 100}%;background:${k ? "var(--blue)" : "#a9b5c2"}"></div>`);
-      wipe(l.querySelector("div"), 33.4 + i * 0.1 + k * 0.15, 0.5);
-    });
+  const tag = pop(t, 30.35) * (1 - smooth(on(t, 33.1, 0.2)));
+  if (tag > 0) { const w = wide(C.acts.race, 44, 800) + 64; use(pinned(960, 540, tag)); box(-w / 2, -42, w, 84, 42, "#fff"); say(C.acts.race, 0, 0, 44, { weight: 800, align: "center" }); }
+  // the three results, files only above and with the map below
+  C.bars.forEach(([name, x, y, change], i) => {
+    const cx = 330 + i * 630, at = 33.3 + i * 0.14, off = 1 - smooth(on(t, FOLD - 0.42 + i * 0.05, 0.28)), k = pop(t, at, 0.4) * off; if (k <= 0) return;
+    use(pinned(cx, 330, k)); say(x, 0, 0, 92, { weight: 800, align: "center" });
+    use(pinned(cx, 760, pop(t, at + 0.12, 0.45) * off)); say(y, 0, 0, 124, { weight: 800, align: "center", color: "#fff" });
+    use(pinned(cx, 905, pop(t, at + 0.3, 0.4) * off)); const l = wide(change, 50, 800) + 52; box(-l / 2, -42, l, 84, 42, PEN); say(change, 0, 0, 50, { weight: 800, align: "center" });
+    use(pinned(cx, 540, k)); const w = wide(name, 40, 800) + 60; box(-w / 2, -38, w, 76, 38, "#fff"); say(name, 0, 0, 40, { weight: 800, align: "center" });
   });
-
-  // 37-40: name and first command
-  const end = add(stage, "abs", "inset:0;text-align:center");
-  enter(add(end, "abs", "left:0;right:0;top:190px;display:flex;align-items:center;justify-content:center;gap:30px", `${LOGO(150)}<span class="name" style="font-size:116px">DeepOntology</span>`), 37.1);
-  enter(add(end, "abs", `left:0;right:0;top:400px;font-size:${zh ? 68 : 60}px;font-weight:700`, C.heads.end), 37.4);
-  const cmd = enter(add(end, "cmd", "left:50%;top:556px", "$ deepontology demo"), 37.7); cmd.style.marginLeft = `${-cmd.offsetWidth / 2}px`;
-  enter(add(end, "abs", "left:0;right:0;top:730px;font-size:32px;font-weight:550;color:var(--soft);line-height:1.7", `${C.works}<br>${C.open}`), 38);
 }
 
-// ---------------------------------------------------------------- README: what it does, in three steps
-function hero() {
-  const X = [28, 392, 856], W = [330, 430, 396], c = C.cards;
-  const col = C.steps.map(([a, b], i) => add(stage, `part ${i === 1 ? "main" : ""}`, `left:${X[i]}px;width:${W[i]}px`, `<h2><span>${i + 1}</span>${a}</h2><p>${b}</p>`));
-  const body = col.map((k) => { const b = add(k, "abs", "inset:0"); leave(b, 9.65, 0.3); return b; });
-  C.files.slice(0, 7).forEach((f, i) => { const k = f.split(".").pop(); const r = add(col[0], "file", `top:${112 + i * 62}px`, `<span class="ico ${k}">${k.toUpperCase()}</span>${f.replace(/(-18)?\.\w+$/, "").replace("06-18", "06").replace(" (current)", "")}`); const l = add(body[0], "scan", `top:${108 + i * 62}px`); move(l, [{ opacity: 0 }, { opacity: 1 }], 0.3 + i * 0.12, 0.25); if (i && i !== 2) leave(l, 1.6 + i * 0.1); r.style.zIndex = 1; });
-  const main = enter(add(body[1], "fact on", "top:112px;height:212px", `<h3>${c[0].name}</h3>`), 1.4);
-  [[C.old, "grey", C.short[0], C.policy], [C.now, "green", C.short[1], C.minutes]].forEach(([tag, color, say, from], k) => enter(add(main, "abs", `left:20px;top:${62 + k * 72}px;white-space:nowrap`, `<span class="tag ${color}">${tag}</span> <b style="font-size:${zh ? 22 : 19}px">${say}</b><small>${from}</small>`), 1.8 + k * 0.6));
-  [c[1], c[2], c[3]].forEach((f, k) => enter(add(body[1], "fact", `top:${338 + k * 74}px;height:62px`, `<h3>${f.name}<span class="tag blue">${f.kind}</span></h3>`), 3 + k * 0.25));
-  enter(add(body[2], "said", "top:112px", C.question), 4.2);
-  const a = enter(add(body[2], "answer good", `left:20px;right:20px;top:226px;height:322px;padding:22px 24px`, `<strong>${C.three}</strong><p>${C.threeMore}</p>`), 5.2);
-  enter(add(a, "abs", "left:24px;right:24px;bottom:20px;font-size:20px;line-height:1.55;font-weight:600;color:var(--green)", `${C.sources}<br>1. ${C.minutes}<br>2. ${C.policy}`), 5.9);
-  [0, 1].forEach((i) => enter(add(stage, "arrow", `left:${X[i + 1] - 34}px`, `<svg width="34" height="34" viewBox="0 0 34 34"><path d="M5 17h21M18 8l9 9-9 9" fill="none" stroke="#1f5fd0" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`), -2));
+// ---------------------------------------------------------------- both halves fold into the logo
+const LOGO = (x, y, k, up) => [14 * k, 6.5 * k, -14 * k, 6.5 * k, x, y + (up ? -7.75 : 7.75) * k];
+export function logo(x, y, k, p = () => 1) {
+  for (const up of [0, 1]) {
+    const M = between([1920, 0, 0, 540, 960, up ? 810 : 270], LOGO(x, y, k, up), p("fold"));
+    if (up) { plain(); faded(p("dots"), () => { for (const s of [-1, 1]) { const X = x + s * 6.5 * k, a = y - 7.75 * k; line([[X, a], [X, a + 15 * k * p("dots")]], 1.6 * k, "#b7791f", [[2 * k, 1.3 * k], 0]); } }); }
+    use(M); g.fillStyle = up ? tint(BLUE, "#1f5fd0", 1) : tint(AMBER, "#b7791f", p("fold")); g.fillRect(-0.5, -0.5, 1, 1);
+  }
+  plain(); [[-6.5, 0], [0, -3], [6.5, 0], [0, 3]].forEach(([a, b], i) => { const r = 1.6 * k * p("dot", i); if (r > 0) { g.beginPath(); g.arc(x + a * k, y + (b - 7.75) * k, r, 0, 7); g.fillStyle = "#fff"; g.fill(); } });
+}
+function ending(t) {
+  if (t < FOLD) return;
+  plain(); g.fillStyle = BACK; g.fillRect(0, 0, 1920, TALL);
+  const move = smooth(on(t, FOLD + 1.05, 0.6)), x = 960, y = mix(500, 300, move), k = mix(17, 11.5, move);
+  logo(x, y, k, (what, i) => (what === "fold" ? smooth(on(t, FOLD, 0.8)) : what === "dots" ? brake(on(t, FOLD + 0.75, 0.3)) : pop(t, FOLD + 0.68 + i * 0.07, 0.3)));
+  const rise = (at, yy, text, px, color, weight) => { const e = brake(on(t, at, 0.5)); faded(e, () => { plain(); say(text, 960, yy + (1 - e) * 40, px, { weight, align: "center", color }); }); };
+  rise(FOLD + 1.35, 590, "DeepOntology", 150, INK, 800); rise(FOLD + 1.65, 748, C.end, zh ? 62 : 54, INK, 700); rise(FOLD + 2, 890, C.works, 36, "#5a6b7f", 500);
 }
 
-// ---------------------------------------------------------------- social preview
-function sources(parent, a, b) {
-  paper(parent, "top:122px", C.policy, C.policyText, `<span class="tag grey">${C.old}</span>`, a);
-  paper(parent, "top:252px;border-color:#9fd6b8", C.minutes, C.minutesText, `<span class="tag green">${C.now}</span>`, b);
+// ---------------------------------------------------------------- README: files below, map above, answer beside them
+function hero(t) {
+  const L = LENGTH; // the camera rests once the map is up: a moving one would make the file four times as large
+  const near = 1 - smooth(on(t, 1.35, 1.5)) + smooth(on(t, 9.0, 0.95)); // starts and ends close above the desk
+  Object.assign(cam, { x: mix(0, 90, near), y: mix(0, 60, near), z: mix(380, 0, near), zoom: mix(0.56, 1.08, near), pitch: mix(1.08, 0, near), yaw: mix(-0.13, 0, near), sx: mix(618, 960, near), sy: mix(492, 480, near) });
+  const scan = (x) => 0.9 + ((x + 1000) / 2000) * 1.4, home = 8.5, gone = 1 - smooth(on(t, home + 0.05, 0.65));
+  const s = {
+    away: {}, noteScale: zh ? 1.42 : 1.24, calm: 1, flow: t * 34, lock: 0, scan: t > 0.8 && t < 2.6 ? -1000 + ((t - 0.9) / 1.4) * 2000 : -2000, pen: (d) => penAt(t, scan)(d) * (1 - on(t, home + 0.8, 0.4)),
+    rise: (d) => (d.note ? smooth(on(t, scan(d.x) + 0.55 + 0.15 * (d.n % 3), 1.0)) * gone : 0), lift: (d) => (d.id === "staff" ? 0 : 34 * Math.max(0, ring(t - scan(d.x) + 0.05, 1.2, 4))),
+    slab: smooth(on(t, 2.1, 0.8)) * (1 - smooth(on(t, home + 0.25, 0.5))), hub: pop(t, 3.0) * gone, edges: on(t, 3.0, 1.1) * (1 - on(t, home, 0.4)), sag: -90 * ring(t - 4.62, 1.5, 3.6), ripple: t > 4.75 && t < 7 ? t - 4.75 : 0,
+    pulse: (d) => (STORY.has(d.id) ? on(t, 5.1, 0.6) : 0), only: STORY, focus: shown(t, 4.9, home - 0.2), noteLook: (n) => ({ scale: 1 + 0.14 * (STORY.has(n.id) ? shown(t, 4.9, home) : 0), glow: STORY.has(n.id) ? shown(t, 4.9, home) : 0, strike: n.id === "policy" ? brake(on(t, 6.7, 0.3)) * (1 - on(t, home, 0.2)) : 0, grey: n.id === "policy" ? shown(t, 6.7, home) : 0 }),
+  };
+  const pages = compare(t, s, { policy: [1352, 650], minutes: [1712, 650], scale: 1.6, from: 5.55, strike: 6.65, done: home });
+  plain(); g.fillStyle = BACK; g.fillRect(0, 0, 1920, TALL); world(s); pages();
+  const HERE = onScreen(mix(1310, 1250, near), mix(392, 800, near), mix(1.2, 1.5, near));
+  const [hx, hy] = walk(t < 0.2 ? t + L : t, [[-1, 0.1, 0, HERE], [4.15, 0.45, 120, inWorld(-165, 125, H, 1.55)], [5.6, 0.6, 170, HERE]], { mood: t > 7 && t < home ? 1 : 0, look: t > 0.9 && t < 4 ? [-1, 0.2] : t > 6.2 && t < 7 ? [0.4, 1] : [0, 0] });
+  bubble(hx + mix(128, 0, near) + 6, hy + mix(118, 0, near), C.question, pop(t, 0.35) * (1 - on(t, 4.0, 0.14)), { px: zh ? 42 : 34, side: 2 });
+  const px = Math.min(58, 350 / wide(C.now, 1, 800));
+  bubble(hx + 76 + px * 1.3, hy + 118, [C.now], pop(t, 7.0, 0.45) * (1 - on(t, home, 0.18)), { px, side: 2, weight: 800, mark: "yes" });
 }
 
-function social() {
-  add(stage, "abs", "left:70px;top:70px;display:flex;align-items:center;gap:18px", `${LOGO(76)}<span class="name" style="font-size:54px;letter-spacing:-1px">DeepOntology</span>`);
-  add(stage, "abs", "left:70px;top:210px;font-size:58px;line-height:1.16;font-weight:800;letter-spacing:-1.5px;white-space:nowrap", C.social.join("<br>"));
-  add(stage, "abs", "left:72px;top:392px;width:500px;font-size:29px;line-height:1.42;font-weight:500;color:var(--soft)", C.socialSub);
-  const c = add(stage, "col right", "right:56px;top:74px;width:560px", `<span class="tag blue">${C.withMap}</span>`);
-  add(c, "step", "", `<span class="dot"></span>${C.found}`);
-  sources(c, -2, -2);
-  add(add(c, "answer good", "", `<strong>${C.three}</strong>`), "verdict green", "", `✓ ${C.right}`);
+function social() { // the name, and the whole idea in one still
+  Object.assign(cam, { x: 0, y: 0, z: 380, zoom: 0.5, pitch: 1.08, yaw: -0.13, sx: 1345, sy: 488 });
+  plain(); g.fillStyle = BACK; g.fillRect(0, 0, 1920, TALL);
+  world({ away: {}, noteScale: zh ? 1.42 : 1.24, flow: 0, scan: -2000, pen: () => 1, rise: (d) => +!!d.note, slab: 1, hub: 1, edges: 1, only: STORY, focus: 1, noteLook: (n) => (STORY.has(n.id) ? { scale: 1.14, glow: 1, strike: +(n.id === "policy"), grey: +(n.id === "policy") } : {}) });
+  logo(170, 210, 6.4); plain(); say("DeepOntology", 80, 400, 88, { weight: 800 });
+  C.social.forEach((l, i) => say(l, 80, 520 + i * 74, 54, { weight: 700, color: "#3c4c60" }));
 }
 
-await Promise.all([400, 500, 550, 600, 650, 700, 750, 800].flatMap((w) => ["Archivo Variable", "Noto Sans SC"].map((f) => document.fonts.load(`${w} 20px "${f}"`, JSON.stringify(C) + "DeepOntology$✓"))));
-({ film, poster: film, hero, social })[mode]();
-if (mode === "poster") add(stage, "abs", "inset:0;background:rgba(20,32,46,.28);display:flex;align-items:center;justify-content:center", `<svg width="220" height="220" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="#1f5fd0"/><path d="M40 30 72 50 40 70z" fill="#fff"/></svg>`);
-// The README animation opens on the finished picture, so that a still of it explains itself.
-const START = { hero: 6.6 }[mode] || 0;
-window.seek = (t) => { t = (t + START) % LENGTH; for (const a of all) a.currentTime = t * 1000; };
+// ---------------------------------------------------------------- run
+await Promise.all([500, 700, 800].flatMap((w) => ["Archivo Variable", "Noto Sans SC"].map((f) => document.fonts.load(`${w} 20px "${f}"`, JSON.stringify(C) + "DeepOntology0123456789,.%−秒元"))));
+const OPEN = { hero: 7.4 }[mode] || 0; // the README animation opens on the finished picture, so that a still of it explains itself
+window.seek = (t) => {
+  g.globalAlpha = 1; t = (t + OPEN) % LENGTH; ({ film, poster: film, hero, social })[mode](t);
+  if (mode === "poster") { use(pinned(960, 540)); g.beginPath(); g.arc(0, 0, 104, 0, 7); g.fillStyle = INK; g.fill(); g.beginPath(); g.moveTo(-28, -46); g.lineTo(50, 0); g.lineTo(-28, 46); g.closePath(); g.fillStyle = "#fff"; g.fill(); }
+};
 window.film = { LENGTH };
 seek(0);
 if (!query.has("still")) { const from = performance.now(); (function tick() { seek(((performance.now() - from) / 1000) % LENGTH); requestAnimationFrame(tick); })(); }

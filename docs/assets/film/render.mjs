@@ -1,11 +1,12 @@
 // Render the README pictures of this folder. Needs Node 20+, Chromium, and once, here or in a parent folder:
 //   npm i --no-save playwright-core ffmpeg-static @fontsource-variable/archivo @fontsource/noto-sans-sc
-//   node render.mjs film|hero|poster|social en|zh OUTPUT [--at 1.5,8]   film takes the sound from score.py: SCORE=score.wav
+//   node render.mjs film|poster|social en|zh OUTPUT [--at 1.5,8]       film takes the sound from score.py: SCORE=score.wav
+//   node render.mjs hero en|zh FOLDER                                  writes frames, webp.py makes the animation
 //   node render.mjs watch                                              play it in a browser
 // CHROME points to a Chromium executable, PAGES sets how many render at once. --at writes single PNG frames.
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { createReadStream, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, normalize, resolve } from "node:path";
@@ -29,7 +30,7 @@ if (mode === "watch") { console.log(`${site}?mode=film&lang=en`); await new Prom
 
 const { chromium } = await import("playwright-core");
 const { default: ffmpeg } = await import("ffmpeg-static");
-const FPS = { film: 30, hero: 15 }[mode];
+const FPS = { film: 60, hero: 20 }[mode];
 const browsers = [];
 async function open() {
   const browser = await chromium.launch({ executablePath: process.env.CHROME });
@@ -43,7 +44,7 @@ async function open() {
 }
 const shot = async (page, t) => { await page.evaluate((t) => seek(t), t); return page.screenshot(); };
 
-const STILL = { social: "0", poster: "25.5" }[mode];
+const STILL = { social: "0", poster: "13.3" }[mode];
 if (flag === "--at" || STILL) {
   const list = (times || STILL).split(",");
   await Promise.all([0, 1, 2, 3, 4, 5].map(async (k) => {
@@ -55,17 +56,17 @@ if (flag === "--at" || STILL) {
   process.exit(0);
 }
 
-const work = mkdtempSync(join(tmpdir(), "film-"));
+const work = mode === "hero" ? resolve(output) : mkdtempSync(join(tmpdir(), "film-"));
+mkdirSync(work, { recursive: true });
 const first = await open(), total = Math.round((await first.evaluate(() => film.LENGTH)) * FPS), PAGES = Number(process.env.PAGES || 6);
 await Promise.all(Array.from({ length: PAGES }, async (_, k) => {
   const page = k ? await open() : first;
   for (let i = k; i < total; i += PAGES) writeFileSync(join(work, `${String(i).padStart(5, "0")}.png`), await shot(page, i / FPS));
 }));
 await Promise.all(browsers.map((b) => b.close()));
-const sound = mode === "film" && process.env.SCORE ? ["-i", process.env.SCORE, "-c:a", "aac", "-b:a", "192k", "-shortest"] : [];
-const encode = mode === "film"
-  ? [...sound, "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-vf", "scale=out_color_matrix=bt709", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
-  : ["-c:v", "libwebp_anim", "-quality", process.env.QUALITY || "60", "-compression_level", "5", "-loop", "0"];
+if (mode === "hero") process.exit(0);
+const sound = process.env.SCORE ? ["-i", process.env.SCORE, "-c:a", "aac", "-b:a", "192k", "-shortest"] : [];
+const encode = [...sound, "-c:v", "libx264", "-preset", "slow", "-tune", "animation", "-crf", "26", "-vf", "scale=out_color_matrix=bt709", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p", "-movflags", "+faststart"];
 const [code] = await once(spawn(ffmpeg, ["-y", "-loglevel", "error", "-framerate", String(FPS), "-i", join(work, "%05d.png"), ...encode, resolve(output)], { stdio: "inherit" }), "exit");
-if (process.env.KEEP) console.log(work); else rmSync(work, { recursive: true });
+rmSync(work, { recursive: true });
 process.exit(code);

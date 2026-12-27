@@ -16,12 +16,13 @@ Tests for vectors are skipped if you install without `vector`.
 
 `docs/assets/draw.py` draws the cards, the results chart and the diagrams of the README. The benchmark numbers come from `bench/results/n2.json`.
 
-The film, the two animations of the README and the social preview image are one web page in `docs/assets/film/`: `film.js` holds the shots, `style.css` the look, `copy.js` every word, `score.py` synthesises the music and mixes in the recorded effects from `sfx/`. File names, rules and totals come from the bundled example. Every frame depends only on its time, so rendering twice gives the same pictures.
+The film, the animation at the top of the README and the social preview image are one canvas page in `docs/assets/film/`: `film.js` holds the story, `world.js` the desk and the map above it, `kit.js` draws the pages, the notes and the agent, `copy.js` has every word, `score.py` synthesises the music and mixes in the recorded effects from `sfx/`. File names, rules and totals come from the bundled example. Every frame depends only on its time, so rendering twice gives the same pictures.
 
 ```bash
 cd docs/assets/film
 node render.mjs watch                               # play it in a browser; ?mode=film|hero|social&lang=en|zh
-node render.mjs hero en ../hero-en.webp             # what it does, in three steps
+node render.mjs hero en frames                       # the animation at the top of the README
+uv run --no-project --with pillow --with numpy webp.py frames ../hero-en.webp
 uv run --no-project --with numpy --with scipy score.py score.wav
 SCORE=score.wav node render.mjs film en ../film-en.mp4
 ```

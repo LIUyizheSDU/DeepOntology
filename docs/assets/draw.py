@@ -1,7 +1,7 @@
 """Draw the still pictures of the README: python docs/assets/draw.py
 
-Light cards in the colours of the film, in English and Chinese. The benchmark numbers are read from
-bench/results/n2.json, the terminal shows the bundled demo. The film and the animations
+Light cards, in English and Chinese. The benchmark numbers are read from
+bench/results/n2.json, the terminal shows the bundled demo. The film and the animation
 are in film/.
 """
 

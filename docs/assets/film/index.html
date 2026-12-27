@@ -2,11 +2,11 @@
 <meta charset="utf-8">
 <title>DeepOntology film</title>
 <link rel="stylesheet" href="style.css">
-<main></main>
+<canvas></canvas>
 <!-- Serve with `node render.mjs watch`: it adds the fonts. -->
 <script src="copy.js"></script>
 <script type="module">
-  const files = ["@fontsource-variable/archivo/wdth.css", ...[400, 500, 600, 700, 800].map((w) => `@fontsource/noto-sans-sc/${w}.css`)];
+  const files = ["@fontsource-variable/archivo/wdth.css", ...[500, 700, 800].map((w) => `@fontsource/noto-sans-sc/${w}.css`)];
   await Promise.all(files.map((f) => new Promise((done) => { const l = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `/node_modules/${f}`, onload: done }); document.head.append(l); })));
   await import("./film.js");
 </script>

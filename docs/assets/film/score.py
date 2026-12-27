@@ -1,7 +1,7 @@
 """Synthesise the soundtrack of the film: uv run --with numpy --with scipy score.py score.wav
 
-A light, even accompaniment: 120 beats a minute, one bar = 2 seconds, D major. The music is computed
-here. Keys, paper and marker are recordings in sfx/, all CC0 (see THIRD_PARTY.md).
+A light accompaniment: 120 beats a minute, one bar = 2 seconds, D major. The music is computed
+here. Keys, paper, marker and whoosh are recordings in sfx/, all CC0 (see THIRD_PARTY.md).
 Times are film times, see film.js.
 """
 
@@ -95,69 +95,137 @@ def bell(f):
     )
 
 
-# --- the accompaniment: one chord a bar, D, B minor, G, A
+def clap():
+    t = clock(0.18)
+    x = band(random.normal(size=len(t)), 1100, 4200)
+    return x * (np.exp(-t * 28) + 0.6 * np.exp(-((t - 0.018) ** 2) / 2e-5))
+
+
+def hop(n, seconds=0.16):  # the agent jumps: a short round note that slides up
+    t = clock(seconds)
+    f = note(n) * (1 + 0.5 * t / seconds)
+    return np.sin(sweep(f)) * np.sin(np.pi * np.minimum(t / seconds, 1)) ** 0.7
+
+
+def thud(f=62, seconds=0.35):  # and lands
+    t = clock(seconds)
+    return np.sin(sweep(f + 60 * np.exp(-t * 45))) * np.exp(-t * 11)
+
+
+def air(seconds, low, high):  # something large moves past
+    t = clock(seconds)
+    x = band(random.normal(size=len(t)), low, high)
+    return x * np.sin(np.pi * t / seconds) ** 2
+
+
+# --- the accompaniment: one chord a bar, D, B minor, G, A. It opens up when the agent lands on the map
 CHORDS = [(0, 4, 7, 14), (-3, 0, 4, 11), (-7, 0, 4, 9), (-5, 2, 7, 11)]
-MOOD = [(-3, 0, 4, 7), (-7, -3, 0, 4)]  # while the answer is wrong
+LANDS, FOLDS = 7, 18  # bars
 for bar in range(20):
-    start, wrong = bar * 2.0, 4 <= bar < 6
-    chord = MOOD[bar - 4] if wrong else CHORDS[bar % 4]
-    if bar == 19:
-        chord = CHORDS[0]
-    level = 0.55 if bar < 2 or wrong else 0.8 if bar < 10 else 1.0
+    start, wrong = bar * 2.0, bar == 3
+    chord = (-3, 0, 3, 6) if wrong else CHORDS[0] if bar >= FOLDS else CHORDS[(bar - LANDS) % 4]
+    full = LANDS <= bar < FOLDS
+    level = 0.5 if bar < 3 or wrong else 0.75 if bar < LANDS else 1.0
     t = clock(2.1)
     pad = sum(np.sin(2 * np.pi * note(n + d) * t + n) for n in chord for d in (0, 0.06, 12.04))
-    put(wet, start, pad * np.minimum(t / 0.3, 1) * np.minimum((2.1 - t) / 0.3, 1), 0.012)
-    if bar == 19:
-        for k, n in enumerate((0, 7, 12, 16, 19)):
-            put(wet, start + k * 0.05, key(note(n), 2.0), 0.35, (k - 2) * 0.2)
-        put(
-            music,
-            start,
-            np.sin(2 * np.pi * note(-12) * clock(1.8)) * np.exp(-clock(1.8) * 1.6),
-            0.25,
-        )
+    put(wet, start, pad * np.minimum(t / 0.3, 1) * np.minimum((2.1 - t) / 0.3, 1), 0.014)
+    if bar >= FOLDS:
         continue
     for step, pick in enumerate((0, 2, 1, 3, 2, 1, 3, 2)):
-        if bar < 2 and step % 2:
+        if (bar < 3 and step % 2) or (wrong and step):
             continue
         tone, at = key(note(chord[pick] + 12)), start + step * 0.25
         put(music, at, tone, (0.34 if step % 4 == 0 else 0.24) * level, 0.35 * (-1) ** step)
         put(wet, at, tone, 0.09 * level, -0.35 * (-1) ** step)
-    if bar >= 2:
+    if bar >= 1 and not wrong:
         t = clock(0.42)
-        for beat in (0, 1.5, 2) if not wrong else (0,):
-            low = np.sin(2 * np.pi * note(chord[0] - 12) * t) + 0.35 * np.sin(
-                2 * np.pi * note(chord[0]) * t
-            )
-            put(
-                music,
-                start + beat * 0.5,
-                low * np.exp(-t * 5) * np.minimum(t / 0.01, 1),
-                0.19 * level,
-            )
-    if bar >= 6:
-        for beat in range(4):
-            if beat % 2 == 0:
-                put(dry, start + beat * 0.5, kick(), 0.30)
-            put(dry, start + beat * 0.5 + 0.25, hat(0.03), 0.10, 0.25)
+        for beat in (0, 1.5, 2, 3.5) if full else (0, 2):
+            low = np.sin(2 * np.pi * note(chord[0] - 12) * t)
+            low = low + 0.35 * np.sin(2 * np.pi * note(chord[0]) * t)
+            shape = np.exp(-t * 5) * np.minimum(t / 0.01, 1)
+            put(music, start + beat * 0.5, low * shape, 0.21 * level)
+    for beat in range(4):
+        at = start + beat * 0.5
+        if full or (bar >= 4 and beat % 2 == 0):
+            put(dry, at, kick(), 0.32 if full else 0.2)
+        if full and beat % 2:
+            put(dry, at, clap(), 0.09, 0.1)
+        if bar >= 4:
+            put(dry, at + 0.25, hat(0.03), 0.10, 0.25)
+        if 15 <= bar < FOLDS:  # the race
+            put(dry, at + 0.125, hat(0.02), 0.05, -0.25)
+            put(dry, at + 0.375, hat(0.02), 0.05, -0.25)
 
 # --- what the picture does
-put(dry, 0.4, clip("keys", 180, seconds=1.0), 0.42, 0.25)  # the question
-for at in (4.2, 7.8, 20.8, 21.1):  # a page opens, a marker runs over it
-    put(dry, at - 0.05, clip("page"), 0.34, 0.2)
-    put(dry, at + 0.45, clip("marker", 250), 0.22, 0.2)
-for n, at in ((-5, 9.6), (-6, 9.78)):  # outdated
-    put(wet, at, key(note(n), 0.9), 0.85)
-for i in range(9):  # the folder is read, file by file
-    put(dry, 12.5 + i * 0.16, key(note((0, 2, 4, 7, 9, 12, 14, 16, 19)[i] + 12), 0.3), 0.22, -0.5)
-for i, at in enumerate((14.2, 14.9, 16.4, 16.7, 17.0)):  # cards of the map
-    put(wet, at, bell(note((12, 14, 16, 19, 24)[i])), 0.13, 0.3)
-for n, at in ((12, 22.7), (16, 22.8), (19, 22.9), (24, 23.0)):  # correct
+SCALE = (0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26)
+for at in (0.5, 2.58, 3.0, 3.42, 3.88, 4.42):  # from file to file
+    put(dry, at, thud(), 0.34)
+    put(dry, at - 0.03, clip("page"), 0.26, 0.2)
+for i, at in enumerate((2.2, 2.62, 3.04, 3.46, 3.96, 6.95, 16.7, 26.0)):
+    put(dry, at, hop((0, 2, 0, 2, 4, 7, 7, 4)[i]), 0.2)
+put(dry, 0.6, clip("keys", 180, seconds=0.9), 0.34, 0.25)  # the question
+for at in (14.55, 21.35):
+    put(dry, at, clip("keys", 180, seconds=0.6), 0.30, -0.2)
+for at in (4.55, 18.95, 23.75):  # an answer opens
+    put(dry, at, hop(12, 0.1), 0.18)
+put(dry, 5.5, clip("marker", 250), 0.32, 0.3)  # the date in the other file
+for n, at in ((-5, 5.95), (-6, 6.13)):  # outdated
+    put(wet, at, key(note(n), 0.9), 0.95)
+put(dry, 7.5, air(2.7, 500, 5000), 0.10)  # the reading light, column by column
+for i in range(7):
+    at = 7.88 + i * 0.327
+    put(dry, at, clip("marker", 250, 1.0 + 0.05 * i), 0.15, -0.6 + 0.2 * i)
+    put(dry, at, key(note(SCALE[i] + 12), 0.3), 0.2, -0.6 + 0.2 * i)
+for i in range(20):  # sentences arrive on the map
+    put(
+        wet,
+        10.5 + i * 0.12,
+        bell(note(SCALE[(i * 5) % 12] + 12)),
+        0.045 + 0.002 * i,
+        (-0.5, 0.5)[i % 2],
+    )
+put(dry, 9.3, air(1.8, 200, 1800), 0.12)  # the desk tilts, the map unfolds
+put(wet, 11.5, bell(note(12)), 0.2)
+put(dry, 14.42, thud(48, 0.7), 0.75)  # the agent lands on the map
+put(dry, 13.75, air(0.75, 300, 2500), 0.12)
+for i, n in enumerate((12, 16, 19, 24)):  # the question runs through the map
+    put(wet, 15.5 + i * 0.09, bell(note(n)), 0.16, (-0.5, 0.5, -0.3, 0.3)[i])
+for at in (16.8, 16.95, 22.35, 22.5):  # pages come up
+    put(dry, at, clip("page"), 0.36, 0.2)
+for at in (16.7, 20.75, 22.3, 25.75, 27.8, 28.7):
+    put(dry, at - 0.03, clip("whoosh"), 0.12)
+put(dry, 18.25, clip("marker", 250), 0.34, 0.1)  # the old rule is struck out
+for n, at in ((12, 18.95), (16, 19.03), (19, 19.11), (24, 19.19)):  # correct
     put(wet, at, bell(note(n)), 0.24)
+for i in range(6):  # rows match, then their amounts add up
+    put(dry, 23.2 + i * 0.05, key(note(SCALE[i] + 12), 0.2), 0.12, 0.4)
+    put(wet, 23.95 + i * 0.14, bell(note(SCALE[i + 2] + 12)), 0.15, -0.3)
+for n, at in ((19, 24.8), (24, 24.9)):
+    put(wet, at, bell(note(n)), 0.22)
+put(dry, 26.75, thud(), 0.3)
+put(dry, 27.05, clip("page"), 0.45, -0.3)  # a new file, one thread, one note
+put(dry, 27.25, thud(70), 0.45, -0.3)
 for i in range(4):
-    put(wet, 27.3 + i * 0.6, bell(note((12, 16, 19, 24)[i])), 0.12, (-0.4, 0.4)[i % 2])
-for at in (3.4, 7.4, 12, 20, 27, 33, 37):  # a new sentence at the top
-    put(dry, at - 0.05, clip("whoosh"), 0.10)
+    put(dry, 27.9 + i * 0.16, key(note((0, 4, 7, 12)[i] + 12), 0.25), 0.2, -0.3)
+put(wet, 28.6, bell(note(24)), 0.26)
+put(dry, 29.78, air(0.6, 300, 3500), 0.2)  # two halves
+SPAN, RATIO = 2.6, 865 / 1053  # the race, in the measured proportion
+for lane, (long, n, pan) in enumerate(((SPAN, 0, -0.4), (SPAN * RATIO, 12, 0.4))):
+    for i in range(1, 9):
+        put(dry, 30.45 + long * i / 8, key(note(n + SCALE[i % 5]), 0.18), 0.2 + 0.06 * lane, pan)
+for n in (12, 16, 19):
+    put(wet, 30.45 + SPAN * RATIO, bell(note(n)), 0.2, 0.3)
+put(dry, 30.45 + SPAN, thud(), 0.3, -0.3)
+for i in range(3):  # the results
+    put(dry, 33.32 + i * 0.14, thud(80), 0.3, (i - 1) * 0.4)
+    put(wet, 33.62 + i * 0.14, bell(note((12, 16, 19)[i])), 0.18, (i - 1) * 0.4)
+put(dry, 36.15, air(0.9, 250, 3000), 0.2)  # everything folds into the logo
+for i, n in enumerate((12, 16, 19, 24)):
+    put(wet, 36.9 + i * 0.07, bell(note(n)), 0.2, (-0.4, 0.4)[i % 2])
+for k, n in enumerate((0, 7, 12, 16, 19)):
+    put(wet, 37.55 + k * 0.04, key(note(n), 2.2), 0.42, (k - 2) * 0.2)
+t = clock(2.2)
+put(music, 37.55, np.sin(2 * np.pi * note(-12) * t) * np.exp(-t * 1.4), 0.32)
 
 # --- mix
 if len(sys.argv) > 2:  # the parts, for measuring

@@ -2,7 +2,7 @@
 
 <p align="center"><b>A knowledge map of your files, so your AI agent finds the right answer and shows where it came from.</b></p>
 
-<p align="center"><img src="docs/assets/hero-en.webp" alt="Three steps. 1: your files, such as policies, meeting minutes and spreadsheets. 2: a map of what they say; under Emergency purchase it keeps the old rule of 5 working days and the new rule of 3 working days from 1 July, each with its source. 3: your AI agent answers 3 working days and names both sources." width="100%"></p>
+<p align="center"><img src="docs/assets/hero-en.webp" alt="Files lie on a desk. A reading light marks the key sentence on each page, and the sentences rise to form a map above the desk, each still tied to its page. An AI agent asks when the paperwork for an emergency purchase is due, lands on the map, gets the old rule of 5 working days and the new rule of 3 working days with both pages, and answers 3 working days." width="100%"></p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1f5fd0?style=flat-square" alt="MIT license"></a>
