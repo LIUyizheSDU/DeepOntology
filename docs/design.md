@@ -1,83 +1,85 @@
-# 设计说明
+# Design notes
 
-## 要解决的问题
+**English** · [简体中文](zh-CN/design.md)
 
-agent 面对一个陌生的企业工作区（几千上万个文件：制度、台账、报表、纪要、模板……）回答业务问题时，最费时也最容易出错的是三件事：
+## The problem
 
-1. **找不到**：不知道哪些文件跟问题有关，问题里的说法（“请购单”）和文件里的叫法（“采购申请”）对不上。
-2. **看不全**：找到一个文件，却漏了另一个文件里的例外条款、口径说明或数据缺失。
-3. **说不准**：同一份制度有多个版本，或者规则散落在纪要里，不知道该信哪一份。
+When an agent answers business questions in an unfamiliar company workspace with thousands or tens of thousands of files (policies, ledgers, reports, minutes, templates and more), three problems cost the most time and cause the most errors.
 
-v2 的知识地图就针对这三点：把业务概念和它们的关系整理出来，统一叫法；把规则、口径、注意事项挂到对应概念上；每一条都指向能读到原文的段落，并标出权威版本。
+1. **Finding the files.** The agent has no idea which files matter. The question says “requisition form” and the files say “purchase request”.
+2. **Getting the full picture.** The agent finds one file but misses an exception, a metric definition or a gap in the data in another file.
+3. **Knowing what to trust.** A policy has several versions, or the rules are scattered across meeting minutes.
 
-主要场景是 **Workspace-Bench**：一个工作区对应很多道题，建一次图，答很多题，所以多花一些建图成本是值得的。
+The v2 knowledge graph, or map, addresses all three. It organizes business concepts and their relations under consistent names. It attaches rules, definitions and caveats to the relevant concepts. Each statement points to a readable source passage, and the map marks the authoritative version.
 
-## 设计原则
+The main use case is **Workspace-Bench**. Each workspace has many questions. One build serves many answers, so spending more on the build makes sense.
 
-1. **图谱只有节点和边。** 节点是业务对象（实体、流程、指标、角色、事件等），边是节点之间的关系。其余内容都是节点或边上的字段。
-2. **知识条目挂在节点或边上。** 规则、口径、流程、注意事项、定义统一叫 note，用 `type` 区分，不单独成为节点。
-3. **证据单独成一层。** 文件（source）和段落（segment）不是业务节点。节点、边和 note 通过 `evidence` 引用段落，通过 `files` 关联整份文件或一批文件。
-4. **能验证才算数。** `verified` 状态的 note 必须带原文引文（quote）。没有证据的规则和口径会给出警告。
-5. **接口少而稳定。** agent 只用四个只读工具：总览、搜索、查看、读原文。每个工具的输出都有篇幅上限，并告诉 agent 下一步可以做什么。
-6. **向量是可选增强。** 不装向量依赖、不下载模型也能正常使用，只是少了语义匹配这一个通道。
+## Design principles
 
-## 主要决定
+1. **The map contains only nodes and relations.** Nodes represent business objects such as entities, processes, metrics, roles and events. Relations connect nodes. Everything else is a field on a node or relation.
+2. **Statements belong to nodes or relations.** Rules, metric definitions, procedures, caveats and general definitions are all notes distinguished by `type`. They have no separate nodes.
+3. **Evidence has its own layer.** Files (source) and passages (segment) sit outside the business nodes. Nodes, relations and notes reference passages through `evidence` and link to whole files or groups of files through `files`.
+4. **Claims must be verifiable.** A `verified` note must include a quote from the source. Rules and metric definitions without evidence trigger warnings.
+5. **Keep the interface small and stable.** Agents use just four read-only tools for an overview, search, inspection and reading sources. Each tool limits output length and suggests what the agent can do next.
+6. **Vectors are optional.** Without vector dependencies or model downloads, everything works except the semantic matching channel.
 
-| 问题 | 决定 | 理由 |
+## Key decisions
+
+| Question | Decision | Reason |
 | --- | --- | --- |
-| 节点类型 | 7 种 kind：entity、process、metric、role、event、document、concept | kind 只用于展示和过滤，不影响结构。规则等不再作为节点类型 |
-| 分层 | 只有一层业务域（domain），只用来导航 | 第一版不做多级分类。业务域大致对应顶层目录或业务板块；`shared` 标记组织、人员这类跨域共用的域 |
-| 文件和节点的关联 | 段落级证据（`evidence`）加文件级关联（`files`，可用通配符） | 有些文件整份都跟节点有关（例如一批月报），逐段引用太繁琐 |
-| 数据在哪 | 节点的 `data` 字段写数据文件、表名、表头行、行数；属性的 `column` 写对应的列 | agent 需要自己算数时，知道该打开哪个文件、读哪一列 |
-| 多版本 | 文件写 `version_group` 和 `authoritative` | 搜索和查看时会提示“权威版本是哪份” |
-| 老师说的 action | 对应 `read` 工具：按段落 ID 读取原文的指定部分（某页、某几行、某个表区域） | 这是“访问文件中与业务相关的那一部分”。Palantir 的 Action 是会修改数据的写操作，v2 不需要。流程类知识用 `procedure` 类型的 note 描述 |
-| 存储 | 编译成一个 SQLite 文件，FTS5 做全文索引，sqlite-vec 做向量索引 | 单文件，不需要服务进程，拷贝即可分发 |
-| 是否重写 | 重写，不在 v1 上改 | v1 的数据模型和建图流程都要换，原地修改成本更高；v1 另行保留作对照 |
+| Node types | 7 values of kind, entity, process, metric, role, event, document, concept | kind affects only display and filtering. The structure stays the same. Rules and similar statements are no longer node types |
+| Hierarchy | One level of business domains (domain) for navigation only | The first version skips multilevel classification. Domains roughly match top-level directories or business areas. `shared` marks domains used across areas, such as organizations and people |
+| Linking files and nodes | Passage evidence (`evidence`) plus file links (`files`, with wildcard support) | Entire files can be relevant to a node, such as a set of monthly reports. Citing each passage would be tedious |
+| Data location | A node’s `data` field records the data file, table name, header row and row count. A property’s `column` identifies the corresponding column | Agents doing their own calculations know which file to open and column to read |
+| Multiple versions | Files record `version_group` and `authoritative` | Search and inspection identify the authoritative version |
+| Reading part of a file | The `read` tool reads a specific part of a source by passage ID (a page, several lines or a table region) | This gives access to the part of a file relevant to the business. Palantir’s Action writes data, which v2 has no need to do. Notes of type `procedure` describe procedures |
+| Storage | Compile to one SQLite file with FTS5 for full-text indexing and sqlite-vec for vector indexing | Distribute by copying one file. No server process required |
+| Whether to rewrite | Rewrite from scratch instead of modifying v1 | Both the v1 data model and build pipeline need replacing. Changing them in place costs more. We keep v1 separately for comparison |
 
-## 与 Palantir 本体的关系
+## Relationship to Palantir’s ontology
 
-参考了 Palantir 本体的几个核心思想：对象类型、属性和数据源的映射、对象之间的链接、对象的可追溯来源。没有照搬的部分：
+The design borrows several core ideas from Palantir’s ontology, including object types, mappings between properties and data sources, links between objects and traceable origins for objects. We left out the following features.
 
-- **Action（写操作）**：v2 是只读的知识地图，不修改业务数据。
-- **Function、权限、写回数据源**：这些是企业平台能力，不属于当前目标。
-- **对象实例**：Palantir 的对象类型对应 v2 的节点，具体的每一行数据（每一张采购申请）不进图，留在原始数据文件里，通过 `data` 和 `column` 找到。
+- **Action (writes)**. The v2 map is read-only and leaves business data unchanged.
+- **Functions, permissions and writing back to data sources**. These enterprise platform features fall outside the current scope.
+- **Object instances**. Palantir object types correspond to v2 nodes. Individual rows (each purchase request) stay in the original data files outside the map. Find them through `data` and `column`.
 
-## 数据流
+## Data flow
 
 ```
-工作区文件
-   │  deepontology build（已实现盘点、解析、分段、分组，见 build.md）
+Workspace files
+   │  deepontology build (survey, parsing, segmentation and grouping implemented, see build.md)
    ▼
-图谱 JSON（节点和关系现在手写，以后由建图流程抽取）
+Map JSON (nodes and relations extracted by the build pipeline or written by hand)
    │  deepontology check / compile
    ▼
-地图文件 map.sqlite（图谱 + 名称表 + 全文索引 + 段落文本缓存）
-   │  deepontology embed（可选）
+Map file map.sqlite (map + name table + full-text index + passage text cache)
+   │  deepontology embed (optional)
    ▼
-map.sqlite + 向量索引
+map.sqlite + vector index
    │  deepontology serve
    ▼
-MCP：overview / search / get_node / read
+MCP: overview / search / get_node / read
 ```
 
-编译时会按定位符读出每个段落的文本，存进地图，并记录文件大小和修改时间。之后文件被改动，`read` 会提示“文件在建图后已修改”。
+During compilation, the compiler reads each passage using its locator, stores the text in the map and records file size and modification time. If a file changes later, `read` warns that the file has changed since the build.
 
-## 建图方式
+## Building the map
 
-建图流程的完整设计见 [build.md](build.md)。几个主要决定：
+See [build.md](build.md) for the full pipeline design. Here are the key decisions.
 
-| 问题 | 决定 | 理由 |
+| Question | Decision | Reason |
 | --- | --- | --- |
-| 怎样支持上万个文件 | 全部文件都解析、分段、建索引；只对重要段落做模型抽取 | 图谱大小取决于业务概念的数量，不取决于文件数量 |
-| 自己写还是用框架 | 流程自己写，解析、存储、模型 SDK 用现成的库 | 成套文件、版本、引句核验是核心，现成的 GraphRAG 类框架没有查到支持 |
-| 用不用 agent | 程序固定流程调用模型，模型可以提出有限的补充材料请求 | 覆盖率和费用可控，容易缓存和续跑 |
-| 文件之间是版本还是成套，由谁判断 | 程序找候选，模型下结论，拿不准就逐份处理 | 人工检查发现，24 个按规则判出的“版本”组只有 5 组合理 |
-| 需不需要 GPU | 不需要，只用 CPU 和模型 API | 方便开源后直接使用 |
-| 一次构建还是增量 | 各文件分别抽取并长期保存，图谱每次由它们归并得到 | 可以并行，修改和删除文件时能准确撤回 |
+| How to support tens of thousands of files | Parse, segment and index all files. Use model extraction only on important passages | The number of business concepts determines map size, independently of file count |
+| Custom code or framework | Write the pipeline ourselves. Use existing libraries for parsing, storage and model SDKs | Series, versions and quote checking are central. We found no support for them in existing GraphRAG-style frameworks |
+| Whether to use an agent | The program calls the model in a fixed sequence. The model can make limited requests for more material | Predictable coverage and cost, easy caching and resumption |
+| Who decides whether files are versions or a series | Code finds candidates. The model decides. Handle each file separately when uncertain | Manual review found only 5 plausible groups among 24 groups classified as versions by rules |
+| GPU required? | No. CPU and model APIs only | Easy to use directly once open sourced |
+| One-off or incremental builds | Extract each file separately and keep results long term. Merge them into the map on each build | Supports parallel work and precise removal of contributions when files change or disappear |
 
-## 还没有做的部分
+## Work still to do
 
-1. **更多评测**：运营工作区 79 道验证题上，通过率 +3.6 点、总 token +7.5%，都在波动范围内（见 build.md）。还没有在别的工作区和模型上测，也没有与 LightRAG 等方法比较。
-2. **音视频转写**。
-3. **用向量找同义实体**：目前合并候选只看名称和别名。
-4. **查漏用 agent**：先看评测里漏了什么，再决定是否需要。
+1. **More evaluation**. On 79 validation questions in the operations workspace, the pass rate rose 3.6 points and total tokens rose 7.5%. Both changes fall within the range of variation (see build.md). The main benchmark covers only the operations workspace. Small earlier experiments used a logistics workspace. We have yet to test other models or compare with methods such as LightRAG.
+2. **Audio and video transcription**.
+3. **Find synonymous entities with vectors**. Merge candidates currently depend only on names and aliases.
+4. **Use an agent to find omissions**. First see what the evaluation missed, then decide whether an agent would help.

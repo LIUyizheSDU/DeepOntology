@@ -45,7 +45,7 @@ APPLIED, BUILT, SETTINGS = "corrections_applied", "files_built", "settings_built
 
 CONFIG_TEXT = """\
 # DeepOntology 配置。可以直接编辑，也可以用 deepontology config 和 deepontology rule 修改。
-# 全部选项和说明见项目仓库里的 docs/customize.md。
+# 全部选项和说明见项目仓库里的 docs/zh-CN/customize.md。
 
 [scan]
 # 不参与建图的文件，.gitignore 语法。

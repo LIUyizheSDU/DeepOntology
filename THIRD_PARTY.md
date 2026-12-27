@@ -1,13 +1,30 @@
-# 第三方内容
+# Third-party content
 
-本项目以 [MIT 许可证](LICENSE)发布。仓库里有两处内容来自 [Workspace-Bench](https://github.com/OpenDataBox/Workspace-Bench)，仍按原许可证授权：
+**English** · [简体中文](docs/zh-CN/third-party.md)
 
-| 位置 | 内容 | 许可证 |
+This project is released under the [MIT license](LICENSE). Two places in the repository contain material from [Workspace-Bench](https://github.com/OpenDataBox/Workspace-Bench), which stays under its original license:
+
+| Where | What | License |
 | --- | --- | --- |
-| `docs/report.html` | 引用的评测题目、评分条和工作区片段，以及由工作区生成的图谱示例 | 数据集 [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) |
-| `bench/mcp.patch` | 补丁中的几行上下文代码 | MIT，Copyright (c) 2026 WOLF-Bench |
+| `docs/report.html`, `docs/zh-CN/report.html` | Quoted benchmark tasks, rubric items and workspace excerpts, and map examples generated from the workspace | Dataset, [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) |
+| `bench/mcp.patch` | A few lines of context in the patch | MIT, Copyright (c) 2026 WOLF-Bench |
 
-依赖包不包含在仓库里，由安装工具下载。2026-12-25 按 `uv.lock` 在 Linux、Python 3.12 上核对了每个包声明的许可证，都是 MIT、BSD、Apache-2.0、PSF、MPL-2.0 这类，与 MIT 不冲突。两点需要知道：
+The music of the film is synthesised by [`score.py`](docs/assets/film/score.py). Its sound effects also use short excerpts of these Freesound recordings, kept in `docs/assets/film/sfx/`. All are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), so no credit is required; thanks to the people who recorded them.
 
-- certifi、pathspec 和 tqdm 含 MPL-2.0 代码。引用它们不影响本项目的许可证；如果修改并分发这些包本身，改动过的文件要按 MPL-2.0 公开。
-- 部分安装包捆绑了底层库，例如 numpy 带有 GPL 加 GCC 运行库例外条款的 libgfortran，该条款允许其他许可证的程序使用它。如果要把依赖一起打包分发（例如 Docker 镜像），请保留各包自带的许可证文件。
+| Excerpt | Recording | By |
+| --- | --- | --- |
+| `keys.wav` | [Keyboard Typing](https://freesound.org/s/331656/) | Trollarch2 |
+| `page.wav` | [PageTurn.wav](https://freesound.org/s/346835/) | yatoimtop |
+| `paper.wav` | [Paper Flutter .wav](https://freesound.org/s/320913/) | mickdow |
+| `marker.wav` | [fast and slow marker strokes](https://freesound.org/s/351145/) | MBPiM |
+| `stamp.wav` | [traditional stamp.wav](https://freesound.org/s/470710/) | I.fekry |
+| `boom.wav` | [Bass Boom](https://freesound.org/s/268084/) | LordHannes |
+| `impact.wav` | [Cinematic Low Pitch Impact](https://freesound.org/s/408141/) | Jofae |
+| `crash.wav` | [Reverse Crash Cymbal Projection](https://freesound.org/s/383903/) | deleted_user_7146007 |
+| `pass.wav` | [swoosh](https://freesound.org/s/169867/) | Halgrimm |
+| `whoosh.wav` | [quick woosh](https://freesound.org/s/683101/) | florianreichelt |
+
+Dependencies are not part of the repository; the installer downloads them. On 2026-12-25 we checked the license that each package in `uv.lock` declares, on Linux with Python 3.12. All are of the MIT, BSD, Apache-2.0, PSF or MPL-2.0 kind and do not conflict with MIT. Two things to know:
+
+- certifi, pathspec and tqdm contain MPL-2.0 code. Using them does not affect the license of this project. If you change and distribute those packages themselves, the changed files must be published under MPL-2.0.
+- Some packages bundle low-level libraries. numpy, for example, ships libgfortran under the GPL with the GCC runtime library exception, which allows use by programs under other licenses. If you distribute the dependencies together with this project, for example in a Docker image, keep the license files that come with each package.

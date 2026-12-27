@@ -1,15 +1,21 @@
-# 文档
+# Documentation
 
-| 文档 | 内容 |
+**English** · [简体中文](zh-CN/README.md)
+
+| Document | Contents |
 | --- | --- |
-| [report.html](report.html) | 总报告：本体、方法、MCP 接口、提示词全文和实验结果，用浏览器打开 |
-| [cli.md](cli.md) | 命令行：全部命令、文件位置、花费确认、退出码 |
-| [customize.md](customize.md) | 按自己的要求建图：关注什么、内部用语、文件规则、哪些文件不发送 |
-| [design.md](design.md) | 要解决什么问题，设计原则，做了哪些取舍，和 Palantir 本体、v1 的关系，还没定的部分 |
-| [model.md](model.md) | 图谱文档格式参考：每种元素有哪些字段，校验规则和警告 |
-| [build.md](build.md) | 建图流程：九个步骤各做什么、文件关系由谁判断、怎么核验、怎么人工修正、模型调用、增量更新、实测结果 |
-| [mcp.md](mcp.md) | 四个 MCP 工具的用途、参数、输出内容和篇幅上限 |
-| [development.md](development.md) | 开发：测试、手写图谱、源码目录 |
-| [search.md](search.md) | 检索通道、排序规则，以及可选向量检索的模型和下载方法 |
+| [report.html](report.html) | Full report on the ontology, methods, MCP interface, prompts in full and experimental results. Open it in a browser |
+| [cli.md](cli.md) | All commands, file locations, cost approval and exit codes |
+| [customize.md](customize.md) | How to customize a build with priorities, internal terms, file rules and files to keep local |
+| [design.md](design.md) | The problem, design principles, trade-offs, links to Palantir’s ontology and v1, and open questions |
+| [model.md](model.md) | Map document format, fields for each element, validation rules and warnings |
+| [build.md](build.md) | The nine build steps, who determines file relations, checking, manual corrections, model calls, incremental updates and measured results |
+| [mcp.md](mcp.md) | What the four MCP tools do, their parameters, output and length limits |
+| [development.md](development.md) | Tests, writing a map by hand and a guide to the source tree |
+| [search.md](search.md) | Retrieval channels, ranking rules and how to download models for optional vector search |
+| [CONTRIBUTING.md](../CONTRIBUTING.md) | How to contribute, set up and submit changes |
+| [SECURITY.md](../SECURITY.md) | How to report problems, what leaves your machine and how to protect your files |
+| [CHANGELOG.md](../CHANGELOG.md) | Additions, changes and fixes by version |
+| [THIRD_PARTY.md](../THIRD_PARTY.md) | Third-party content and licenses |
 
-v1 是更早的一套实现，不在本仓库里，文档中只在解释取舍时提到。
+v1 was an earlier implementation. This repository does not include it. The docs mention it only to explain trade-offs.

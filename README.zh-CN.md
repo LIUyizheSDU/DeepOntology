@@ -1,52 +1,90 @@
-<p align="center"><img src="docs/assets/hero-zh.gif" alt="DeepOntology：25 份办公文件变成 84 个节点、82 条关系、164 条知识的地图。问紧急采购几天内补单，它同时找到写着 5 个工作日的制度，和改成 3 个工作日的会议纪要。" width="100%"></p>
+<p align="center"><a href="docs/assets/film-zh.mp4"><img src="docs/assets/hero-zh.webp" alt="短片：制度写着 5 天，但已经过时了，一次例会改了这条规定，而它写在另一份文件里。DeepOntology 把 25 份文件画成 84 个节点、82 条关系、164 条知识的地图，找到两处出处，回答 3 天。" width="100%"></a></p>
 
-<h3 align="center">agent 读到了制度，却不知道后来的例会已经改了它。</h3>
+<h1 align="center">文件之间会打架，你的 agent 应该知道。</h1>
 
-<p align="center">DeepOntology 把一个办公文件夹通读一遍，画成一张地图：规定、定义、指标口径和数据表，<br>每一条都连着原文里的那句话。agent 先问地图，再打开真正有用的文件。</p>
+<p align="center">DeepOntology 把一个办公文件夹通读一遍，画成一张地图：规定、定义、指标口径和数据表，<br>每一条都能找到出处。<b>agent 先问地图，再打开真正有用的文件。</b></p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1d4e7a?style=flat-square" alt="MIT 许可证"></a>
-  <img src="https://img.shields.io/badge/python-3.11%2B-1d4e7a?style=flat-square" alt="Python 3.11+">
-  <img src="https://img.shields.io/badge/MCP-4%20个只读工具-b7791f?style=flat-square" alt="MCP 服务，4 个只读工具">
-  <img src="https://img.shields.io/badge/存储-一个%20SQLite%20文件-b7791f?style=flat-square" alt="只有一个 SQLite 文件">
-  <img src="https://img.shields.io/badge/GPU-不需要-5a6673?style=flat-square" alt="不需要 GPU">
+  <a href="docs/assets/film-zh.mp4"><img src="docs/assets/button-film-zh.svg" height="46" alt="看宣传片，28 秒，有声音"></a>&nbsp;
+  <a href="#快速开始"><img src="docs/assets/button-start-zh.svg" height="46" alt="快速开始"></a>
 </p>
 
 <p align="center">
-  <a href="docs/assets/film-zh.mp4"><b>▶ 看短片（32 秒，无声）</b></a> ·
-  <a href="#快速开始">快速开始</a> ·
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ffb42e?style=flat-square&labelColor=0b1220" alt="MIT 许可证"></a>
+  <img src="https://img.shields.io/badge/python-3.11%2B-4d8dff?style=flat-square&labelColor=0b1220" alt="Python 3.11+">
+  <img src="https://img.shields.io/badge/MCP-4%20个只读工具-4d8dff?style=flat-square&labelColor=0b1220" alt="MCP 服务，4 个只读工具">
+  <img src="https://img.shields.io/badge/存储-一个%20SQLite%20文件-4d8dff?style=flat-square&labelColor=0b1220" alt="只有一个 SQLite 文件">
+  <img src="https://img.shields.io/badge/GPU-不需要-ff5a30?style=flat-square&labelColor=0b1220" alt="不需要 GPU">
+</p>
+
+<p align="center">
+  <a href="#同一个问题两种答案">示例</a> ·
+  <a href="#有什么用">有什么用</a> ·
   <a href="#实验结果">实验结果</a> ·
   <a href="#工作原理">工作原理</a> ·
   <a href="#给-agent-用">给 agent 用</a> ·
-  <a href="docs/README.md">文档</a> ·
-  <a href="README.md">English</a>
+  <a href="docs/zh-CN/README.md">文档</a> ·
+  <a href="README.md">English</a> · <b>简体中文</b>
 </p>
 
 ---
 
-## 看它怎么回答
+## 同一个问题，两种答案
 
 自带的示例是一家虚构的灯具公司，共 25 份文件。采购制度写着紧急采购 5 个工作日内补单，2025 年 6 月的一次例会把它改成了 3 个工作日，制度还没来得及修订。
 
-```console
-$ deepontology search "紧急采购 补单 期限"
-最相关的条目：
-- 规则：紧急采购补单期限由 5 个工作日缩短为 3 个工作日。｜条件：从 2025 年 7 月 1 日起
-    ｜来源 2025-06-18_运营例会纪要.md
-- 注意：补单期限缩短为 3 个工作日的调整在制度下次修订时写入，目前尚未写入制度。
-    ｜来源 2025-06-18_运营例会纪要.md
-...
-1. 紧急采购（n_18ea9abc8c）
-   - 规则：产线停工或安全事故所需物资可以先采购后补单，应在 5 个工作日内补齐请购单和审批。
-    ｜来源 《采购管理办法（2025 版）》
-```
-
 | | 只打开最像的那份文件 | 问地图 |
 | --- | --- | --- |
-| 找到 | 现行制度：5 个工作日 | 现行制度**和**会议纪要 |
-| 结论 | 5 天，2025 年 7 月 1 日起已经过时 | **2025 年 7 月 1 日起是 3 天**，两处出处都有 |
+| **找到** | 现行制度 | 现行制度**和**会议纪要 |
+| **回答** | 5 天，2025 年 7 月 1 日起已经过时 | **2025 年 7 月 1 日起是 3 天**，两处出处都有 |
+
+<p align="center"><img src="docs/assets/terminal-zh.svg" alt="deepontology search 返回：补单期限从 2025 年 7 月 1 日起缩短为 3 个工作日；制度尚未写入这项调整；原制度规定 5 个工作日。每条都有来源。" width="100%"></p>
 
 <sub>真实输出，有删减和换行：略去了段落编号和其余结果。</sub>
+
+## 有什么用
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/assets/conflict-zh.svg" alt="制度写 5 天，后来的例会改成 3 天" width="100%">
+<h4>矛盾摆在明面上</h4>
+<p>两份文件的限额不一样？两种说法、各自的出处和时间都会告诉 agent，而不是先打开哪份就信哪份。</p>
+</td>
+<td width="50%" valign="top">
+<img src="docs/assets/quote-zh.svg" alt="一条知识连着原文里标亮的那句话" width="100%">
+<h4>有原文，不靠猜</h4>
+<p>每条知识都注明来源，从文字里读到的还带原文引句。在文件里找不到的引句会被丢弃，再单独核对一次引句是否支持结论。关于表格列的说明则指向那张表。</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/assets/sql-zh.svg" alt="两份 CSV 联查成一行结果" width="100%">
+<h4>跨文件用 SQL</h4>
+<p>一条查询就能联查几份文件里的表，还能看到表格背后的公式。</p>
+</td>
+<td width="50%" valign="top">
+<img src="docs/assets/versions-zh.svg" alt="三份制度，分别标着已被替代、现行、内容相同" width="100%">
+<h4>分得清新旧版本</h4>
+<p>能认出新旧版、副本和按月成套的文件，不会把去年的制度当成现行的。</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/assets/rules-zh.svg" alt="给文件写的要求，其中一条是不发给模型" width="100%">
+<h4>按你的要求来</h4>
+<p>可以说明最关心什么、内部用语是什么意思、建图时哪些文件不许发给模型。</p>
+</td>
+<td width="50%" valign="top">
+<img src="docs/assets/file-zh.svg" alt="六种办公文件汇入一个 SQLite 文件" width="100%">
+<h4>不用部署服务</h4>
+<p>Word、Excel、PPT、PDF、扫描件、CSV、JSON 和 Markdown 进去，出来一个 SQLite 文件，用 CPU 就能检索。</p>
+</td>
+</tr>
+</table>
+
+<p align="center"><img src="docs/assets/map-zh.webp" alt="示例地图缓慢转动：下层是文件，上层是节点和关系，中间是连到原文的线" width="100%"></p>
+<p align="center"><sub>自带示例的地图。下层是 25 份文件，上层是 84 个节点和 82 条关系，中间的线把每个节点连到它的来源文件。</sub></p>
 
 ## 快速开始
 
@@ -80,31 +118,18 @@ deepontology install skill --user   # Claude Code；Codex 等加 --to agents
 
 装好技能后，直接对 agent 说“给这个文件夹建图，人事资料不要外发，我最关心审批权限”。它会写好配置，报出预计花费，等你同意后再开始。密钥由你自己在终端里用 `deepontology auth set` 输入，不经过对话。
 
-## 有什么用
-
-| | |
-| --- | --- |
-| **有原文，不靠猜** | 每条知识都带原文引句。在文件里找不到的引句会被丢弃，再单独核对一次引句是否支持结论 |
-| **矛盾摆在明面上** | 两份文件的限额不同时，两种说法、各自的出处和时间都会告诉 agent |
-| **分得清新旧版本** | 能认出新旧版、副本和按月成套的文件，不会把 2024 版制度当成 2025 版 |
-| **直接读办公文件** | Word、Excel、PPT、PDF、扫描件、CSV、JSON 和 Markdown。旧版 `.xls` 也能读，旧版 `.doc`、`.ppt` 需要装有 LibreOffice |
-| **跨文件用 SQL** | 一条查询就能联查几份文件里的表，还能看到表格背后的公式 |
-| **清单不漏文件** | 列文件夹时连空文件和读不了的文件一起列出，盘点时不会少算 |
-| **按你的要求来** | 可以说明最关心什么、内部用语是什么意思、建图时哪些文件不许发给模型 |
-| **不用部署服务** | 一个 SQLite 文件，全文检索加可选的本地向量模型，用 CPU 就能跑 |
-
 ## 实验结果
 
 同一个 agent、同样的文件、同样的题目、同一个评分器，唯一的区别是能不能查图谱。
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/results-zh-dark.svg">
-    <img src="docs/assets/results-zh.svg" alt="通过率从 56.0% 到 59.8%，每题 token 从 312 万到 276 万，每题用时从 1053 秒到 865 秒" width="900">
-  </picture>
-</p>
+<p align="center"><img src="docs/assets/results-zh.svg" alt="每题用时从 1,053 秒到 865 秒，−17.8%，区间 −25.7 到 −9.6。每题 token 从 312 万到 276 万，−11.5%，区间 −21.6 到 −0.6。通过率从 56.0% 到 59.8%，高 3.8 个百分点，区间 −0.3 到 +7.8，包含 0。" width="100%"></p>
 
 **最可靠的是省时间，通过率的提升有可能只是波动**，因为它的区间包含 0。
+
+<p align="center"><img src="docs/assets/tasks-zh.svg" alt="79 道题各自的用时变化：50 题更快，29 题更慢" width="100%"></p>
+
+<details>
+<summary><b>用表格看这些数字</b></summary>
 
 | 79 题，每组各跑 2 遍 | 只有文件 | 文件 + 图谱 | 变化 | 95% 区间 |
 | --- | ---: | ---: | ---: | ---: |
@@ -113,6 +138,8 @@ deepontology install skill --user   # Claude Code；Codex 等加 --to agents
 | 每题用时 | 1,053 秒 | **865 秒** | −17.8% | −25.7 到 −9.6 |
 | 每题模型请求数 | 41.9 | **36.7** | −12.2% | −19.3 到 −4.9 |
 | 撞到时间上限的会话 | 50 / 158 | **31 / 158** | | |
+
+</details>
 
 <details>
 <summary><b>实验设置</b></summary>
@@ -128,7 +155,7 @@ deepontology install skill --user   # Claude Code；Codex 等加 --to agents
 | 次数 | 每题每组 2 遍，共 316 次会话，两组交替运行 |
 | 统计 | 按题配对，对题目做自助抽样；token 包含命中缓存的输入 |
 
-每次会话的得分、token 和用时都在 [`bench/results`](bench/results)。运行 `uv run python bench/stats.py --from bench/results/n2.json` 可以重新算出上表，重跑实验的方法见 [`bench/README.md`](bench/README.md)。
+每次会话的得分、token 和用时都在 [`bench/results`](bench/results)。运行 `uv run python bench/stats.py --from bench/results/n2.json` 可以重新算出上表，重跑实验的方法见 [`bench/README.zh-CN.md`](bench/README.zh-CN.md)。
 
 </details>
 
@@ -147,20 +174,15 @@ deepontology install skill --user   # Claude Code；Codex 等加 --to agents
 
 ## 工作原理
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/how-zh-dark.svg">
-    <img src="docs/assets/how-zh.svg" alt="文件经过建图变成一个 SQLite 文件，agent 通过 MCP 或命令行查询" width="900">
-  </picture>
-</p>
+<p align="center"><img src="docs/assets/how-zh.svg" alt="建一次：盘点、选材、抽取、核对、编译。问很多次：overview、search、get_node、read。" width="100%"></p>
 
 1. **盘点。** 解析每份文件，认出副本、版本和成套文件，给每份写一张简短的资料卡。
 2. **选材。** 按你的预算和要求，挑出值得细读的段落。
-3. **抽取。** 整理规定、定义、口径和表格的列，每条都带引句。
+3. **抽取。** 整理规定、定义和口径，都带引句；再解释表格的列。
 4. **核对。** 拿引句和数字去对原文，站不住的丢掉，互相矛盾的记下来。
 5. **编译。** 把节点、关系、全文索引和向量索引写进 `map.sqlite`。
 
-文件改动之后，只重做受影响的部分。每一步的细节见[建图流程](docs/build.md)。
+文件改动之后，只重做受影响的部分。每一步的细节见[建图流程](docs/zh-CN/build.md)。
 
 ## 给 agent 用
 
@@ -189,11 +211,11 @@ t1 = 02_采购/合同台账_2025.csv
 t2 = 02_采购/合格供应商名录.csv
 ```
 
-在终端里工作的 agent 可以不接 MCP：`deepontology install skill` 写入的技能会教它查询、建图和维护。多数命令支持 `--json`，[退出码](docs/cli.md)会告诉 agent 下一步该做什么，例如 4 表示需要人来确认花费。
+在终端里工作的 agent 可以不接 MCP：`deepontology install skill` 写入的技能会教它查询、建图和维护。多数命令支持 `--json`，[退出码](docs/zh-CN/cli.md)会告诉 agent 下一步该做什么，例如 4 表示需要人来确认花费。
 
 ## 给人用
 
-<p align="center"><img src="docs/assets/demo.gif" alt="在浏览器里给示例图谱输入任务：相关的节点和文件亮起，右侧显示 agent 收到的内容" width="900"></p>
+<p align="center"><img src="docs/assets/demo.gif" alt="在浏览器里给示例图谱输入任务：相关的节点和文件亮起，右侧显示 agent 收到的内容" width="100%"></p>
 
 `deepontology ui` 在浏览器里打开图谱。输入一个任务，就能看到 agent 会收到的原文。发现图谱有错时，可以在页面上改名、合并、去掉节点或标记有误的条目，也可以用 `deepontology fix`，下次建图时生效。
 
@@ -208,7 +230,7 @@ deepontology rule add "人事/**" --no-send                           # 建图�
 deepontology files                                                  # 每份文件怎么处理的，为什么
 ```
 
-改一条要求只重做相关的部分。要求决定读什么、怎么理解，不会放松核对：每条结论仍然要有原文引句。[详细说明](docs/customize.md)
+改一条要求只重做相关的部分。要求决定读什么、怎么理解，不会放松核对：每条规定仍然要有原文引句。[详细说明](docs/zh-CN/customize.md)
 
 ## 适不适合你
 
@@ -221,7 +243,7 @@ deepontology files                                                  # 每份文�
 ## 使用前请了解
 
 - 工具输出、提示词和界面目前都是**中文**，也只在中文工作区上测试过。
-- 费用随文字量增长。`build --max-tokens N` 会在估算超过 N 时停下。三次完整构建的总用量是选中细读的原文的 40 到 48 倍，小文件夹的比例更高：25 份文件的示例约用了 50 万 token。
+- 费用随文字量增长。`build --max-tokens N` 会在细读的估算超过 N 时停下。三次完整构建的总用量是选中细读的原文的 40 到 48 倍，小文件夹的比例更高：25 份文件的示例约用了 50 万 token。
 - 图谱里有你的文件原文。`.deepontology/` 默认不进 git，分享它或导出的网页之前请先确认。
 - 音频和视频不会转写。
 
@@ -229,11 +251,13 @@ deepontology files                                                  # 每份文�
 
 | 使用 | 原理 | 参与 |
 | --- | --- | --- |
-| [命令行](docs/cli.md) | [建图流程](docs/build.md) | [开发](docs/development.md) |
-| [按要求建图](docs/customize.md) | [检索](docs/search.md) | [参与贡献](CONTRIBUTING.md) |
-| [MCP 工具](docs/mcp.md) | [设计](docs/design.md)和[数据模型](docs/model.md) | [评测](bench/README.md) |
-| [更新记录](CHANGELOG.md) | [完整报告](docs/report.html) | [安全](SECURITY.md) |
+| [命令行](docs/zh-CN/cli.md) | [建图流程](docs/zh-CN/build.md) | [开发](docs/zh-CN/development.md) |
+| [按要求建图](docs/zh-CN/customize.md) | [检索](docs/zh-CN/search.md) | [参与贡献](docs/zh-CN/contributing.md) |
+| [MCP 工具](docs/zh-CN/mcp.md) | [设计](docs/zh-CN/design.md)和[数据模型](docs/zh-CN/model.md) | [评测](bench/README.zh-CN.md) |
+| [更新记录](docs/zh-CN/changelog.md) | [完整报告](docs/zh-CN/report.html) | [安全](docs/zh-CN/security.md) |
+
+每份文档都有[英文版](docs/README.md)。
 
 ## 许可证
 
-[MIT](LICENSE)。依赖的许可说明见 [THIRD_PARTY.md](THIRD_PARTY.md)，引用本项目见 [CITATION.cff](CITATION.cff)。
+[MIT](LICENSE)。依赖的许可说明见 [第三方内容](docs/zh-CN/third-party.md)，引用本项目见 [CITATION.cff](CITATION.cff)。

@@ -5,7 +5,7 @@
 # .gitignore 语法。也可以在工作区根目录放一个 .ontologyignore 文件。
 ignore = []
 
-# 可选：要求和内部用语，说明见 docs/customize.md。
+# 可选：要求和内部用语，说明见 docs/zh-CN/customize.md。
 # [guide]
 # about = "灯具公司的运营部，负责采购、仓储和客服"
 # focus = ["审批权限和金额门槛", "指标口径"]

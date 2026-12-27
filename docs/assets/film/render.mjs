@@ -1,75 +1,73 @@
-// Render the README pictures of this folder. Needs Node 20+, Chromium, and once:
-//   npm i --no-save playwright-core ffmpeg-static @fontsource/ibm-plex-sans @fontsource/ibm-plex-mono @fontsource/noto-sans-sc
-//   node render.mjs hero|film|social en|zh OUTPUT [--at 1.5,8]
-// CHROME points to a Chromium executable. --at writes single PNG frames instead of the whole thing.
+// Render the README pictures of this folder. Needs Node 20+, Chromium, and once, here or in a parent folder:
+//   npm i --no-save three playwright-core ffmpeg-static @fontsource-variable/archivo @fontsource/ibm-plex-mono @fontsource/noto-sans-sc
+//   node render.mjs film|hero|map|social en|zh OUTPUT [--at 1.5,8]     film takes the sound from score.py: SCORE=score.wav
+//   node render.mjs watch                                              play it in a browser
+// CHROME points to a Chromium executable, PAGES sets how many render at once. --at writes single PNG frames.
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { chromium } from "playwright-core";
-import ffmpeg from "ffmpeg-static";
+import { dirname, extname, join, normalize, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
+let root = here;
+while (!existsSync(join(root, "node_modules"))) root = dirname(root);
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2" };
+const server = createServer((request, response) => {
+  const path = normalize(decodeURIComponent(new URL(request.url, "http://x").pathname));
+  const file = join(path.startsWith("/node_modules/") ? root : here, path);
+  if (!existsSync(file)) { response.writeHead(404).end(); return; }
+  response.writeHead(200, { "content-type": TYPES[extname(file)] || "application/octet-stream" });
+  createReadStream(file).pipe(response);
+}).listen(process.argv[2] === "watch" ? 8123 : 0, "127.0.0.1");
+await once(server, "listening");
+const site = `http://127.0.0.1:${server.address().port}/index.html`;
 const [mode, lang, output, flag, times] = process.argv.slice(2);
-const FPS = { hero: 20, film: 30, social: 1 }[mode];
-const size = { hero: [1200, 560], film: [1920, 1080], social: [1280, 640] }[mode];
+if (mode === "watch") { console.log(`${site}?mode=film&lang=en`); await new Promise(() => {}); }
 
-let modules = here;
-while (!existsSync(join(modules, "node_modules"))) modules = dirname(modules);
-const fonts = [
-  ["ibm-plex-sans", ["latin-400", "latin-600", "latin-700"]],
-  ["ibm-plex-mono", ["latin-400"]],
-  ["noto-sans-sc", ["400", "600", "700"]],
-].flatMap(([name, files]) => files.map((f) => join(modules, "node_modules/@fontsource", name, `${f}.css`)));
-
-async function open(browser) {
-  const page = await browser.newPage({ viewport: { width: size[0], height: size[1] } });
-  await page.goto(`${pathToFileURL(join(here, "index.html"))}?mode=${mode}&lang=${lang}&still`);
-  for (const file of fonts) {
-    const css = readFileSync(file, "utf8").replaceAll("url(./", `url(${pathToFileURL(dirname(file))}/`);
-    await page.addStyleTag({ content: css });
-  }
-  // Canvas text does not load web fonts by itself: ask for every character in every weight.
-  await page.evaluate(async () => {
-    const text = await Promise.all(["scene.js", "film.js", "data.js"].map((f) => [...document.scripts].find((s) => s.src.endsWith(f)).src));
-    const words = JSON.stringify([HERO, FILM, SOURCES, MAP.nodes.map((n) => n.zh + n.en), MAP.folders]) + "DeepOntology$0123456789−→…·";
-    for (const w of [400, 600, 700]) for (const f of ["IBM Plex Sans", "Noto Sans SC"]) await document.fonts.load(`${w} 20px "${f}"`, words + text.length);
-    await document.fonts.load('400 20px "IBM Plex Mono"', words);
-  });
+const { chromium } = await import("playwright-core");
+const { default: ffmpeg } = await import("ffmpeg-static");
+const FPS = { film: 30, hero: 20, map: 15, social: 1 }[mode];
+const browsers = [];
+async function open() { // a browser for every page, because the pages of one browser share a single graphics process
+  const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+  browsers.push(browser);
+  const page = await browser.newPage();
+  page.on("pageerror", (e) => console.error(String(e)));
+  page.on("console", (m) => { if (m.type() === "error") console.error(m.text()); });
+  await page.goto(`${site}?mode=${mode}&lang=${lang}&still`);
+  await page.waitForFunction(() => window.film, null, { timeout: 60000 });
   return page;
 }
-const shot = (page, t, type) => page.evaluate(([t, type]) => {
-  seek(t);
-  return document.querySelector("canvas").toDataURL(type, 0.97).split(",")[1];
-}, [t, type]).then((data) => Buffer.from(data, "base64"));
+const shot = async (page, t) => Buffer.from(await page.evaluate(([t, fps]) => {
+  seek(t, fps);
+  return document.querySelector("canvas").toDataURL("image/png").split(",")[1];
+}, [t, FPS]), "base64");
 
-const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ["--allow-file-access-from-files"] });
 if (flag === "--at" || mode === "social") {
-  const page = await open(browser);
-  for (const t of (times || "0").split(",")) {
-    writeFileSync(times ? `${output}-${t}.png` : output, await shot(page, Number(t), "image/png"));
-  }
-  await browser.close();
+  const list = (times || "0").split(",");
+  await Promise.all([0, 1, 2, 3, 4, 5].map(async (k) => {
+    if (k >= list.length) return;
+    const page = await open();
+    for (let i = k; i < list.length; i += 6) writeFileSync(times ? `${output}-${list[i]}.png` : output, await shot(page, Number(list[i])));
+  }));
+  await Promise.all(browsers.map((b) => b.close()));
   process.exit(0);
 }
 
 const work = mkdtempSync(join(tmpdir(), "film-"));
-const total = Math.round({ hero: 14, film: 32 }[mode] * FPS);
-const PAGES = 6;
+const first = await open(), total = Math.round((await first.evaluate(() => film.LENGTH)) * FPS), PAGES = Number(process.env.PAGES || 6);
 await Promise.all(Array.from({ length: PAGES }, async (_, k) => {
-  const page = await open(browser);
-  for (let i = k; i < total; i += PAGES) {
-    writeFileSync(join(work, `${String(i).padStart(5, "0")}.png`), await shot(page, i / FPS, "image/png"));
-  }
+  const page = k ? await open() : first;
+  for (let i = k; i < total; i += PAGES) writeFileSync(join(work, `${String(i).padStart(5, "0")}.png`), await shot(page, i / FPS));
 }));
-await browser.close();
-const input = ["-y", "-loglevel", "error", "-framerate", String(FPS), "-i", join(work, "%05d.png")];
-const encode = {
-  hero: ["-filter_complex", "split[a][b];[a]palettegen=max_colors=128:stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle", "-loop", "0"],
-  film: ["-c:v", "libx264", "-preset", "slow", "-crf", "22", "-vf", "scale=out_color_matrix=bt709", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p", "-movflags", "+faststart"],
-}[mode];
-const [code] = await once(spawn(ffmpeg, [...input, ...encode, resolve(output)], { stdio: "inherit" }), "exit");
-rmSync(work, { recursive: true });
+await Promise.all(browsers.map((b) => b.close()));
+const sound = mode === "film" && process.env.SCORE ? ["-i", process.env.SCORE, "-c:a", "aac", "-b:a", "192k", "-shortest"] : [];
+const encode = mode === "film"
+  ? [...sound, "-c:v", "libx264", "-preset", "slow", "-crf", "21", "-vf", "scale=out_color_matrix=bt709", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
+  : ["-c:v", "libwebp_anim", "-quality", process.env.QUALITY || (mode === "hero" ? "28" : "35"), "-compression_level", "5", "-loop", "0"];
+const [code] = await once(spawn(ffmpeg, ["-y", "-loglevel", "error", "-framerate", String(FPS), "-i", join(work, "%05d.png"), ...encode, resolve(output)], { stdio: "inherit" }), "exit");
+if (process.env.KEEP) console.log(work); else rmSync(work, { recursive: true });
 process.exit(code);

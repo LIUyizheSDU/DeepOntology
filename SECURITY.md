@@ -1,5 +1,7 @@
 # Security
 
+**English** · [简体中文](docs/zh-CN/security.md)
+
 ## Reporting a problem
 
 Please do not open a public issue. Use **Report a vulnerability** on the Security tab of this repository. Say which version or commit you used, what happens, and how to reproduce it with made-up files. Do not attach real company documents.

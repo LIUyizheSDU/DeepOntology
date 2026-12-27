@@ -1,123 +1,125 @@
-# 图谱文档格式
+# Map document format
 
-图谱是一个 JSON 文件，由 `src/deepontology/model.py` 定义和校验。完整例子见 `examples/procurement/graph.json`。
+**English** · [简体中文](zh-CN/model.md)
+
+The map is a JSON file. `src/deepontology/model.py` defines and validates it. See `examples/procurement/graph.json` for a complete example.
 
 ```
 Graph
-├── workspace        工作区名称、简介、语言
-├── domains[]        业务域（只用于导航）
-├── nodes[]          业务节点
-│   ├── attributes[] 属性，可对应数据列
-│   ├── data[]       数据所在的文件和表
-│   ├── notes[]      规则 / 口径 / 流程 / 注意 / 定义
-│   ├── files[]      关联的整份文件（可用通配符）
-│   └── evidence[]   引用的段落
-├── edges[]          节点之间的有向关系（也可以带 notes 和 evidence）
-├── sources[]        工作区里的文件  ┐
-└── segments[]       文件中的段落    ┘ 证据层
+├── workspace        Workspace name, introduction and language
+├── domains[]        Business domains (navigation only)
+├── nodes[]          Business nodes
+│   ├── attributes[] Attributes that can map to data columns
+│   ├── data[]       Files and tables that hold the data
+│   ├── notes[]      Rules / metric definitions / procedures / caveats / definitions
+│   ├── files[]      Related files in full (wildcards allowed)
+│   └── evidence[]   Cited passages
+├── edges[]          Directed relations between nodes (can also have notes and evidence)
+├── sources[]        Files in the workspace  ┐
+└── segments[]       Passages in the files   ┘ Evidence layer
 ```
 
-所有 ID 在整张图里唯一（节点、边、note、段落、业务域共用一个命名空间），只能用字母、数字和 `_ . : -`。建议的前缀：节点 `n_`、边 `e_`、规则 `r_`、段落 `s_`、业务域 `D_`。未知字段会直接报错，以免拼错的字段被悄悄忽略。
+All IDs must be unique across the map. Nodes, relations, statements, passages and business domains share one namespace. IDs can contain only letters, digits and `_ . : -`. Recommended prefixes are `n_` for nodes, `e_` for relations, `r_` for rules, `s_` for passages and `D_` for business domains. Unknown fields raise an error so typos cannot pass unnoticed.
 
-## 节点 Node
+## Node
 
-| 字段 | 说明 |
+| Field | Description |
 | --- | --- |
-| `id`, `name` | 必填。`name` 是业务上的标准叫法 |
-| `kind` | `entity` 实体、`process` 流程、`metric` 指标、`role` 角色、`event` 事件、`document` 单据/文档类型、`concept` 概念。默认 `entity` |
-| `former_ids` | 并入本节点的旧节点 ID，用旧 ID 查询仍能找到本节点 |
-| `domain` | 所属业务域的 ID |
-| `aliases` | 别名、旧称、缩写。搜索时与名称同等对待 |
-| `summary` | 一句话说明，会出现在所有列表里 |
-| `description` | 较长的说明，只在查看节点时显示 |
-| `relevance` | `core` 或 `support`。影响总览里的排序 |
-| `status` | `proposed`（默认）、`verified`、`disputed` |
-| `attributes` | 属性，见下 |
-| `data` | 数据位置，见下 |
-| `notes` | 知识条目，见下 |
-| `files` | `{path, role, note}`。`path` 可以是通配符，如 `月报/2024-*.xlsx` |
-| `evidence` | `{segment, role, quote}`，引用的段落 |
+| `id`, `name` | Required. `name` is the standard business term |
+| `kind` | `entity`, `process`, `metric`, `role`, `event`, `document` (form or document type) or `concept`. Defaults to `entity` |
+| `former_ids` | IDs of nodes merged into this one. Looking up an old ID still finds this node |
+| `domain` | ID of the business domain this node belongs to |
+| `aliases` | Alternative names, former names and abbreviations. Search treats them like the name |
+| `summary` | One sentence that appears in every list |
+| `description` | Longer description shown only when viewing the node |
+| `relevance` | `core` or `support`. Affects the order in the overview |
+| `status` | `proposed` (default), `verified` or `disputed` |
+| `attributes` | Attributes, described below |
+| `data` | Data locations, described below |
+| `notes` | Statements, described below |
+| `files` | `{path, role, note}`. `path` can contain wildcards, as in `月报/2024-*.xlsx` (monthly reports) |
+| `evidence` | `{segment, role, quote}` for cited passages |
 
-`role`（证据作用）取值：`defines` 定义、`rule` 规定、`data` 数据、`template` 模板、`mentions` 提及。查看节点时按这个顺序排列证据。
+Evidence `role` values are `defines` (definition), `rule`, `data`, `template` and `mentions`. The node view lists evidence in this order.
 
-### 属性 Attribute
+### Attribute
 
-`{name, type, unit, values, column, key, description}`。`type` 取 `text number money date datetime enum bool id ref other`；`column` 写数据文件里对应的列名，搜索时可以按列名找到节点；`key: true` 表示这一列是主键。
+`{name, type, unit, values, column, key, description}`. Allowed `type` values are `text number money date datetime enum bool id ref other`. Set `column` to the corresponding column name in the data file so a search for that column finds the node. `key: true` marks the column as the primary key.
 
-### 数据 DataRef
+### Data location (DataRef)
 
-`{files, table, header_row, rows, note}`，告诉 agent 去哪里读这个节点的数据行。`files` 可用通配符；`table` 是工作表名或表格名；`note` 写数据上的问题，例如“PR-2024-006 没有金额”。
+`{files, table, header_row, rows, note}` tells the agent where to read data rows for this node. `files` accepts wildcards. `table` names the worksheet or table. Use `note` for data issues such as “PR-2024-006 has no amount.”
 
-### 知识条目 Note
+### Statement (Note)
 
-| 字段 | 说明 |
+| Field | Description |
 | --- | --- |
-| `type` | `rule` 规则、`metric` 口径、`procedure` 流程、`caveat` 注意、`definition` 定义 |
-| `text` | 用一句完整的话写清楚 |
-| `condition`, `value`, `unit` | 规则的条件和结果，例如条件“金额 ≤ 5000”，结果“申请部门负责人” |
-| `exceptions` | 例外情况 |
-| `status` | 同节点。`verified` 必须至少有一条带 `quote` 的证据 |
-| `evidence` | 同节点 |
+| `type` | `rule`, `metric` (metric definition), `procedure`, `caveat` or `definition` |
+| `text` | Write one clear, complete sentence |
+| `condition`, `value`, `unit` | The condition and outcome of a rule. For example, “amount ≤ 5000” gives “head of the requesting department” |
+| `exceptions` | Exceptional cases |
+| `status` | Same as for nodes. `verified` requires at least one piece of evidence with a `quote` |
+| `evidence` | Same as for nodes |
 
-## 关系 Edge
+## Relation (Edge)
 
-| 字段 | 说明 |
+| Field | Description |
 | --- | --- |
-| `source`, `target` | 起点和终点节点 |
-| `name` | 从起点读的关系名，例如“采购申请 **提交部门** 部门” |
-| `inverse_name` | 从终点读的关系名，例如“部门 **提交的采购申请**” |
-| `category` | `part_of`、`references`、`participates`、`precedes`、`subtype_of`、`same_as`、`depends_on`、`other` |
-| `cardinality` | `1:1`、`1:N`、`N:1`、`N:M` |
-| `join` | 数据上怎么关联，例如 `采购申请.申请部门 = 部门.名称` |
-| `summary`, `status`, `notes`, `evidence` | 同节点 |
+| `source`, `target` | Start and end nodes |
+| `name` | Relation name read from the start node, as in “Purchase request **submitted by** Department” |
+| `inverse_name` | Relation name read from the end node, as in “Department **submitted purchase requests**” |
+| `category` | `part_of`, `references`, `participates`, `precedes`, `subtype_of`, `same_as`, `depends_on`, `other` |
+| `cardinality` | `1:1`, `1:N`, `N:1`, `N:M` |
+| `join` | How to join the data, for example `PurchaseRequest.RequestingDepartment = Department.Name` |
+| `summary`, `status`, `notes`, `evidence` | Same as for nodes |
 
-## 证据层
+## Evidence layer
 
-### 文件 Source
+### File (Source)
 
 `{path, role, domain, summary, title, applies, version_group, authoritative, parsed, issue, sha256, copies, series}`
 
-- `path` 是相对工作区根目录的路径，不能是绝对路径或包含 `..`。
-- `role`：`policy` 制度、`template` 模板、`record` 记录、`report` 报告、`minutes` 纪要、`example` 示例、`draft` 草稿、`code` 代码、`data` 数据、`other`。
-- 同一文件的多个版本写相同的 `version_group`，其中一份标 `authoritative: true`。
-- `title` 是正文里的正式标题，文件名和内容不符时以它为准。`applies` 用一句话写明含规定的文件由谁发布、适用谁、何时生效。
-- `parsed: false` 表示文件还没解析（例如录音），`issue` 写原因。总览和无结果的搜索会提醒 agent 这些文件的内容不在图里。
+- `path` is relative to the workspace root. Absolute paths and paths containing `..` are invalid.
+- `role` takes `policy`, `template`, `record`, `report`, `minutes`, `example`, `draft`, `code`, `data` or `other`.
+- Give all versions of a file the same `version_group` and mark one `authoritative: true`.
+- `title` is the formal title in the document. It takes precedence when the filename and contents disagree. For files with rules, use one sentence in `applies` to identify the issuer, who the rules cover and when they take effect.
+- `parsed: false` means the file has yet to be parsed (for example, an audio recording). Give the reason in `issue`. The overview and searches with no results alert the agent that the map lacks the contents of these files.
 
-- `copies` 是内容完全相同的其他路径；`series` 是成套文件的组号，同组文件结构相同、内容不同、同时有效。这两项和 `sha256` 由建图流程填写。
+- `copies` lists other paths with identical content. `series` is the group ID for files with the same structure and different contents that are valid at the same time. The build fills in both fields and `sha256`.
 
-### 段落 Segment
+### Passage (Segment)
 
 `{id, source, locator, title, heading_path, summary, parent, text}`
 
-段落是 agent 一次 `read` 能读完的原文单位。`locator` 说明在文件中的位置，`parent` 指向上级段落（例如整章），`text` 可以直接内嵌文本（例如录音转写），这时就不按定位符读取。
+A passage is a unit of source material the agent can read in one `read` call. `locator` gives its position in the file. `parent` points to a higher-level passage such as a whole chapter. `text` can embed the text directly, for example a transcript of a recording. In that case the reader skips the locator.
 
-目前支持的定位符（由临时读取器 `locate.py` 实现）：
+The temporary reader in `locate.py` currently supports these locators.
 
-| 定位符 | 适用 | 例子 |
+| Locator | Applies to | Example |
 | --- | --- | --- |
-| `all` | 文本类文件全文 | `all` |
-| `lines:A-B` | md、txt、代码等 | `lines:16-21` |
-| `rows:A-B` | csv（自动带表头，转成 Markdown 表格） | `rows:1-6` |
-| `sheet:名称[!区域]` | xlsx | `sheet:明细!A1:H40` |
-| `paragraphs:A-B`、`table:N` | docx | `table:2` |
+| `all` | Full contents of text files | `all` |
+| `lines:A-B` | md, txt, code and similar files | `lines:16-21` |
+| `rows:A-B` | csv (automatically includes the header and converts to a Markdown table) | `rows:1-6` |
+| `sheet:name[!range]` | xlsx | `sheet:明细!A1:H40` (Details sheet) |
+| `paragraphs:A-B`, `table:N` | docx | `table:2` |
 | `slides:A-B` | pptx | `slides:3-5` |
 | `pages:A-B` | pdf | `pages:12` |
-| `json:/指针` | json（JSON Pointer） | `json:/items/2` |
+| `json:/pointer` | json (JSON Pointer) | `json:/items/2` |
 
-建图流程生成的段落直接带 `text`，不按定位符重新读取；定位符用来告诉 agent 内容在文件的什么位置，可以是用分号连接的几段，例如 `paragraphs:13-15;table:2`。编译时 `text` 单独存表，不会在图谱里重复保存。
+Passages from the build already include `text`, so the reader skips rereading them by locator. The locator tells the agent where the content appears in the file. It can combine several parts separated by semicolons, as in `paragraphs:13-15;table:2`. Compilation stores `text` in a separate table to avoid duplicating it in the map.
 
-表格最多输出 500 行。读取路径不能离开工作区根目录。
+Table output is limited to 500 rows. Read paths must stay under the workspace root.
 
-## 业务域 Domain
+## Business domain (Domain)
 
-`{id, name, summary, shared}`。业务域只用于总览和导航，不参与推理。`shared: true` 表示组织、人员这类被多个域引用的公共域。
+`{id, name, summary, shared}`. Business domains serve only the overview and navigation. Reasoning ignores them. `shared: true` marks a common domain such as organizations or people that several domains reference.
 
-## 校验
+## Validation
 
-`deepontology check graph.json` 和 `compile` 都会先校验。
+Both `deepontology check graph.json` and `compile` run validation first.
 
-**错误**（图谱无法使用，必须修正）：重复 ID 或重复文件路径；引用了不存在的业务域、节点、段落、文件或上级段落；文件路径越出工作区；`files` 或 `data` 的通配符一个文件都匹配不到；`verified` 的 note 没有引文。
+**Errors** make the map unusable and require correction. They include duplicate IDs or file paths, references to missing business domains, nodes, passages, files or parent passages, paths outside the workspace, wildcards in `files` or `data` that match no files, and a `verified` statement without a quote.
 
-**警告**（可以使用，但建议处理）：节点缺少 `summary`；同一个名称或别名被多个节点使用；规则或口径没有证据；已解析的文件没有被任何节点或段落引用；同一版本组没有、或有多份权威版本。
+**Warnings** allow use of the map but merit attention. They cover nodes missing a `summary`, names or aliases shared by multiple nodes, rules or metric definitions without evidence, parsed files that no node or passage references, and version groups with zero or multiple authoritative versions.
 
-编译时另外报告：工作区中不存在的文件（`missing source`）和读取失败的段落（`segment error`，此时退出码为 1）。
+Compilation also reports files missing from the workspace (`missing source`) and passages it could not read (`segment error`, which gives exit code 1).

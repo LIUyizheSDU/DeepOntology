@@ -1,102 +1,104 @@
-# 按自己的要求建图
+# Customize a build
 
-三种办法，都写在 `.deepontology/config.toml` 里，可以直接编辑，也可以用命令修改：
+**English** · [简体中文](zh-CN/customize.md)
 
-| 想做的事 | 写在哪里 | 命令 |
+Wishes and file rules go in `.deepontology/config.toml`. Corrections go in `.deepontology/corrections.json`. Edit the files directly or use commands.
+
+| Goal | Where to write it | Command |
 | --- | --- | --- |
-| 说明关注什么、解释内部用语 | `[guide]` | `deepontology config` |
-| 指定某些文件怎么处理 | `[[files]]` | `deepontology rule` |
-| 改正建好的图谱 | `corrections.json` | `deepontology fix`，或在网页上点 |
+| Explain your priorities and internal terms | `[guide]` | `deepontology config` |
+| Specify how to handle certain files | `[[files]]` | `deepontology rule` |
+| Correct an existing map | `corrections.json` | `deepontology fix` or click in the web interface |
 
-改完重新运行 `deepontology build` 才生效。先用 `build --dry-run` 可以看到会重做多少。
+Run `deepontology build` again for changes to take effect. Use `build --dry-run` first to see how much work will repeat.
 
-## 建图要求
+## Build wishes
 
 ```toml
 [guide]
-about = "灯具公司的运营部，负责采购、仓储和客服"
-focus = ["审批权限和金额门槛", "指标口径"]
-skip = ["活动宣传文案"]
+about = "Operations department of a lighting company, responsible for purchasing, warehousing and customer service"
+focus = ["Approval authority and amount thresholds", "Metric definitions"]
+skip = ["Event promotions"]
 
 [guide.terms]
-"GMV" = "含退款，不含运费"
+"GMV" = "Includes refunds, excludes shipping"
 ```
 
-| 选项 | 作用 | 改动后重做什么 |
+| Option | Effect | Work repeated after a change |
 | --- | --- | --- |
-| `about` | 用于划分业务域、选核心实体、写新文件的资料卡 | 自动重做的没有。要重新划分业务域，加 `--refresh-skeleton` |
-| `focus` | 相关段落进入细读并排在前面，抽取时提醒模型抽全 | 相关段落 |
-| `skip` | 只讲这些内容的段落不抽取 | 相关段落 |
-| `terms` | 内部用语的含义，抽取和解释表格时告诉模型 | 出现这个词的段落和表格 |
+| `about` | Helps define business domains, select core entities and write file cards for new files | Nothing automatically. Add `--refresh-skeleton` to redefine domains |
+| `focus` | Moves relevant passages to the front of the close reading queue and reminds the model to extract everything relevant | Relevant passages |
+| `skip` | Skips extraction for passages devoted entirely to these topics | Relevant passages |
+| `terms` | Gives the model internal definitions during extraction and table interpretation | Passages and tables containing the term |
 
-**“相关段落”怎么定。** 每条要求做一次全文检索，取前 40 段，再去掉只含不到一半关键词的。所以要写业务上的具体说法，不要写“重要内容”。一段都没找到时，报告里会写明。
+**How the build identifies relevant passages.** A full-text search for each wish takes the top 40 passages, then drops those with fewer than half the keywords. Use specific business terms. Avoid vague phrases like “important content”. The report lists `focus` wishes that match no passages.
 
-**要求管什么，不管什么。** 要求只影响读哪些、怎么理解名称和单位。核对引句、核对数字和核验（P8）看不到这些要求，结论仍然必须有原文依据。所以不能靠要求加进原文没有的规定，也不会因此放松标准。模型只是重复用户说明的结论会被丢掉，免得看起来像是文件里写的。
+**What wishes control.** Wishes affect only what to read and how to interpret names and units. Quote and number checks and checking (P8) never see these wishes. Conclusions still need source evidence. Wishes cannot introduce rules absent from the files or relax the standards. The system discards conclusions that merely repeat user instructions so they won’t appear to come from a file.
 
-**为什么不能直接替换提示词。** 后面的程序依赖提示词规定的输出，改坏了很难看出来；提示词一变，对应步骤的全部缓存也会失效。需要时可以改源码里的 `build/prompts/`。
+**Why you can’t replace prompts directly.** Later code depends on the output specified in each prompt. Problems caused by edits can be hard to spot. Changing a prompt also invalidates the entire cache for that step. If necessary, edit `build/prompts/` in the source.
 
-## 文件规则
+## File rules
 
 ```toml
 [[files]]
-match = "法规/**"
+match = "法规/**" # Regulations
 read = "full"
 type = "policy"
-note = "国家标准，必须遵守"
+note = "Mandatory national standard"
 
 [[files]]
-match = "订单/*.xlsx"
-note = "一行是一个订单，金额单位是万元"
+match = "订单/*.xlsx" # Orders
+note = "One order per row, amounts in tens of thousands of yuan"
 
 [[files]]
-match = ["人事/**", "薪资*.xlsx"]
+match = ["人事/**", "薪资*.xlsx"] # Personnel, payroll
 send = false
 ```
 
 ```bash
-deepontology rule add "法规/**" --read full --type policy --note "国家标准，必须遵守"
-deepontology rule add "人事/**" "薪资*.xlsx" --no-send
+deepontology rule add "法规/**" --read full --type policy --note "Mandatory national standard" # Regulations
+deepontology rule add "人事/**" "薪资*.xlsx" --no-send # Personnel, payroll
 deepontology rule list
 ```
 
-| 选项 | 取值 | 说明 |
+| Option | Values | Meaning |
 | --- | --- | --- |
-| `match` | `.gitignore` 写法 | 一个或几个；不支持 `!` 开头的反向匹配 |
-| `read` | `auto` | 由程序判断，默认 |
-| | `full` | 全部细读，不受单个文件的上限限制；外部资料、代码和成套文件的每一份也读。总预算仍然有效 |
-| | `search` | 不细读，能搜到，仍有资料卡 |
-| | `ignore` | 不参与建图 |
-| `type` | `policy`、`template`、`record`、`report`、`minutes`、`example`、`draft`、`code`、`data`、`other` | 代替模型对文件类型的判断 |
-| `authority` | `official`、`draft`、`personal`、`external`、`unknown` | 代替模型对效力的判断 |
-| `note` | 文字 | 文件里没写的事实。会告诉模型，也作为“用户说明”显示在文件的简介里。只重做这些文件 |
-| `send` | `true`、`false` | `false` 表示建图时不把内容和文件名发给模型 |
+| `match` | `.gitignore` syntax | One or more patterns. Negation with a leading `!` is unsupported |
+| `read` | `auto` | Let the program decide (default) |
+| | `full` | Read everything closely without the per-file cap, including external material, code and every file in a series. The total budget still applies |
+| | `search` | Skip close reading. The file remains searchable and keeps its file card |
+| | `ignore` | Exclude from the build |
+| `type` | `policy`, `template`, `record`, `report`, `minutes`, `example`, `draft`, `code`, `data`, `other` | Override the model’s file type decision |
+| `authority` | `official`, `draft`, `personal`, `external`, `unknown` | Override the model’s assessment of authority |
+| `note` | Text | Facts missing from the file. The model sees them and the file summary shows them as a user note. Only these files are reprocessed |
+| `send` | `true`, `false` | `false` keeps contents and filenames from the model during builds |
 
-- 一份文件可以匹配几条规则。同一选项以后面的为准，没写的选项不影响前面的；`note` 会合并。
-- 内容相同的副本和已确认的旧版本，写了 `full` 也不重复读。
-- 不细读的文件里的内容不会进入图谱，之前抽取过的会在下次建图时去掉；缓存还在，改回来不用重新付费。
+- Several rules can match one file. Later values override earlier ones. Omitted options leave earlier values intact. Notes (`note`) combine.
+- Even `full` skips rereading identical copies and confirmed older versions.
+- Content from files skipped for close reading stays out of the map. The next build removes previous extractions. The cache remains so you can switch back without paying again.
 
-### `send = false` 的范围
+### Scope of `send = false`
 
-- 这些文件在本地解析，能用 `search` 和 `read` 查到，但不参与任何模型步骤，也不和其他文件比较版本。
-- 内容完全相同的副本，只要有一份写了不发送，就都不发送。**内容相近、放在别处的文件不会自动受保护。**
-- 它只管建图。agent 之后读到这些文件时，内容会进入 agent 自己的模型。不想让 agent 看到的，用 `read = "ignore"`；agent 能直接访问文件夹时，还要把文件移走。
-- 建图之后才设置的，之前已经发送过，不能撤回。
+- These files are parsed locally and available through `search` and `read`. They skip all model steps and version comparisons with other files.
+- If any identical copy has a no-send rule, none of the copies are sent. **Similar files elsewhere receive no automatic protection.**
+- This applies only to builds. If an agent reads these files later, its own model sees the contents. Use `read = "ignore"` to hide them from the agent. If the agent can access the folder directly, move the files out too.
+- Setting this after a build cannot recall what was already sent.
 
-## 看效果
+## Check the effect
 
 ```bash
-deepontology files                 # 每份文件是细读、只供搜索还是没参与，为什么
-deepontology files 法规 --all
+deepontology files                 # close reading, search only or excluded, and why
+deepontology files 法规 --all       # Regulations
 deepontology files --only search --json
 ```
 
-## 其他设置
+## Other settings
 
 ```bash
-deepontology config list                                   # 全部选项，含默认值
-deepontology config set limits.extract_tokens 500000       # 细读的原文上限，费用主要由它决定
-deepontology config add scan.ignore "归档/" "*.bak.docx"
-deepontology config unset limits.extract_tokens            # 恢复默认
+deepontology config list                                   # all options, including defaults
+deepontology config set limits.extract_tokens 500000       # source text cap for close reading, the main cost factor
+deepontology config add scan.ignore "归档/" "*.bak.docx"    # Archive folder
+deepontology config unset limits.extract_tokens            # restore default
 ```
 
-修改时保留文件里的注释；结果不合格时不会写入。模型、按任务调整等其他选项见 [examples/build.toml](../examples/build.toml)。
+Edits preserve comments in the file. Invalid changes never get written. See [examples/build.toml](../examples/build.toml) for model settings, per-task adjustments and other options.

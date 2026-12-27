@@ -1,5 +1,7 @@
 # Changelog
 
+**English** · [简体中文](docs/zh-CN/changelog.md)
+
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Nothing has been released to PyPI yet; version 0.1.0 is what the repository contains.
 
 ## 0.1.0 (unreleased)
@@ -14,6 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Not
 - `read` queries tables of several files in one SQL statement, and arrays of objects in JSON files.
 - `read` shows the formulas of a spreadsheet, with the range each one fills.
 - A demo that needs no key, and a skill that teaches agents to build and query maps.
+- Documentation in English and Chinese.
 
 ### Changed
 

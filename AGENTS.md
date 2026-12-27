@@ -20,10 +20,11 @@ uv run deepontology demo --no-ui       # prepares the example and prints the pat
 
 ## Conventions
 
-- Tool output, prompts and reference documents are Chinese; code, comments and commit messages are English.
+- Tool output and prompts are Chinese; code, comments and commit messages are English.
+- Documents exist twice: English in `docs/`, `bench/` and the root, Chinese in `docs/zh-CN/`, `bench/README.zh-CN.md` and `README.zh-CN.md`. Change both.
 - `mypy` is strict. Tests use made-up files and a fake model; do not add tests that call a real one.
 - When the parsing of a format changes, raise `PARSER_VERSION`, or old results stay cached.
-- When tool output changes, update `docs/mcp.md`, the skill and both READMEs.
+- When tool output changes, update `mcp.md` in both languages, the skill, both READMEs and the terminal picture in `docs/assets/draw.py`.
 
 ## Do not
 

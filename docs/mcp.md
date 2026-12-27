@@ -1,143 +1,145 @@
-# MCP 接口
+# MCP interface
 
-服务名 `deepontology`，只读，四个工具。所有输出都是中文 Markdown 纯文本（不用 MCP 的结构化输出，否则客户端会把结果包成 JSON，每个换行都被转义），按估算的 token 数截断，结尾提示下一步可以调用什么。
+**English** · [简体中文](zh-CN/mcp.md)
 
-推荐的使用顺序：
+The `deepontology` server provides four read-only tools. All output is plain text in Chinese Markdown. MCP structured output would make clients wrap results in JSON and escape every newline. Each response has an estimated token limit and ends with suggestions for the next call.
+
+Recommended sequence
 
 ```
-overview(task)  →  search(query)  →  get_node(id)  →  read(文件路径或段落)
-  找到要用的文件     缺规定时查问题     看规则、关系、数据位置    读文件、取表格数据
+overview(task)  →  search(query)       →  get_node(id)                 →  read(file path or passage)
+Find files         Ask about missing rules  Check rules, relations, data   Read files and query tables
 ```
 
-服务端说明（INSTRUCTIONS）告诉 agent：开始时调用一次 `overview`；任务已写明文件时直接处理；一次 `search` 只问一件事，提示没有直接对应的内容时不要换说法重搜；已核实的条目可以直接用；对话被压缩后可以重新调用 `overview`。说明和工具描述每次请求都会带上，所以写得很短。
+The server instructions (INSTRUCTIONS) tell the agent to call `overview` once at the start and go straight to the files if the task names them. Ask one question per `search`. If there is no direct match, skip rephrasing and searching again. Use verified statements directly. After conversation compression, the agent can call `overview` again. Instructions and tool descriptions travel with every request, so they are short.
 
-**同一会话里不重复。** 服务记住最近 8 次回答给过哪些条目，`search` 不再重复列出全文，仍然相关的用一行点名，空出的名额给没见过的条目。`overview` 会清空这份记忆。`get_node` 总是给完整内容。
+**Avoiding repetition within a session.** The server remembers statements from its last 8 searches. `search` names the ones that still matter on a single line and saves the full-text slots for unseen statements. `overview` clears this memory. `get_node` can repeat statements within its output limits.
 
 ## overview(task="")
 
-传入 `task` 时上限约 1500 token，只回答“这项任务要用什么”。不传时给整个工作区的概况，上限约 2500。
+With `task`, the response covers only what the task needs in about 1,500 tokens at most. Without it, the response summarizes the whole workspace in up to about 2,500 tokens.
 
-**传入完整的任务描述时：**
+**With a full task description**
 
-- **相关文件夹**：最多 4 个。文件夹路径只写一次，下面先列匹配上的文件和用途，再用一行列出其余文件名。成套文件写清共几份、名字怎么变（`202401_… … 202412_… 共 12 份`），并注明说明取自哪一份，因为它只描述了那一份。题目常常只说一个地方（“桌面上的报告”），而表格的内容往往看不出用途，所以按文件夹给最省事。60 份文件以上的文件夹不列。
-- **其他文件夹里的文件**：排名前 8 项里不在上面文件夹中的文件，写完整路径、类型和一句用途。成套文件合成一项，旧版本换成现行版。
-- **使用时注意**：前 6 项文件上与任务有关的 caveat，最多 3 条，没有对照原文核实的标“[待确认]”。
-- **相关节点**：最多 5 个，每个一句话。
+- **Relevant folders**. Up to 4. Each path appears once, followed by matching files and their purposes, then one line with the remaining filenames. For a series, the response gives the count and naming pattern (`202401_… … 202412_… 12 files total`). It identifies the file the description came from because the description covers only that file. Questions often name just a location (“the report on the desktop”), and spreadsheet contents often reveal little about their purpose. Grouping by folder makes these files easiest to find. Folders with more than 60 files are omitted.
+- **Files in other folders**. Entries in the top 8 outside those folders include the full path, type and one sentence on purpose. A series takes one slot. Current versions replace older ones scoring below 1. An explicitly named older version can stay in the results.
+- **Caveats for use**. Up to 3 task-related caveats from the first 6 file entries. Those still awaiting verification against the source carry `[待确认]` (pending confirmation).
+- **Relevant nodes**. Up to 5, one sentence each.
 
-文件和文件夹怎么排序见 [search.md](search.md)。
+See [search.md](search.md) for file and folder ranking.
 
-核对题目需要的文件能不能由 overview 带到（文件本身、所属的成套文件或所在文件夹被列出）：
+We checked whether overview led to the files each question needed. Listing the file itself, its series or its folder counted as a hit.
 
-| 做法 | 26 道开发题 | 其余 95 道运营题 | 112 道后勤题 |
+| Method | 26 development questions | Remaining 95 operations questions | 112 logistics questions |
 | --- | ---: | ---: | ---: |
-| 上一版：12 项文件 + 3 个文件夹 | 92% | 87% | 87% |
-| 现在，不开向量：8 项文件 + 4 个文件夹 | 92% | 90% | 86% |
-| 现在，开向量（bge-small-zh） | 96% | 94% | 92% |
+| Previous version, 12 file entries + 3 folders | 92% | 87% | 87% |
+| Current version without vectors, 8 file entries + 4 folders | 92% | 90% | 86% |
+| Current version with vectors (bge-small-zh) | 96% | 94% | 92% |
 
-提升主要来自向量。权重是看着运营题的文件清单定的；后勤工作区没有参与调整，也没有图谱，更能代表换一个工作区的效果。若只算输出里直接写出文件名的，121 道运营题上一版是 77%，现在开向量也是 77%，但篇幅少了约四成（2,962 → 1,819 字）；后勤题从 76% 到 78%，篇幅从 1,240 降到 923 字。
+Most of the gain came from vectors. We set the weights using file lists for the operations questions. The logistics workspace played no part in tuning and had no map, so it better reflects performance on a new workspace. Counting only explicit filenames, the previous version and the current version with vectors both reached 77% on 121 operations questions. Output length fell by about 40% (2,962 → 1,819 characters). On logistics questions, coverage rose from 76% to 78% and length fell from 1,240 to 923 characters.
 
-**不传 `task` 时：**
+**Without `task`**
 
-- 工作区名称、简介、规模（节点、关系、规则、口径、文件数，以及未解析的文件数）。
-- **业务域**：每个域一行概要。节点不超过 20 个时全部展开，列出节点、规则和主要文件。
-- **跨域关系**：最多 6 条。
-- **注意事项**：重要节点上的 caveat，最多 5 条。
-- **文件**：按文件作用统计数量，列出未解析的文件和原因。
+- Workspace name, description and size (counts of nodes, relations, rules, metric definitions, files and unparsed files).
+- **Business domains**. One summary line per domain. With at most 20 nodes, the response expands all domains to show nodes, rules and main files.
+- **Cross-domain relations**. Up to 6.
+- **Caveats**. Up to 5 from important nodes.
+- **Files**. Counts by file role and a list of up to 5 unparsed files with reasons.
 
-`task` 只用于本次排序，不保存。
+`task` ranks this response and stays in the session as a fallback for `get_node` when both `about` and a previous search are absent.
 
 ## search(query)
 
-查一个具体问题，上限约 1000 token，实际平均约 600。结果最多 7 条：
+Ask one specific question. The limit is about 1,000 tokens and the actual average is about 600. Nodes, relations and passages share a limit of 7 results. Opening statements and files count separately.
 
-- **最相关的条目**（最多 3 条）：在全图的条目里直接排，不管它挂在哪个节点下。都不够贴切时不出现这一段。
-- **节点**（最多 4 个）：上面没有列过的规则、口径等条目全文和出处，第一个节点最多 2 条，其余各 1 条。前两个节点附数据位置。没有条目也没有数据的节点不列，因为名称和一句简介回答不了问题。
-- 出处第一次出现时注明适用范围和时间，外部资料注明是谁发布的。同名的规定可能出自别的单位或别的年份，引用前先看这里。
-- **原文**（最多 3 段）：段落 ID、文件路径，以及包含关键词最多的一小段文字。只有开头的条目已经引用的段落才省去。
-- **关系**（最多 1 条）。
-- **文件**（最多 3 项）：agent 经常拿文件名或列名来搜，所以每次都给出最相关的文件和用途。
+- **Most relevant statements** (up to 3). Ranked directly across the map regardless of parent node. This section disappears if none match closely enough.
+- **Nodes** (up to 4). Full text and sources for rules, metric definitions and other statements absent above. Up to 2 for the first node and 1 each for the rest. The first two nodes include data locations. Nodes without statements or data stay out because a name and short description cannot answer a question.
+- Each source’s first appearance gives its scope and time period. External material includes the publisher. Rules with identical names can come from different organizations or years. Check these details before citing.
+- **Source text** (up to 3 passages). Passage ID, file path and the short excerpt with the most keywords. Only passages already cited by the opening statements are omitted.
+- **Relations** (up to 1).
+- **Files** (up to 3 entries). Agents often search by filename or column name, so each response includes the most relevant files and their purposes.
 
-三种提示：
+Three kinds of hints can appear.
 
-- 问题里的词大半在工作区里没出现过，会直接列出这些词。
-- 没有一条结果覆盖到问题的 40%（按词的稀有程度加权），会说明“没有直接对应的内容，下面只是相近的”。
-- 与前面的问题几乎相同，会指出是哪一次。
+- If most question terms never occur in the workspace, the response lists them.
+- If no result covers 40% of the question (weighted by term rarity), the response says “No direct match. The following results are only similar.”
+- If the question nearly duplicates an earlier one, the response identifies that request.
 
-涉及新旧版本或正文相同的文件时附提醒。
+Results involving old and new versions or files with identical body text include a reminder.
 
 ## get_node(id, about="")
 
-按 ID 查看。虽然叫 get_node，也接受其他 ID：
+Look up an ID. Despite its name, get_node accepts several kinds of IDs.
 
-| ID 类型 | 返回内容 |
+| ID type | Response |
 | --- | --- |
-| 节点 | 说明、数据位置、属性（含数据列）、条目（注意/规则/口径/流程/定义，附出处）、关系、相关文件 |
-| 关系 | 起止节点、读法、数量关系、关联方式（join）、条目、证据 |
-| 业务域 | 域内节点、规则、没有节点提到的文件、与其他业务域的关系 |
-| note | 条目内容和所属节点或关系 |
-| 段落 | 段落信息，提示用 `read` 读取 |
+| Node | Description, data location, properties (including data columns), statements (caveats, rules, metric definitions, procedures and definitions, with sources), relations and related files |
+| Relation | Start and end nodes, how to read the relation, cardinality, join method (join), statements and evidence |
+| Business domain | Nodes and rules in the domain, files no node mentions and relations to other domains |
+| note | Statement and its parent node or relation |
+| Passage | Passage details and a prompt to use `read` |
 
-上限约 1500 token；多个 ID 用逗号隔开，一次最多 6 个，合计约 2250。
+The limit is about 1,500 tokens. Separate multiple IDs with commas, up to 6 per call and about 2,250 tokens total.
 
-**条目多时先给与问题有关的。** 有的节点挂了一百多条。`about` 写明关心的问题；不写时用本次会话最近一次搜索，再不然用任务描述。排序同时看相关程度和出处的约束力（公司内部制度 > 合同和模板 > 外部法规 > 参考资料）。没列出的只报条数，不会删掉。
+**With many statements, relevant ones come first.** Some nodes carry over 100 statements. Specify your question in `about`. By default, the tool uses the latest search in this session, falling back to the task description. Ranking considers relevance and source authority (internal company policies > contracts and templates > external regulations > reference material). The response gives only a count for omitted statements. They remain in the map.
 
-命令行的 `get --with-text` 可以附带原文段落，工具里没有这个参数：agent 过去习惯性打开它，而大部分原文没有用到。
+The CLI command `get --with-text` can include source passages. The tool omits that option because agents used to enable it by habit and left most of the text unused.
 
-未知 ID 会返回名称相近的候选，并提示改用 `search`。
+For unknown IDs, the tool returns candidates with similar names and suggests `search`.
 
 ## read(target, page=1, sheet="", sql="")
 
-读取原文。`target` 可以是文件路径、段落 ID、文件夹或通配符。先按完整路径找，所以文件名里有逗号、括号也不会被拆开。这就是老师说的“action”：只取文件里与任务相关的那一部分。
+Read source text. `target` accepts a file path, passage ID, folder or wildcard. It tries the complete path first to keep filenames containing commas or parentheses intact. Use `read` to retrieve just the part of a file relevant to the task.
 
-**传文件路径时**，不必先转换格式，docx、doc、pdf、pptx、ppt、xlsx、xls、csv、图片、扫描件和文本都能读：
+**With a file path**, read docx, doc, pdf, pptx, ppt, xlsx, xls, csv, images, scans and text without converting them first.
 
-- 路径写不全也可以：按完整路径、内容相同的副本、路径结尾、文件名的顺序查找；找不到时列出名称相近的文件。
-- 文字类文件每页约 3000 token。图片和扫描件返回建图时转写的文字。
-- 小表格直接给出全部行，并带原表的行号。
-- 大表格先给目录：有哪些工作表和表格区域（t1、t2……）、列名、行数和两行样例，再选下面一种方式取数：
-  - `sheet="工作表名"`：按行查看，可以翻页。
-  - `sql="SELECT 部门, SUM(金额) FROM t1 GROUP BY 部门"`：筛选和汇总。每个区域是一张 SQLite 表，另有 `行号` 列对应原表。写成文字的金额已转成数字，`007` 这样的编码保持原样。只允许 SELECT，最长 15 秒，最多返回 2000 行。几条查询可以一起传，每条以分号结尾并换行；其中一条出错不影响其他的。
-- 公式按填充范围列出（`D2:D13 =C2/B2（引用随单元格移动，D13 为 =C13/B13）`）。结果是错误值或空白的单元格，在旁边写出公式。大表的目录只报公式个数。旧版 `.xls` 读不到公式。末格的公式一并写出，否则横向填充的 `K5:M5 =D7/D5` 容易被当成三个指标共用一个公式。
-- 建图后被修改过的文件会给出提示。空文件、读不了的文件和没有收录的文件会说明是哪一种。
+- Partial paths work. Lookup tries the full path, identical copies, path suffix and filename in order. If none match, the response lists similarly named files.
+- Text files return about 3,000 tokens per page. Images and scans return text transcribed during the build.
+- Small tables return all rows with original row numbers.
+- Large tables first return a directory of sheets and table regions (t1, t2…), column names, row counts and two sample rows. Then choose how to retrieve data.
+  - `sheet="sheet name"` shows rows with pagination.
+  - `sql="SELECT 部门, SUM(金额) FROM t1 GROUP BY 部门"` filters and aggregates (部门 means department, 金额 means amount). Each region becomes a SQLite table with an extra `行号` (row number) column pointing back to the original sheet. Amounts stored as text become numbers. Codes like `007` stay intact. Only SELECT is allowed, with a 15-second timeout and at most 2,000 rows returned. Send multiple queries together by ending each with a semicolon and newline. An error in one leaves the others unaffected.
+- Formulas appear by fill range (`D2:D13 =C2/B2 (references move with the cell, D13 is =C13/B13)`). Cells with errors or blank results show the formula alongside. Large table directories report only the formula count. Formulas are unavailable for legacy `.xls` files. Including the final cell’s formula helps avoid reading a horizontal fill such as `K5:M5 =D7/D5` as one formula shared by three metrics.
+- The response flags files modified since the build and distinguishes empty, unreadable and unlisted files.
 
-**传文件夹（`制度/`）或通配符（`*SOP*`、`数据/2024*.csv`）时**，按现在磁盘上的情况列出全部文件：大小、是不是空文件、图谱没有收录的原因，并给出总数，写明清单是否完整。图谱本身不含空文件和读不了的文件，所以盘点、归档要用这个，不能靠 `overview`。不带 `/` 的通配符匹配所有文件夹里的文件名，不分大小写。
+**With a folder (`制度/`, policies) or wildcard (`*SOP*`, `数据/2024*.csv` for data)**, the tool lists all files currently on disk, including sizes, whether each is empty and why the map excluded it. It gives the total and says whether the list is complete. Use this for surveys and archiving because the map underlying `overview` excludes empty and unreadable files. Wildcards without `/` match filenames across all folders, ignoring case.
 
-**一起查几个表格**：`target` 每行写一个路径，或者用文件夹、通配符，再加 `sql`。
+**Query several tables together** by putting one path per line in `target` or using a folder or wildcard, then adding `sql`.
 
-- 先传 `sql="tables"` 看表名和列。各文件的表统一编号为 t1、t2……，每行另有 `来源文件` 和 `行号` 两列。
-- 不会自动合并。列相同的表另外提供一个首尾相接的 `u1`，并报出有多少行在不止一个文件里出现：运营工作区里有的汇总文件就是明细的一部分，直接相加会重复计算。
-- JSON 里由同类对象组成的数组也算一个表，`行号` 是第几条记录；单独读 JSON 时照原样显示，末尾给出查询的写法。
-- 只查图谱收录的文件，按规则忽略的不会被带出来。一次最多 60 个文件、约 114 MB。
+- Start with `sql="tables"` to see table names and columns. Tables across files share one numbering sequence, t1, t2… Each row has two extra columns, `来源文件` (source file) and `行号` (row number).
+- Tables remain separate by default. Tables with identical columns also get a concatenated `u1` and a count of rows appearing in multiple files. Some summary files in the operations workspace contain a subset of the detail records. Adding them directly would double-count those rows.
+- JSON arrays of similar objects also count as tables. `行号` (row number) gives the record number. Reading JSON alone shows the original content followed by query syntax.
+- Queries cover only files in the map and exclude files ignored by rules. Each call handles at most 60 files and about 114 MB.
 
-加这个功能的原因来自运营题的评测记录：工具返回内容里约三分之一是在读 Office 文件，agent 要自己写脚本、转换旧版 xls（仅缺少 `xlrd` 的报错就有 53 次），并且常把整张表打印出来。
+Evaluation logs for operations questions motivated this feature. Reading Office files accounted for about a third of tool output. Agents had to write scripts and convert legacy xls files (53 errors from missing `xlrd` alone) and often printed entire tables.
 
-**传段落 ID 时**，返回：
+**With a passage ID**, the response includes the following.
 
-- 文件路径、文件作用、是否为权威版本。
-- 段落位置：标题路径、定位符、上一段/下一段/上级段落的 ID。
-- 原文，每页约 2000 token，超出时分页，并提示 `read("ID", page=2)`。
-- 引用本段的节点和关系。
-- 文件在建图后被修改过时给出提示；属于某个版本组时提示权威版本。
+- File path, role and authoritative version status.
+- Passage location, including heading path, locator and IDs of the previous, next and parent passages.
+- Source text, paginated at about 2,000 tokens per page with a hint to call `read("ID", page=2)` for more.
+- Nodes and relations citing the passage.
+- A warning if the file changed after the build and the authoritative version if it belongs to a version group.
 
-服务启动时若没有指定 `--root`，并且建图时的目录已不存在，会依次检查图谱所在工作区和当前目录里是否有这些文件，有就当作工作区。
+If the server starts without `--root` and the build directory no longer exists, it checks the workspace containing the map and then the current directory for these files. It uses the first match as the workspace.
 
-## 命令行对应
+## Command-line equivalents
 
-每个工具都有同名命令，在工作区里运行时自动找到图谱，也可以用 `--map` 指定：
+Use `get` for `get_node` on the command line. The other commands share their tools’ names. Commands find the map automatically inside the workspace. You can also specify it with `--map`.
 
 ```bash
-deepontology overview [任务] [--json]
-deepontology search   查询 [--limit N] [--json]
-deepontology get      ID [--about 问题] [--with-text] [--json]
-deepontology read     路径或段落ID [--page N] [--sheet 工作表] [--sql 查询]
-deepontology serve    [--map 图谱] [--root 工作区目录]
+deepontology overview [task] [--json]
+deepontology search   query [--limit N] [--json]
+deepontology get      ID [--about question] [--with-text] [--json]
+deepontology read     path-or-passage-ID [--page N] [--sheet sheet] [--sql query]
+deepontology serve    [--map map] [--root workspace-directory]
 ```
 
-全部命令见 [cli.md](cli.md)。接入客户端用 `deepontology install 客户端`。
+See [cli.md](cli.md) for all commands. Connect a client with `deepontology install client`.
 
-`--root` 用于工作区换了位置的情况；`--model` 指定查询使用的向量模型（必须与建索引时一致，否则语义检索会关闭并说明原因）。
+Use `--root` if the workspace has moved. Use `--model` to specify the query embedding model. It must match the indexing model or semantic search turns off with an explanation.
 
-## 已知问题
+## Known issues
 
-- 没有真正相关的文件时，`overview` 和 `search` 的文件清单仍会列出一批相近的，可能带偏 agent（题 160）。
-- 查图谱的开销只是和少读文件的节省大致相抵，见 [build.md](build.md)。
+- When no files are truly relevant, `overview` and `search` still list similar files that may mislead the agent (question 160).
+- The cost of querying the map roughly offsets the savings from reading fewer files. See [build.md](build.md).

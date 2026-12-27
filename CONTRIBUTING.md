@@ -1,12 +1,14 @@
 # Contributing
 
+**English** · [简体中文](docs/zh-CN/contributing.md)
+
 Issues and pull requests are welcome, in English or Chinese. 欢迎用中文提 issue 和 PR。
 
 ## Good first contributions
 
 - **A file that is read wrongly.** Make a small made-up file that shows the problem and add it as a test.
 - **Another language.** Prompts and tool output are Chinese only. Please open an issue first, so we can agree on the approach.
-- **Results from another workspace or model.** So far there is one workspace and one model. Negative results are just as useful.
+- **Results from another workspace or model.** The main benchmark covers only the operations workspace. Small earlier experiments used a logistics workspace. So far we have tested one model. Negative results are just as useful.
 
 ## Set up
 
@@ -16,7 +18,7 @@ uv run pytest -q                                   # no API key needed
 uv run ruff check && uv run ruff format --check && uv run mypy
 ```
 
-The source map and the way to write a graph by hand are in [docs/development.md](docs/development.md) (Chinese).
+The source map and the way to write a graph by hand are in [docs/development.md](docs/development.md).
 
 ## Before you open a pull request
 

@@ -1,98 +1,104 @@
-# 开发
+# Development
+
+**English** · [简体中文](zh-CN/development.md)
 
 ```bash
-uv sync --extra vector --group bench     # 安装全部依赖
-uv run pytest -q                         # 测试，不需要密钥
+uv sync --extra vector --group bench     # install all dependencies
+uv run pytest -q                         # run tests without a key
 uv run ruff check && uv run ruff format --check && uv run mypy
-python docs/assets/draw.py               # 重画 README 的原理图和结果图
+python docs/assets/draw.py               # redraw the README diagrams and results charts
 ```
 
-安装没有带 `vector` 时，向量相关的测试会跳过。
+Tests for vectors are skipped if you install without `vector`.
 
-## 重做动图和短片
+## Redraw the pictures and the film
 
-README 顶部的动图、短片和分享用的预览图都由 `docs/assets/film/` 里的网页画出来，画面里的文件、节点、关系和连线取自自带示例。用浏览器打开 `docs/assets/film/index.html?mode=hero&lang=zh` 可以直接看效果，`mode` 还可以是 `film` 和 `social`。
+`docs/assets/draw.py` draws the cards, charts and diagrams of the README. The benchmark numbers come from `bench/results/n2.json`.
+
+The film, the animation at the top of the README, the turning map and the social preview image are one web page in `docs/assets/film/`: `world.js` holds the 3D scenes, `film.js` the shots and the type, `copy.js` every word, `score.py` synthesises the music and mixes in the recorded effects from `sfx/`. Files, nodes, relations and connecting lines come from the bundled example. Every frame depends only on its time, so rendering twice gives the same pictures.
 
 ```bash
-python docs/assets/film/layout.py                        # 示例图谱变了才需要，生成 data.js
-node docs/assets/film/render.mjs hero zh docs/assets/hero-zh.gif
-node docs/assets/film/render.mjs film zh docs/assets/film-zh.mp4
-node docs/assets/film/render.mjs social en docs/assets/social-preview.png
+cd docs/assets/film
+python layout.py                                    # writes data.js, only needed when the example map changed
+node render.mjs watch                               # play it in a browser; ?mode=film|hero|map|social&lang=en|zh
+node render.mjs hero en ../hero-en.webp
+uv run --no-project --with numpy --with scipy score.py score.wav
+SCORE=score.wav node render.mjs film en ../film-en.mp4
 ```
 
-需要的 Node 包写在 `render.mjs` 开头，不属于本项目的依赖。仓库的分享预览图要在 GitHub 的仓库设置里手动上传。
+The top of `render.mjs` lists the Node packages it needs. They are not dependencies of this project. Upload `social-preview.png` by hand in the settings of the GitHub repository.
 
-## 手写图谱
+## Write a map by hand
 
-图谱也可以不经过模型，直接按 [model.md](model.md) 的格式手写。`examples/procurement/` 是一个例子：
+You can write a map without a model using the format in [model.md](model.md). See `examples/procurement/` for an example.
 
 ```bash
 uv run deepontology check examples/procurement/graph.json
 uv run deepontology compile examples/procurement/graph.json \
     --root examples/procurement/workspace --out .local/example.sqlite
-uv run deepontology search "请购单超过5万谁审批" --map .local/example.sqlite
+uv run deepontology search "请购单超过5万谁审批" --map .local/example.sqlite # Who approves purchase requests over 50,000?
 ```
 
-## 目录
+## Directory tree
 
 ```
 .
-├── README.md               英文说明；中文见 README.zh-CN.md
-├── docs/                   设计和参考文档（从 docs/README.md 开始读），assets/ 是 README 的图和短片
+├── README.md               English guide. See README.zh-CN.md for Chinese
+├── docs/                   Design and reference docs (start at docs/README.md), Chinese versions in zh-CN/, README images and film in assets/
 ├── src/deepontology/
-│   ├── model.py            图谱文档模型和校验
-│   ├── store.py            编译成 SQLite 地图；只读访问
-│   ├── text.py             分词（jieba）、token 估算
-│   ├── locate.py           按定位符读取原文段落（供手写图谱使用）
-│   ├── search.py           多通道检索和排序
-│   ├── embed.py            可选向量：模型管理、建索引、近邻查询
-│   ├── views.py            四个接口的文本输出
-│   ├── files.py            按路径读工作区文件
-│   ├── tabular.py          把表格文件装进 SQLite，供 SQL 查询
-│   ├── mcp_server.py       MCP 服务
-│   ├── ui.py, ui.html      网页界面：双层图谱、任务试问、修正入口
-│   ├── cli.py              命令行：参数和查询命令
-│   ├── manage.py           init、build、status、doctor、fix 命令
-│   ├── settings.py         auth、config、rule、files 命令
-│   ├── credentials.py      保存在用户目录里的密钥
-│   ├── jobs.py             构建锁、进度、后台运行和停止
-│   ├── skill/              教 agent 使用命令行的技能
-│   ├── project.py          .deepontology 目录的查找、退出码
-│   ├── clients.py          各客户端的 MCP 配置，安装技能
-│   ├── corrections.py      人工修正的读写
-│   ├── demo.py, example/   自带示例：虚构工作区和建好的图谱
-│   └── build/              建图流程
-│       ├── inventory.py    盘点和排除规则
-│       ├── parsers.py      各种格式的解析
-│       ├── tables.py       识别表格区域，统计列
-│       ├── segment.py      分段和稳定的段落 ID
-│       ├── content.py      单个文件的解析结果
-│       ├── sketch.py       估算两份内容的重合度
-│       ├── grouping.py     找出成套、版本、节选、副本的候选
-│       ├── state.py        构建状态和缓存
-│       ├── pipeline.py     串起不用模型的步骤，增量更新，构建报告
-│       ├── enrich.py       串起用模型的步骤
-│       ├── guidance.py     用户的要求和文件规则
-│       ├── progress.py     进度显示和记录
-│       ├── work.py         模型步骤共用：段落索引、保存结果、出错处理
-│       ├── vision.py       P1 图片和扫描页转写
-│       ├── relations.py    P3 判断文件关系
-│       ├── cards.py        P2 资料卡、P4 目录小结、P5a/P5b 骨架
-│       ├── select.py       选材和预算
-│       ├── extract.py      P6 文字抽取、P8 核验
-│       ├── columns.py      P7 表格理解
-│       ├── lookup.py       按引用、检索、列名补充材料
-│       ├── quotes.py       核对引句和数字
-│       ├── policies.py     P2b 文件来历、P11 制度比对
-│       ├── tidy.py         P12 合并意思重复的条目
-│       ├── merge.py        P9 实体合并、P10 冲突、人工修正
-│       ├── assemble.py     导出图谱，分配稳定的节点编号
-│       ├── config.py       模型和任务配置
-│       ├── llm.py          模型调用层
-│       ├── schemas.py      14 个任务的输出格式
-│       └── prompts/        14 个任务的提示词
-├── examples/procurement/   虚构示例：图谱 JSON + 工作区文件
-├── examples/build.toml     建图配置示例
-├── bench/                  Workspace-Bench 评测脚本和两轮结果（见 bench/README.md）
+│   ├── model.py            Map document model and validation
+│   ├── store.py            Compilation to a SQLite map and read-only access
+│   ├── text.py             Tokenization (jieba) and token estimates
+│   ├── locate.py           Source passage lookup by locator for handwritten maps
+│   ├── search.py           Multichannel retrieval and ranking
+│   ├── embed.py            Optional vectors, model management, indexing and nearest-neighbor queries
+│   ├── views.py            Text output for the four interfaces
+│   ├── files.py            Workspace file access by path
+│   ├── tabular.py          Loading tabular files into SQLite for SQL queries
+│   ├── mcp_server.py       MCP server
+│   ├── ui.py, ui.html      Web interface with a two-level map, task trials and corrections
+│   ├── cli.py              Command-line arguments and query commands
+│   ├── manage.py           init, build, status, doctor, fix commands
+│   ├── settings.py         auth, config, rule, files commands
+│   ├── credentials.py      Keys stored in the user directory
+│   ├── jobs.py             Build locks, progress, background runs and stopping
+│   ├── skill/              Skill for agents using the command line
+│   ├── project.py          Finding .deepontology and handling exit codes
+│   ├── clients.py          MCP configuration per client and skill installation
+│   ├── corrections.py      Reading and writing manual corrections
+│   ├── demo.py, example/   Bundled fictional workspace and prebuilt map
+│   └── build/              Build pipeline
+│       ├── inventory.py    Survey and exclusion rules
+│       ├── parsers.py      Parsers for each format
+│       ├── tables.py       Table region detection and column statistics
+│       ├── segment.py      Segmentation and stable passage IDs
+│       ├── content.py      Parse results for a single file
+│       ├── sketch.py       Estimated overlap between two texts
+│       ├── grouping.py     Candidate series, versions, excerpts and copies
+│       ├── state.py        Build state and cache
+│       ├── pipeline.py     Steps without a model, incremental updates and build reports
+│       ├── enrich.py       Coordination of model steps
+│       ├── guidance.py     User wishes and file rules
+│       ├── progress.py     Progress display and logging
+│       ├── work.py         Shared passage index, result storage and error handling for model steps
+│       ├── vision.py       P1 Image and scanned page transcription
+│       ├── relations.py    P3 File relation decisions
+│       ├── cards.py        P2 File cards, P4 folder summaries, P5a/P5b skeleton
+│       ├── select.py       Selection and budget
+│       ├── extract.py      P6 Text extraction, P8 checking
+│       ├── columns.py      P7 Table interpretation
+│       ├── lookup.py       Additional material from references, search and column names
+│       ├── quotes.py       Quote and number checks
+│       ├── policies.py     P2b File provenance, P11 policy comparison
+│       ├── tidy.py         P12 Merging statements with duplicate meanings
+│       ├── merge.py        P9 Entity merging, P10 conflicts, manual corrections
+│       ├── assemble.py     Map export and stable node ID assignment
+│       ├── config.py       Model and task settings
+│       ├── llm.py          Model calls
+│       ├── schemas.py      Output formats for 14 tasks
+│       └── prompts/        Prompts for 14 tasks
+├── examples/procurement/   Fictional example with map JSON and workspace files
+├── examples/build.toml     Sample build configuration
+├── bench/                  Workspace-Bench scripts and results from two rounds (see bench/README.md)
 └── tests/                  pytest
 ```

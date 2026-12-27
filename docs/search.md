@@ -1,115 +1,117 @@
-# 检索和排序
+# Retrieval and ranking
 
-实现在 `src/deepontology/search.py`，向量部分在 `embed.py`。
+**English** · [简体中文](zh-CN/search.md)
 
-## 检索单元
+The implementation lives in `src/deepontology/search.py`, with vector support in `embed.py`.
 
-编译时把地图拆成可检索的单元，存进 FTS5 全文索引：
+## Retrieval units
 
-- **节点**：名称、别名、说明、属性和数据列
-- **note**：条目文本、条件、结果、例外（命中时归到所属节点或关系上）
-- **关系**：两端节点名、关系名、说明、关联方式
-- **段落**：文件名、标题路径、摘要、原文（最多 2 万字）
+Compilation splits the map into searchable units and stores them in an FTS5 full-text index.
 
-- **文件**：路径、标题、用途、开头 600 字。成套文件共用一份用途
-- **文件夹**：路径、成员文件名、成员用途。40 份以内的文件夹连同子文件夹算一个
+- **Node** names, aliases, descriptions, properties and data columns
+- **note** statement text, conditions, outcomes and exceptions (hits count toward the parent node or relation)
+- **Relation** names of both endpoint nodes, relation name, description and join method
+- **Passage** filename, heading path, summary and source text (up to 20,000 characters)
 
-前四种用来回答问题，后两种只用来找文件，互不占名额。
+- **File** path, title, purpose and first 600 characters. Files in a series share a purpose
+- **Folder** path, member filenames and their purposes. A folder of up to 40 files counts as one unit with its subfolders
 
-名称、别名、属性名、列名、文件名另外存进名称表，用于精确匹配。中文用 jieba 分词，工作区里的节点名、别名、属性名作为自定义词加入词典，避免被切碎。
+The first four types answer questions. The last two only locate files. The two groups have separate quotas.
 
-## 五个通道
+A separate name table stores names, aliases, property names, column names and filenames for exact matching. Chinese tokenization uses jieba. The dictionary includes workspace node names, aliases and property names as custom terms to keep them intact.
 
-| 通道 | 做法 | 权重 |
+## Five channels
+
+| Channel | Method | Weight |
 | --- | --- | --- |
-| exact | 查询中**包含**某个节点名或别名（规范化后比较：全半角、大小写、空格）。两个字的名称只在短查询里算，长任务里“渠道”“公司”只是普通词 | 2.0，并进入第 0 档 |
-| attribute | 查询中包含某个属性名、列名或文件名 | 1.2 |
-| fts | FTS5 BM25，字段权重：名称 8、正文 3、原文 1 | 1.0 |
-| vector | 可选，sqlite-vec 余弦近邻，取前 12 个单元 | 1.0 |
-| substring | 查询词或编号类标识（如 `PR-2024-004`、`emp_id`）出现在名称表中 | 0.7 |
+| exact | The query **contains** a node name or alias after normalizing character width, case and spaces. Two-character names count only in short queries. In long tasks, words like “channel” and “company” are ordinary terms | 2.0 and placement in tier 0 |
+| attribute | The query contains a property name, column name or filename | 1.2 |
+| fts | FTS5 BM25 with field weights of 8 for names, 3 for body text and 1 for source text | 1.0 |
+| vector | Optional sqlite-vec cosine nearest-neighbor search, top 12 units | 1.0 |
+| substring | A query term or identifier such as `PR-2024-004` or `emp_id` occurs in the name table | 0.7 |
 
-## 融合
+## Fusion
 
-1. **第 0 档优先**：精确命中名称或别名的节点排在最前面。
-2. **倒数排名融合（RRF）**：每个通道里，同一个目标只按它的**最好名次**计分，即 `权重 / (10 + 名次)`；同一通道的其他命中只加一点（每条按 15% 计，最多 2 条）。这样，挂了很多条 note 的节点不会因为每条都沾一点边就排到前面。K 取 10 而不是常见的 60，因为候选列表很短，需要拉开名次之间的差距。
-3. **段落归属**：段落命中时，引用它的节点和关系也得分（名次降 3 位），命中原因写“原文「标题」（段落ID）”。
-4. **小幅加分**：节点按重要度（核心节点、关系数、证据数、note 数、是否已验证）加分，已验证节点再加一点；已确认现行版时，其他版本的段落略微减分。
-5. **截断**：已显示 3 条之后，分数低于最高分 35% 的结果不再显示。每类最多显示节点 6、关系 4、段落 4 条。地图还没有节点时，段落可以显示到总条数上限，但同一文件最多 3 条。
-6. **折叠**：只有开头的条目已经引用的段落才省去。以前只要引用它的节点显示了就省去，但节点显示的未必是这段话的内容，会漏掉答案。
+1. **Tier 0 first.** Nodes with exact name or alias matches come first.
+2. **Reciprocal rank fusion (RRF).** Each channel scores a target by its **best rank** using `weight / (10 + rank)`. Up to 2 more hits in that channel contribute 15% each. This keeps a node with many marginally relevant notes from rising to the top. K is 10 instead of the usual 60 because short candidate lists need more separation between ranks.
+3. **Passage attribution.** When a passage matches, nodes and relations citing it also score, 3 ranks lower. The match explanation gives “Source ‘Title’ (passage ID)”.
+4. **Small bonuses.** Nodes gain points for importance (core status, relation count, evidence count, note count and verification status). Verified nodes get a further small bonus. Once the current version is confirmed, passages from other versions get a small penalty.
+5. **Cutoff.** After 3 results, hide results outside tier 0 that score below 35% of the highest score. Show up to 6 nodes, 4 relations and 4 passages. If the map has no nodes yet, passages can fill the overall result limit, with at most 3 per file.
+6. **Collapsing results.** Omit only passages already cited by the opening statements. Previously, displaying a node hid any passage it cited. The displayed node might omit the passage’s content and lose the answer.
 
-排序完全确定，同样的查询总是得到同样的结果。
+Ranking is fully deterministic. The same query always gives the same results.
 
-### 开头的条目
+### Opening statements
 
-上面的排序先选节点，再从节点里挑条目，答案挂在不起眼的节点上时就看不到。所以 `rank_notes` 另外把全图的条目直接排一遍，取前 3 条放在最前面：
+The ranking above picks nodes first and then statements within them. An answer on a low-ranking node can disappear. So `rank_notes` also ranks statements directly across the whole map and puts the top 3 first.
 
-- 全文检索前 60 条和向量前 40 条按 `1 / (10 + 名次)` 相加；
-- 加上问题的词在条目、条件、出处标题、章节名和节点名里出现的比例（按稀有程度加权，×0.08），以及出处的约束力（×0.02）；
-- 没有核实的注意事项 ×0.75，只出自旧版本的 ×0.75；
-- 上述比例低于 50% 的不要；出处是外部法规、参考资料、报告这类的，低于 70% 不要。年报、法规什么都谈，门槛低了就会答非所问。
+- Sum `1 / (10 + rank)` for the top 60 full-text hits and top 40 vector hits.
+- Add the share of question terms found in the statement, conditions, source title, section name and node name (weighted by rarity, ×0.08), plus the authority of the source (×0.02).
+- Multiply unverified caveats by 0.75 and statements sourced only from older versions by 0.75.
+- Drop results below 50% term coverage. Raise the threshold to 70% for external regulations, reference material, reports and similar sources. Annual reports and regulations cover so many topics that a low threshold yields irrelevant answers.
 
-90 道由另一个模型从原文出的问题（出题时看不到图谱）：直接给出答案的从 74 道增加到 79 道，平均篇幅从 641 变为 655 token；20 个工作区里没有答案的问题，误列条目的从 17 个（门槛 30%）降到 5 个。门槛是看着这批题定的，换一批题会差一些。
+Another model wrote 90 questions from the sources without seeing the map. Direct answers rose from 74 to 79 and average length went from 641 to 655 tokens. For 20 questions with no answer in the workspace, the number that wrongly returned statements fell from 17 (30% threshold) to 5. We set the thresholds using these questions. Expect somewhat worse results on a different set.
 
-条目的索引里还收了引句所在的整行原文（最多 240 字，不进语义向量）。标准表的一行常被抽成几条，“Tier 2：4 小时内解决”这一条里没有“少量订单失败”，按情形提问就找不到。问题里的词只出现在原文行里时，结果后面附上这一行。在重新抽取的运营图谱上，这个改动使 90 题从 72 道增加到 75 道，在原来的图谱上没有变化（79 道）。旧图谱要重新编译才有这部分索引。
+The statement index also includes the entire source line containing the quote (up to 240 characters, excluded from semantic embeddings). Extraction often splits one standards table row into several statements. “Tier 2: resolve within 4 hours” omits “a small number of orders fail”, so a question about the situation misses it. When question terms appear only in the source line, the result includes that line at the end. On a newly extracted operations map, this change raised the count from 72 to 75 out of 90. The original map stayed at 79. Recompile older maps to get this part of the index.
 
-换一批没有参与调整的题（后勤工作区 200 份文件的样本，45 题，另有 15 个没有答案的问题）：改动前后都答对 42 道，平均篇幅从 757 降到 699 token，没有答案的问题误列条目从 0 个变为 1 个。所以“答得更多”只在运营图谱上看到过。
+On a different set held out from tuning (a sample of 200 files from the logistics workspace, 45 questions plus 15 with no answer), correct answers stayed at 42. Average length fell from 757 to 699 tokens. Questions with no answer that wrongly returned statements rose from 0 to 1. Only the operations map showed an increase in questions answered.
 
-`search` 工具另外规定节点最多 4、关系 1、段落 3 条。
+The `search` tool further limits results to 4 nodes, 1 relation and 3 passages.
 
-## 文件和文件夹的排序
+## Ranking files and folders
 
-`overview` 和 `search` 用同一套文件排序，每一路按 `权重 / (10 + 名次)` 计分后相加：
+`overview` and `search` rank files the same way. They sum channel scores of `weight / (10 + rank)`.
 
-| 通道 | 做法 | 文件权重 | 文件夹权重 |
+| Channel | Method | File weight | Folder weight |
 | --- | --- | ---: | ---: |
-| name | 查询里的词出现在路径中，越少见的词权重越高 | 1.5 | — |
-| card | 全文检索“文件”或“文件夹”单元 | 1.0 | 0.5 |
-| text | 全文检索段落，再归到文件 | 0.5 | — |
-| node | 相关节点引用的文件 | 0.5 | — |
-| vector | 整个任务的向量，找最近的文件或文件夹 | 1.0 | 0.5 |
-| sentence | 把任务拆成几句，各自查向量后合计 | 1.0 | 0.5 |
+| name | Query terms occur in the path. Rarer terms carry more weight | 1.5 | — |
+| card | Full-text search over file or folder units | 1.0 | 0.5 |
+| text | Full-text search over passages, attributed to files | 0.5 | — |
+| node | Files cited by relevant nodes | 0.5 | — |
+| vector | Find the nearest files or folders using the whole task embedding | 1.0 | 0.5 |
+| sentence | Split the task into sentences, search by vector for each and sum the scores | 1.0 | 0.5 |
 
-任务里直接写出文件名的加 1 分。文件夹另外加上里面命中文件的得分，任务里写出文件夹名的再加 1 分，最后按文件数打折，免得大文件夹总在前面。
+A file earns 1 extra point if its normalized name without the extension has at least 4 characters and occurs in the normalized task. Folders gain normalized scores from matching files, one per series. A matching normalized folder name of at least 2 characters earns a bonus that increases for matching parent names and decreases for shared folder names. A final discount based on file count keeps large folders from always ranking first.
 
-把任务拆句是因为一段长任务常含几个要求，合成一个向量后哪个都不突出。单看一路，查“文件”单元的向量是最好的一路（其余 95 道题，前 12 项覆盖 80%），好于路径匹配的 78% 和全文检索的 64%。
+Long tasks often contain several requirements. A single embedding can obscure them all, so we split tasks into sentences. Of the 121 operations questions, 26 were used for development. On the other 95, vector search over file units performed best among individual channels (80% coverage in the top 12). Path matching reached 78% and full-text search 64%.
 
-## 可选的向量检索
+## Optional vector search
 
-不装向量依赖时，其他四个通道照常工作，输出里写“语义检索：未启用（原因）”。
+Without vector dependencies, the other four channels work as usual. The output says “Semantic search disabled (reason)”.
 
 ```bash
-uv sync --extra vector                          # 安装 sqlite-vec、fastembed
-deepontology models                             # 查看模型状态
-deepontology models --download bge-small-zh     # 下载
-deepontology embed --model bge-small-zh         # 给当前工作区的图谱加上向量
+uv sync --extra vector                          # install sqlite-vec and fastembed
+deepontology models                             # check model status
+deepontology models --download bge-small-zh     # download
+deepontology embed --model bge-small-zh         # add vectors to the current workspace map
 ```
 
-装了向量依赖时，`build` 结束后会自动做这一步（第一次会下载模型），不需要时加 `--no-vector`。
+With vector dependencies installed, `build` runs this step automatically at the end and downloads the model on first use. Pass `--no-vector` to skip it.
 
-`embed` 为每个检索单元生成一段“卡片”文本（名称、正文、原文前 400 字），算出向量后写入地图文件。地图会记住所用的模型，查询时自动加载同一个模型；指定了不同的模型时，语义检索关闭并说明原因。向量按（模型，卡片文本哈希）缓存在 `~/.cache/deepontology/embeddings.sqlite`，重建地图时没变的单元不用重算。
+`embed` creates a text “card” for each retrieval unit (name, body and first 400 source characters), computes its embedding and writes it to the map file. The map records the model and queries automatically load the same one. Specifying a different model disables semantic search and explains why. Embeddings are cached by (model, card text hash) in `~/.cache/deepontology/embeddings.sqlite`. Rebuilds reuse embeddings for unchanged units.
 
-建索引：运营工作区约 4.3 万个单元，bge-small-zh 用 24 线程约 2 分钟。查询：2 核上 `search` 约 0.3 秒，`overview` 约 1 到 2 秒，服务启动约 4 秒。
+Indexing about 43,000 units in the operations workspace took about 2 minutes with bge-small-zh on 24 threads. On 2 cores, `search` takes about 0.3 seconds, `overview` about 1 to 2 seconds and server startup about 4 seconds.
 
-| 模型 | 维度 | 大小 | 说明 |
+| Model | Dimensions | Size | Details |
 | --- | --- | --- | --- |
-| `bge-small-zh`（默认） | 512 | 约 0.1 GB | BAAI/bge-small-zh-v1.5，Qdrant 导出的 ONNX，中文，CPU 即可 |
-| `bge-m3` | 1024 | 约 2.3 GB | BAAI/bge-m3，官方 ONNX，中英文和多语言，效果更好 |
+| `bge-small-zh` (default) | 512 | About 0.1 GB | BAAI/bge-small-zh-v1.5, ONNX export by Qdrant, Chinese, CPU sufficient |
+| `bge-m3` | 1024 | About 2.3 GB | BAAI/bge-m3, official ONNX, Chinese, English and other languages, better results |
 
-模型用 fastembed（ONNX Runtime，CPU）运行，文件放在 `~/.cache/deepontology/models/<模型键>/`，可用环境变量 `DEEPONTOLOGY_CACHE` 改缓存目录。
+Models run through fastembed (ONNX Runtime, CPU). Files live in `~/.cache/deepontology/models/<model-key>/`. Set `DEEPONTOLOGY_CACHE` to change the cache directory.
 
-### 网络受限时的下载
+### Downloads on restricted networks
 
-无法直连 Hugging Face 时：
+If you cannot reach Hugging Face directly, use these options.
 
-- **bge-m3**：可以从 ModelScope 下载，需要代理时先设 `https_proxy`。
+- **bge-m3** is available from ModelScope. Set `https_proxy` first if you need a proxy.
   ```bash
   deepontology models --download bge-m3 \
       --mirror 'https://www.modelscope.cn/models/BAAI/bge-m3/resolve/master/onnx/{file}'
   ```
-- **bge-small-zh**：没有在 ModelScope 上找到 fastembed 用的 ONNX 文件。可以在能访问 Hugging Face 的机器上下载，再把 `models/bge-small-zh/` 整个目录复制过来。
+- **bge-small-zh**. We could not find the ONNX file fastembed uses on ModelScope. Download it on a machine with access to Hugging Face and copy the entire `models/bge-small-zh/` directory over.
 
-下载器支持断点续传（先写 `.part` 文件）。下载完成后建议用 `sha256sum` 与 HF 页面上的 LFS 校验值核对。2026-12-21 两个模型都已这样核对，校验值一致。
+The downloader supports resuming interrupted downloads by writing to a `.part` file first. After downloading, we recommend comparing `sha256sum` with the LFS checksum on the HF page. Both models passed this check on 2026-12-21.
 
-### 示例上的效果
+### Results on the example
 
-在虚构的采购示例上（37 个检索单元）：bge-small-zh 的建索引耗时约 1 秒，bge-m3 约 7 秒（内存峰值约 1.7 GB）。像“东西坏了急着修，能不能先买后补手续”这样和原文用词差别很大的问法：不用向量时只找到“采购申请”一条；用 bge-small-zh 时“采购审批”（带有紧急维修可先买后补的规则）排第二；用 bge-m3 时排第一。示例太小，这不能当作评测结论，真正的比较要在 Workspace-Bench 上做。
+On the fictional procurement example (37 retrieval units), indexing took about 1 second with bge-small-zh and about 7 seconds with bge-m3 (peak memory about 1.7 GB). Consider a question worded very differently from the source, such as “Something broke and needs urgent repair. Can I buy first and do the paperwork later?” Without vectors, the only hit was “Purchase request”. With bge-small-zh, “Purchase approval” ranked second and included the rule allowing purchases before paperwork for emergency repairs. With bge-m3 it ranked first. The example is too small for an evaluation conclusion. A proper comparison needs Workspace-Bench.
