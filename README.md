@@ -1,5 +1,7 @@
 <h1 align="center">DeepOntology</h1>
 
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg"><img src="docs/assets/logo.svg" alt="DeepOntology logo: a blue diamond with four nodes floats above an amber one, tied to it by dashed lines, with the name beside them" width="480"></picture></p>
+
 <p align="center"><b>A knowledge map of your files, so your AI agent finds the right answer and shows where it came from.</b></p>
 
 <p align="center"><img src="docs/assets/hero-en.webp" alt="Files lie on a desk. A reading light marks the key sentence on each page, and the sentences rise to form a map above the desk, each still tied to its page. An AI agent asks when the paperwork for an emergency purchase is due, lands on the map, gets the old rule of 5 working days and the new rule of 3 working days with both pages, and answers 3 working days." width="100%"></p>

@@ -1,5 +1,7 @@
 <h1 align="center">DeepOntology</h1>
 
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg"><img src="docs/assets/logo.svg" alt="DeepOntology 标志：带四个节点的蓝色菱形悬在琥珀色菱形上方，用虚线相连，右边是项目名" width="480"></picture></p>
+
 <p align="center"><b>给你的文件画一张知识地图，让 AI 找对答案，并说清出处。</b></p>
 
 <p align="center"><img src="docs/assets/hero-zh.webp" alt="桌上铺着各种文件。一束光扫过，每页的关键句被划出来，升到桌面上方连成一张地图，每一条仍连着原来那一页。AI 助手问紧急采购几天内要补手续，跳到地图上，旧规定 5 个工作日和新规定 3 个工作日连同两页原文一起出现，它回答 3 个工作日。" width="100%"></p>
