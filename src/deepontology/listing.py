@@ -11,6 +11,7 @@ from collections import Counter
 from pathlib import Path, PurePosixPath
 
 from .build.inventory import Found, scan
+from .i18n import w
 from .store import Map
 
 #: Folders suggested when a name fits several.
@@ -92,7 +93,7 @@ class Listing:
                 return
             text = ends[0]
         self.folder = "" if text == "." else text
-        self.name = f"{self.folder}/" if self.folder else "整个工作区"
+        self.name = f"{self.folder}/" if self.folder else w("整个工作区")
         self.files = [
             f for f in self.files if f.path.startswith(f"{self.folder}/" * bool(self.folder))
         ]
@@ -119,10 +120,14 @@ class Listing:
         src = m.sources.get(f.path)
         if src is None:
             same = next((s.path for s in m.sources.values() if f.path in s.copies), "")
-            return f"与 {same} 完全相同" if same else "图谱没有收录（按规则忽略，或建图后新增）"
+            return (
+                w("与 {0} 完全相同", same)
+                if same
+                else w("图谱没有收录（按规则忽略，或建图后新增）")
+            )
         if not src.parsed:
-            return src.issue or "没有解析"
-        return "" if f.path in self._with_text else "没有读出文字"
+            return src.issue or w("没有解析")
+        return "" if f.path in self._with_text else w("没有读出文字")
 
     def lines(self) -> tuple[list[str], list[str]]:
         """Return the summary and one line per file, grouped by folder."""
@@ -131,21 +136,25 @@ class Listing:
         skipped = [f for f in self.files if f.path.endswith("/")]
         empty = sum(f.size == 0 for f in files) if self.live else 0
         head = [
-            f"# {self.name}（{'现在磁盘上的文件，含子文件夹' if self.live else '建图时的清单'}）"
+            w(
+                "# {0}（{1}）",
+                self.name,
+                w("现在磁盘上的文件，含子文件夹") if self.live else w("建图时的清单"),
+            )
         ]
-        total = f"共 {len(files)} 个文件"
+        total = w("共 {0} 个文件", len(files))
         if self.live:
-            total += f"：{len(files) - empty} 个有内容，{empty} 个是空文件（0 字节）"
-        head.append(total + "。")
-        kinds = Counter(PurePosixPath(f.path).suffix.casefold() or "无扩展名" for f in files)
+            total += w("：{0} 个有内容，{1} 个是空文件（0 字节）", len(files) - empty, empty)
+        head.append(total + w("。"))
+        kinds = Counter(PurePosixPath(f.path).suffix.casefold() or w("无扩展名") for f in files)
         if len(kinds) > 1:
-            head.append("格式：" + "、".join(f"{k} {n}" for k, n in kinds.most_common(12)))
+            head.append(w("格式：") + w("、").join(f"{k} {n}" for k, n in kinds.most_common(12)))
         if skipped:
-            names = "、".join(f"{f.path}（{f.reason}）" for f in skipped[:6])
-            more = f" 等 {len(skipped)} 个" if len(skipped) > 6 else ""
-            head.append(f"没有进入的文件夹：{names}{more}")
+            names = w("、").join(w("{0}（{1}）", f.path, f.reason) for f in skipped[:6])
+            more = w(" 等 {0} 个", len(skipped)) if len(skipped) > 6 else ""
+            head.append(w("没有进入的文件夹：{0}{1}", names, more))
         if not self.live:
-            head.append("找不到工作区所在的文件夹，空文件和没有收录的文件不在其中。")
+            head.append(w("找不到工作区所在的文件夹，空文件和没有收录的文件不在其中。"))
         body: list[str] = []
         folder = None
         counts = Counter(PurePosixPath(f.path).parent.as_posix() for f in files)
@@ -156,15 +165,19 @@ class Listing:
             if parent != folder:
                 folder = parent
                 body.append(
-                    f"## {'（顶层）' if parent == '.' else parent + '/'}（{counts[parent]}）"
+                    w(
+                        "## {0}（{1}）",
+                        w("（顶层）") if parent == "." else parent + "/",
+                        counts[parent],
+                    )
                 )
             remark = self._remark(f)
-            size = f"｜{_size(f.size)}" if self.live and f.size else ""
-            body.append(f"- {path.name}{size}" + (f"｜{remark}" if remark else ""))
+            size = w("｜{0}", _size(f.size)) if self.live and f.size else ""
+            body.append(f"- {path.name}{size}" + (w("｜{0}", remark) if remark else ""))
         return head, body
 
 
 def _size(count: int) -> str:
     if count < 1024:
-        return f"{count} 字节"
+        return w("{0} 字节", count)
     return f"{count / 1024:.0f} KB" if count < 1024**2 else f"{count / 1024**2:.1f} MB"

@@ -9,13 +9,15 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from collections.abc import Callable, Hashable, Sequence
+from dataclasses import dataclass
 from itertools import combinations
 from math import log, sqrt
 from pathlib import PurePosixPath
-from typing import Protocol, TypeVar
+from typing import Literal, Protocol, TypeVar
 
+from ..i18n import origin_text, pick, w
 from ..model import normalize
-from ..text import clip
+from ..text import clip, pairs
 from .extract import Claim, Found, Ref, verify
 from .quotes import missing_numbers
 from .schemas import Card, Comparison, Origin
@@ -30,8 +32,7 @@ ALIKE = 0.15
 SAME_NODE = 0.1
 #: Close claims two files must share to be compared.
 CLOSE = 2
-MAX_PAIRS = 400
-PAIRS_PER_FILE = 25
+PAIRS_PER_FILE = 60
 SIDE = 45
 MAX_OWNERS = 4
 
@@ -43,6 +44,20 @@ class Owner(Hashable, Protocol):
 
 
 OwnerT = TypeVar("OwnerT", bound=Owner)
+#: Two files with the numbers of the claims to compare on each side.
+Pair = tuple[str, str, list[int], list[int]]
+
+
+@dataclass(eq=False)
+class Contrast:
+    """One matter that two documents regulate differently."""
+
+    topic: str
+    relation: Literal["conflict", "scope", "unclear"]
+    left: list[Claim]
+    right: list[Claim]
+    #: The remark for readers, one copy for each owner of the statements.
+    caveats: list[tuple[Owner, Claim]]
 
 
 def applies(origin: Origin | None) -> str:
@@ -64,6 +79,21 @@ def applies(origin: Origin | None) -> str:
     return "；".join(p for p in parts if p)
 
 
+#: Words of sentences that say whom a document binds and since when.
+_ORIGIN_WORDS = ("适用", "范围", "施行", "生效", "废止", "解释权", "制定本", "根据", "修订")
+_ORIGIN_WORDS_EN = (
+    "appl",
+    "scope",
+    "effective",
+    "take effect",
+    "in force",
+    "repeal",
+    "supersede",
+    "issued",
+    "revis",
+)
+
+
 async def find_origins(
     work: Work, cards: dict[str, Card], found: Sequence[Found]
 ) -> dict[str, Origin]:
@@ -74,35 +104,36 @@ async def find_origins(
     uids = sorted(
         u for u, n in rules.items() if n >= RULES or (n and u in cards and _policy(cards[u]))
     )
-    work.say(f"文件来历：{len(uids)} 份含规定的文件")
+    work.say(w("文件来历：{0} 份含规定的文件", len(uids)))
 
     async def one(uid: str) -> tuple[str, Origin]:
         doc, segs = work.docs[uid], work.of_doc[uid]
-        words = ("适用", "范围", "施行", "生效", "废止", "解释权", "制定本", "根据", "修订")
+        words = pick(_ORIGIN_WORDS, _ORIGIN_WORDS_EN)
         marked = [
-            s for s in segs[1:] if s.piece.kind != "table" and any(w in s.piece.text for w in words)
+            s
+            for s in segs[1:]
+            if s.piece.kind != "table" and any(x in s.piece.text.casefold() for x in words)
         ]
-        marked.sort(key=lambda s: -sum(w in s.piece.text for w in words))
+        marked.sort(key=lambda s: -sum(x in s.piece.text.casefold() for x in words))
         opening = clip("\n".join(s.piece.text for s in segs[:3]), 1500)
         extra = "\n\n".join(clip(s.piece.text, 500) for s in marked[:4])
         key = work.key("origin", Origin, [doc.path, opening, extra])
         answer = work.recall(key, Origin)
         if answer is None:
-            sections = {"文件信息": f"路径：{doc.path}", "开头": opening, "相关段落": extra}
+            sections = {
+                w("文件信息"): w("路径：{0}", doc.path),
+                w("开头"): opening,
+                w("相关段落"): extra,
+            }
             answer = await work.llm.run("origin", sections, Origin)
             work.keep(key, "origin", answer)
         return uid, answer
 
-    return dict(x for x in await work.each("文件来历", uids, one) if x is not None)
+    return dict(x for x in await work.each(w("文件来历"), uids, one) if x is not None)
 
 
 def _policy(card: Card) -> bool:
     return card.doc_type == "policy"
-
-
-def _pairs(text: str) -> set[str]:
-    flat = normalize(text)
-    return {flat[i : i + 2] for i in range(len(flat) - 1)}
 
 
 def _apart(work: Work) -> set[frozenset[str]]:
@@ -143,7 +174,7 @@ def _own_matters(work: Work, origins: dict[str, Origin]) -> Callable[[str, str],
 
 def related_documents(
     work: Work, placed: Sequence[tuple[OwnerT, Claim]], origins: dict[str, Origin]
-) -> list[tuple[str, str, list[int], list[int]]]:
+) -> list[Pair]:
     """Find pairs of files with rules on the same things, and the claims to compare.
 
     Pairs are ranked by how much of the smaller file the other one covers, so
@@ -159,14 +190,15 @@ def related_documents(
             # A statement both documents make shows that they cover one subject.
             same.update(combinations(sorted(files), 2))
     terms = {
-        n: _pairs(f"{placed[n][0].name}{placed[n][1].text}{placed[n][1].condition}") for n in of
+        n: pairs(" ".join([placed[n][0].name, placed[n][1].text, placed[n][1].condition]))
+        for n in of
     }
     where: dict[str, list[int]] = defaultdict(list)
-    for n, pairs in terms.items():
-        for p in pairs:
+    for n, found in terms.items():
+        for p in found:
             where[p].append(n)
     weight = {p: log(1 + len(of) / len(items)) for p, items in where.items()}
-    size = {n: sum(weight[p] ** 2 for p in pairs) for n, pairs in terms.items()}
+    size = {n: sum(weight[p] ** 2 for p in found) for n, found in terms.items()}
     common = max(60, len(of) // 15)
     shared: dict[tuple[int, int], float] = defaultdict(float)
     for p, items in where.items():
@@ -204,11 +236,16 @@ def related_documents(
     used: Counter[str] = Counter()
     chosen: list[tuple[str, str]] = []
     for _, pair in ranked:
-        if len(chosen) < MAX_PAIRS and all(used[u] < PAIRS_PER_FILE for u in pair):
+        if len(chosen) < work.config.limits.document_pairs and all(
+            used[u] < PAIRS_PER_FILE for u in pair
+        ):
             chosen.append(pair)
             used.update(pair)
     if len(chosen) < len(ranked):
-        work.problem("制度比对", f"{len(ranked) - len(chosen)} 对相近程度较低的文件没有比对")
+        work.uncompared += len(ranked) - len(chosen)
+        work.problem(
+            w("制度比对"), w("{0} 对相近程度较低的文件没有比对", len(ranked) - len(chosen))
+        )
     out = []
     for x, y in chosen:
         near = close[(x, y)]
@@ -220,30 +257,42 @@ def related_documents(
 
 async def compare_documents(
     work: Work, placed: Sequence[tuple[OwnerT, Claim]], origins: dict[str, Origin]
-) -> list[tuple[OwnerT, Claim, bool]]:
-    """Return caveats, their nodes, and whether the documents contradict each other."""
+) -> list[Contrast]:
+    """Return what two documents regulate differently, with a remark for their readers."""
     pairs = related_documents(work, placed, origins)
-    work.say(f"制度比对：{len(pairs)} 对文件")
+    work.say(w("制度比对：{0} 对文件", len(pairs)))
 
     def about(uid: str) -> str:
         origin = origins.get(uid)
         title = origin.title if origin and origin.title else PurePosixPath(work.docs[uid].path).stem
-        return f"《{title.strip('《》')}》\n路径：{work.docs[uid].path}\n{applies(origin)}"
+        return w(
+            "《{0}》\n路径：{1}\n{2}",
+            title.strip("《》"),
+            work.docs[uid].path,
+            origin_text(applies(origin)),
+        )
 
-    async def one(
-        pair: tuple[str, str, list[int], list[int]],
-    ) -> list[tuple[list[int], Claim, bool]]:
+    def material(pair: Pair) -> tuple[dict[str, int], dict[str, str], str]:
         x, y, left, right = pair
         names = {f"a{i}": n for i, n in enumerate(left, 1)}
         names |= {f"b{i}": n for i, n in enumerate(right, 1)}
         lines = {k: f"[{k}] {clip(placed[n][1].sentence(), 260)}" for k, n in names.items()}
         sections = {
-            "文件甲": about(x),
-            "文件乙": about(y),
-            "甲的规定": "\n".join(v for k, v in lines.items() if k[0] == "a"),
-            "乙的规定": "\n".join(v for k, v in lines.items() if k[0] == "b"),
+            w("文件甲"): about(x),
+            w("文件乙"): about(y),
+            w("甲的规定"): "\n".join(v for k, v in lines.items() if k[0] == "a"),
+            w("乙的规定"): "\n".join(v for k, v in lines.items() if k[0] == "b"),
         }
-        key = work.key("compare", Comparison, list(sections.values()))
+        return names, sections, work.key("compare", Comparison, list(sections.values()))
+
+    ready = {pair[:2]: material(pair) for pair in pairs}
+    keys = [key for _, _, key in ready.values()]
+    if not work.affordable(w("制度比对"), sum(work.recall(k, Comparison) is None for k in keys)):
+        pairs = [p for p in pairs if work.recall(ready[p[:2]][2], Comparison) is not None]
+
+    async def one(pair: Pair) -> list[Contrast]:
+        x, y, *_ = pair
+        names, sections, key = ready[(x, y)]
         answer = work.recall(key, Comparison)
         if answer is None:
             answer = await work.llm.run("compare", sections, Comparison)
@@ -270,23 +319,19 @@ async def compare_documents(
             said = [placed[n][1].sentence() for n in cited] + [r.quote for r in proof]
             if missing_numbers(claim.text, [*said, about(x), about(y)]):
                 continue
-            out.append((cited, claim, d.relation == "conflict"))
+            owners = list(dict.fromkeys(placed[n][0] for n in cited))[:MAX_OWNERS]
+            one_side, other = ([placed[n][1] for n in dict.fromkeys(side)] for side in (a, b))
+            remarks: list[tuple[Owner, Claim]] = [(o, claim) for o in owners]
+            out.append(Contrast(claim.source, d.relation, one_side, other, remarks))
         return out
 
-    answers = [x for row in await work.each("制度比对", pairs, one) for x in row or []]
+    answers = [x for row in await work.each(w("制度比对"), pairs, one) for x in row or []]
     if answers:
-        await verify(work, _judged(answers))
-    result: list[tuple[OwnerT, Claim, bool]] = []
-    for cited, claim, conflict in answers:
-        if claim.verdict == "unsupported":
-            continue
-        owners = list(dict.fromkeys(placed[n][0] for n in cited))[:MAX_OWNERS]
-        result += [(owner, claim.model_copy(deep=True), conflict) for owner in owners]
-    return result
-
-
-def _judged(answers: list[tuple[list[int], Claim, bool]]) -> list[Found]:
-    # The list holds the very claims, so that verdicts reach them.
-    found = Found(uid="")
-    found.claims.extend(claim for _, claim, _ in answers)
-    return [found]
+        # The list holds the very claims, so that verdicts reach them.
+        judged = Found(uid="")
+        judged.claims.extend(x.caveats[0][1] for x in answers)
+        await verify(work, [judged])
+    kept = [x for x in answers if x.caveats[0][1].verdict != "unsupported"]
+    for x in kept:
+        x.caveats = [(owner, claim.model_copy(deep=True)) for owner, claim in x.caveats]
+    return kept

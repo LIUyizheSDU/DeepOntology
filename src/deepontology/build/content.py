@@ -11,6 +11,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
+from ..i18n import w
 from ..model import normalize
 from .blocks import Parsed, Table
 from .parsers import PARSER_VERSION, parse
@@ -93,7 +94,7 @@ def features(parsed: Parsed) -> Features:
 
 
 def _expired(signum: int, frame: Any) -> None:
-    raise TimeoutError(f"解析超过 {PARSE_SECONDS} 秒")
+    raise TimeoutError(w("解析超过 {0} 秒", PARSE_SECONDS))
 
 
 def read_content(path: Path, suffix: str) -> Content:
@@ -109,7 +110,7 @@ def read_content(path: Path, suffix: str) -> Content:
         found = features(parsed)
     except Exception as error:  # noqa: BLE001 - third-party readers raise anything
         reason = str(error).strip().split("\n")[0][:200] or type(error).__name__
-        return Content(issue=f"解析失败：{reason}", failed=True)
+        return Content(issue=w("解析失败：{0}", reason), failed=True)
     finally:
         if timed:
             signal.alarm(0)

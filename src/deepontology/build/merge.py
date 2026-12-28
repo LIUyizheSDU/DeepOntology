@@ -10,8 +10,10 @@ import re
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
+from typing import Literal
 
 from ..corrections import Corrections
+from ..i18n import w
 from ..model import Attribute, DataRef, NodeKind, Relevance, normalize
 from ..text import clip, is_local_name
 from .alike import add_evidence, bigrams, similarity, values
@@ -27,7 +29,8 @@ from .work import Work
 
 PAIRS_PER_CALL = 12
 MAX_PAIRS = 2400
-MAX_CONFLICTS = 300
+#: Similar statements compared in one call.
+PER_CONFLICT = 8
 #: Name overlap that makes two entities worth comparing.
 ALIKE = 0.5
 #: Text overlap for notes that say the same, and for notes worth comparing.
@@ -38,6 +41,9 @@ SPREAD_NOTE = 0.7
 _FILE = re.compile(r"\.(xlsx?|docx?|pdf|txt|csv|pptx?|md|json|py|html?|eml)$", re.IGNORECASE)
 _SELF = re.compile(
     r"^本\W?(制度|办法|规定|细则|规程|协议|合同|指引|条例|方案|标准|规范|通知|预案)\W?$"
+    r"|^(this|these) (policy|rules|procedure|agreement|contract|guide|guideline"
+    r"|standard|document|notice|plan)$",
+    re.IGNORECASE,
 )
 
 
@@ -106,6 +112,25 @@ class Relation:
     notes: list[Claim] = field(default_factory=list)
 
 
+@dataclass(eq=False)
+class Disagreement:
+    """Statements that contradict each other; a person decides which one holds."""
+
+    topic: str
+    kind: Literal["conflict", "unclear"]
+    text: str
+    #: Statements on one side agree.
+    sides: list[list[Claim]]
+    #: What tells agents about it.
+    caveats: list[Claim] = field(default_factory=list)
+    #: What the numbers c1, c2, … in the text stand for.
+    cited: dict[str, str] = field(default_factory=dict)
+
+    def claims(self) -> list[Claim]:
+        """Return the statements of all sides."""
+        return [c for side in self.sides for c in side]
+
+
 @dataclass
 class Merged:
     """The knowledge of the whole workspace before export."""
@@ -118,6 +143,11 @@ class Merged:
     conflicts: list[str] = field(default_factory=list)
     #: What two documents regulate differently.
     differences: list[str] = field(default_factory=list)
+    #: What is left for a person to decide.
+    disputes: list[Disagreement] = field(default_factory=list)
+    #: Statements left out because a person preferred another one.
+    declined: list[str] = field(default_factory=list)
+    uncompared: int = 0
     #: Origin of every document with rules, by uid.
     origins: dict[str, Origin] = field(default_factory=dict)
 
@@ -161,7 +191,7 @@ def collect(
     for e in skeleton.entities:
         name = e.name
         if normalize(name) in pool.by_name:
-            name = f"{e.name}（{e.domain}）"
+            name = w("{0}（{1}）", e.name, e.domain)
         entity = pool.add(name, kind=e.kind, domain=e.domain, summary=e.definition, core=True)
         entity.relevance = e.relevance
         for alias in e.aliases:
@@ -216,10 +246,10 @@ def collect(
 
         for c in f.claims:
             if c.verdict == "unsupported":
-                counts["核验不通过"] += 1
+                counts[w("核验不通过")] += 1
                 continue
             if c.type is None and (_FILE.search(c.source) or _FILE.search(c.target)):
-                counts["两端是文件名的关系"] += 1
+                counts[w("两端是文件名的关系")] += 1
                 continue
             source = owner(c.source)
             source.files[f.uid] += 1
@@ -245,7 +275,7 @@ def collect(
         entity.files[t.uid] += 1
         for col in m.columns:
             name = col.attribute.strip() or col.column
-            described = col.description + ("（含义不确定）" if col.uncertain else "")
+            described = col.description + (w("（含义不确定）") if col.uncertain else "")
             attribute = Attribute(
                 name=name,
                 type=col.type,
@@ -265,12 +295,12 @@ def collect(
         proof = [Ref(segment=t.segment, role="data")] if t.segment else []
         entity.evidence += proof
         for formula in m.formulas:
-            text = f"{formula.text}（{formula.cell}）" if formula.cell else formula.text
+            text = w("{0}（{1}）", formula.text, formula.cell) if formula.cell else formula.text
             entity.notes.append(
                 Claim(
                     source=entity.name,
                     type="metric",
-                    text=f"{formula.metric}：{text}",
+                    text=w("{0}：{1}", formula.metric, text),
                     evidence=proof,
                 )
             )
@@ -289,7 +319,7 @@ def collect(
             claim = Claim(
                 source=entity.name,
                 target=target.name,
-                name=j.relation[:80] or "关联",
+                name=j.relation[:80] or w("关联"),
                 category="references",
                 cardinality=j.cardinality,
                 evidence=proof,
@@ -343,15 +373,15 @@ def candidate_pairs(entities: Sequence[Entity]) -> list[tuple[int, int]]:
 
 
 def _profile(e: Entity) -> str:
-    facts = [f"{e.name}（{e.kind}，{e.domain or '未归类'}）"]
+    facts = [w("{0}（{1}，{2}）", e.name, e.kind, e.domain or w("未归类"))]
     if e.aliases:
-        facts.append(f"又称 {'、'.join(list(e.aliases.values())[:5])}")
+        facts.append(w("又称 {0}", w("、").join(list(e.aliases.values())[:5])))
     if e.summary:
-        facts.append(f"定义：{clip(e.summary, 120)}")
+        facts.append(w("定义：{0}", clip(e.summary, 120)))
     if e.attributes:
-        facts.append("属性：" + "、".join(a.name for a in list(e.attributes.values())[:8]))
-    facts += [f"条目：{clip(n.text, 70)}" for n in e.notes[:3]]
-    return "；".join(facts)
+        facts.append(w("属性：") + w("、").join(a.name for a in list(e.attributes.values())[:8]))
+    facts += [w("条目：{0}", clip(n.text, 70)) for n in e.notes[:3]]
+    return w("；").join(facts)
 
 
 async def merge_entities(
@@ -370,21 +400,23 @@ async def merge_entities(
         for a, b in pairs
     }
     todo = [p for p in pairs if work.recall(keys[p], MergeDecision) is None]
-    work.say(f"实体合并：{len(entities)} 个名称，{len(pairs)} 对候选，{len(todo)} 对要判断")
+    work.say(
+        w("实体合并：{0} 个名称，{1} 对候选，{2} 对要判断", len(entities), len(pairs), len(todo))
+    )
 
     async def one(batch: list[tuple[int, int]]) -> None:
         names = {f"g{n}": p for n, p in enumerate(batch, 1)}
         body = "\n\n".join(
-            f"### {n}\n甲：{_profile(entities[a])}\n乙：{_profile(entities[b])}"
+            w("### {0}\n甲：{1}\n乙：{2}", n, _profile(entities[a]), _profile(entities[b]))
             for n, (a, b) in names.items()
         )
-        answer = await work.llm.run("merge", {"候选": body}, MergeDecisions)
+        answer = await work.llm.run("merge", {w("候选"): body}, MergeDecisions)
         for d in answer.results:
             if d.group in names:
                 work.keep(keys[names[d.group]], "merge", d)
 
     batches = [todo[i : i + PAIRS_PER_CALL] for i in range(0, len(todo), PAIRS_PER_CALL)]
-    await work.each("实体合并", batches, one)
+    await work.each(w("实体合并"), batches, one)
 
     same: list[tuple[int, int]] = []
     apart: set[frozenset[int]] = set()
@@ -405,7 +437,7 @@ async def merge_entities(
         decision = work.recall(keys[(a, b)], MergeDecision)
         if decision is None:
             continue
-        counts[f"合并判断 {decision.decision}"] += 1
+        counts[w("合并判断 {0}", decision.decision)] += 1
         if decision.decision == "same":
             same.append((a, b))
             for i in (a, b):
@@ -445,7 +477,7 @@ async def merge_entities(
             mapping[entities[i]] = entities[best]
             if i != best:
                 entities[best].absorb(entities[i])
-                counts["合并掉的名称"] += 1
+                counts[w("合并掉的名称")] += 1
     return mapping, subtypes
 
 
@@ -527,17 +559,20 @@ async def settle_conflicts(
                     b = notes[j]
                     if _sources(work, a) == _sources(work, b) and values(a) == values(b):
                         continue
-                    score = similarity(a.text + a.condition, b.text + b.condition)
+                    score = similarity(f"{a.text} {a.condition}", f"{b.text} {b.condition}")
                     if score >= CLOSE_NOTE:
                         links.append((i, j))
                         best = max(best, score)
             for members in connected(len(notes), links):
-                clusters.append((best, owner, [notes[i] for i in members[:6]]))
+                for part in _parts(members, links):
+                    clusters.append((best, owner, [notes[i] for i in part]))
     clusters.sort(key=lambda c: -c[0])
-    if len(clusters) > MAX_CONFLICTS:
-        work.problem("冲突判断", f"{len(clusters) - MAX_CONFLICTS} 组相近说法没有比较")
-    clusters = clusters[:MAX_CONFLICTS]
-    work.say(f"冲突判断：{len(clusters)} 组相近说法")
+    most = work.config.limits.conflicts
+    if len(clusters) > most:
+        work.uncompared += len(clusters) - most
+        work.problem(w("冲突判断"), w("{0} 组相近说法没有比较", len(clusters) - most))
+    clusters = clusters[:most]
+    work.say(w("冲突判断：{0} 组相近说法", len(clusters)))
 
     def line(name: str, c: Claim) -> str:
         where = []
@@ -546,23 +581,33 @@ async def settle_conflicts(
             tag = f"{card.doc_type}/{card.authority}" if card else ""
             for g in work.groups:
                 if g.kind == "versions" and uid in g.members:
-                    tag += "，有多个版本" + ("，这是现行版" if g.current == uid else "")
-            where.append(f"{work.docs[uid].path}（{tag}）")
-        quotes = "；".join(clip(r.quote, 160) for r in c.evidence[:3])
-        return f"[{name}] {c.sentence()}\n来源：{'；'.join(where[:3])}\n引句：{quotes}"
+                    tag += w("，有多个版本") + (w("，这是现行版") if g.current == uid else "")
+            where.append(w("{0}（{1}）", work.docs[uid].path, tag))
+        quotes = w("；").join(clip(r.quote, 160) for r in c.evidence[:3])
+        return w(
+            "[{0}] {1}\n来源：{2}\n引句：{3}", name, c.sentence(), w("；").join(where[:3]), quotes
+        )
+
+    def material(notes: list[Claim]) -> tuple[dict[str, Claim], str, str]:
+        names = {f"c{n}": c for n, c in enumerate(notes, 1)}
+        body = "\n\n".join(line(n, c) for n, c in names.items())
+        return names, body, work.key("conflict", Conflict, [body])
+
+    new = [c for c in clusters if work.recall(material(c[2])[2], Conflict) is None]
+    if not work.affordable(w("冲突判断"), len(new)):
+        unpaid = {id(c) for c in new}
+        clusters = [c for c in clusters if id(c) not in unpaid]
 
     async def one(cluster: tuple[float, Entity | Relation, list[Claim]]) -> None:
         _, owner, notes = cluster
-        names = {f"c{n}": c for n, c in enumerate(notes, 1)}
-        body = "\n\n".join(line(n, c) for n, c in names.items())
+        names, body, key = material(notes)
         if isinstance(owner, Entity):
-            title = f"{owner.name}：{clip(owner.summary, 120)}"
+            title = w("{0}：{1}", owner.name, clip(owner.summary, 120))
         else:
             title = f"{owner.source.name} —{owner.claim.name}→ {owner.target.name}"
-        key = work.key("conflict", Conflict, [body])
         answer = work.recall(key, Conflict)
         if answer is None:
-            sections = {"对象": title, "各条说法": body, "补充材料": ""}
+            sections = {w("对象"): title, w("各条说法"): body, w("补充材料"): ""}
             answer = await work.llm.run("conflict", sections, Conflict)
             uid = next(iter(sorted(set().union(*(_sources(work, c) for c in notes)))), "")
             if answer.needs and uid:
@@ -572,25 +617,26 @@ async def settle_conflicts(
                     extra += [facts] if facts else []
                     extra += [lookup.line(s, 800) for s in segs[:2]]
                 if extra:
-                    sections["补充材料"] = "\n\n".join(extra)
+                    sections[w("补充材料")] = "\n\n".join(extra)
                     answer = await work.llm.run("conflict", sections, Conflict)
             work.keep(key, "conflict", answer)
         _apply(work, owner, names, answer, merged)
 
-    await work.each("冲突判断", clusters, one)
+    await work.each(w("冲突判断"), clusters, one)
 
 
 def _apply(
     work: Work, owner: Entity | Relation, names: dict[str, Claim], answer: Conflict, merged: Merged
 ) -> None:
-    merged.counts[f"相近说法 {answer.cause}"] += 1
+    merged.counts[w("相近说法 {0}", answer.cause)] += 1
     title = owner.name if isinstance(owner, Entity) else owner.claim.name
+    cited = {name: _titles(work, c, merged.origins) for name, c in names.items()}
     if answer.cause == "version" and answer.current in names:
         for name, c in names.items():
             if name != answer.current and c in owner.notes:
                 owner.notes.remove(c)
                 merged.superseded.append(
-                    f"{title}：{clip(c.text, 100)}（{clip(answer.reason, 80)}）"
+                    w("{0}：{1}（{2}）", title, clip(c.text, 100), clip(answer.reason, 80))
                 )
     elif answer.cause == "scope":
         for s in answer.conditions:
@@ -611,15 +657,115 @@ def _apply(
                 if c in owner.notes and values(c) <= values(kept[0]):
                     add_evidence(kept[0], c)
                     owner.notes.remove(c)
-    elif answer.cause == "conflict":
-        merged.conflicts.append(f"{title}：{answer.caveat or answer.reason}")
+    elif answer.cause in {"conflict", "unclear"}:
+        # Statements with the same numbers are on one side, unless all have the same.
+        sides: dict[frozenset[float], list[Claim]] = defaultdict(list)
         for c in names.values():
-            c.verdict = "disputed"
-        if answer.caveat:
+            sides[frozenset(values(c))].append(c)
+        parts = list(sides.values()) if len(sides) > 1 else [[c] for c in names.values()]
+        text = answer.caveat.strip() or answer.reason.strip()
+        if answer.cause == "unclear":
+            merged.disputes.append(Disagreement(title, "unclear", text, parts, cited=cited))
+            return
+        found = Disagreement(title, "conflict", text, parts, cited=cited)
+        merged.disputes.append(found)
+        merged.conflicts.append(w("{0}：{1}", title, text))
+        if answer.caveat.strip():
             proof = [r for c in names.values() for r in c.evidence[:1]]
-            owner.notes.append(
-                Claim(source=title, type="caveat", text=answer.caveat, evidence=proof)
-            )
+            caveat = Claim(source=title, type="caveat", text=answer.caveat, evidence=proof)
+            found.caveats.append(caveat)
+            owner.notes.append(caveat)
+
+
+def _titles(work: Work, claim: Claim, origins: dict[str, Origin]) -> str:
+    """Return the titles of the files a statement comes from."""
+    segs = [work.segs[r.segment] for r in claim.evidence if r.segment in work.segs]
+    names = {
+        (origins[s.uid].title.strip("《》") if s.uid in origins else "")
+        or s.path.rsplit("/", 1)[-1]
+        for s in segs
+    }
+    return w("、").join(w("《{0}》", x) for x in sorted(names)[:2])
+
+
+#: The model sometimes cites a statement by its number, or a file by its role and rank.
+_NUMBER = re.compile(r"(?<![A-Za-z0-9])c\d+(?![A-Za-z0-9])")
+_RANK = re.compile(r"\s*[（(]?\b[a-z]+/(?:official|unknown|draft|personal)\b[）)]?")
+
+
+def _readable(text: str, cited: dict[str, str]) -> str:
+    """Name files instead of the numbers and labels that only the prompt explains."""
+    return _NUMBER.sub(lambda x: cited.get(x[0], x[0]) or x[0], _RANK.sub("", text))
+
+
+def _parts(members: list[int], links: list[tuple[int, int]]) -> list[list[int]]:
+    """Cut a large group of similar statements so that each one meets those closest to it."""
+    if len(members) <= PER_CONFLICT:
+        return [members]
+    near: dict[int, list[int]] = defaultdict(list)
+    for a, b in links:
+        near[a].append(b)
+        near[b].append(a)
+    out: list[list[int]] = []
+    seen: set[int] = set()
+    for i in sorted(members, key=lambda i: (-len(near[i]), i)):
+        if i not in seen:
+            fresh = [j for j in near[i] if j not in seen]
+            for at in range(0, max(1, len(fresh)), PER_CONFLICT - 1):
+                part = [i, *(fresh or near[i])[at : at + PER_CONFLICT - 1]]
+                out.append(sorted(part))
+                seen.update(part)
+    return out
+
+
+def settle(merged: Merged, owners: Sequence[Entity | Relation], corrections: Corrections) -> None:
+    """Apply what a person decided, and keep the contradictions that are still open.
+
+    This comes after all comparisons: a decision then changes none of their material, and
+    a build that only applies decisions asks the model nothing.
+    """
+    present = {normalize(c.text) for o in owners for c in o.notes}
+    declined: set[str] = set()
+    for hold, rest in corrections.prefer:
+        # When the chosen statement is no longer in the files, the others count again.
+        if any(normalize(t) in present for t in hold):
+            declined |= {normalize(t) for t in rest} - {normalize(t) for t in hold}
+    for o in owners:
+        merged.declined += [
+            w("{0}：{1}", o.name if isinstance(o, Entity) else o.claim.name, clip(c.text, 100))
+            for c in o.notes
+            if normalize(c.text) in declined
+        ]
+        o.notes = [c for c in o.notes if normalize(c.text) not in declined]
+    alive = {id(c) for o in owners for c in o.notes}
+    agreed = [{normalize(t) for t in texts} for texts in corrections.both]
+    still: list[Disagreement] = []
+    solved: set[int] = set()
+    # What has more sides comes first, so that a part of it is not listed again.
+    for d in sorted(merged.disputes, key=lambda d: (d.kind != "conflict", -len(d.claims()))):
+        d.sides = [kept for side in d.sides if (kept := [c for c in side if id(c) in alive])]
+        said = {normalize(c.text) for c in d.claims()}
+        if len(d.sides) < 2 or len(said) < 2 or any(said <= texts for texts in agreed):
+            solved |= {id(c) for c in d.caveats}
+        elif not any(_within(d, other) for other in still):
+            still.append(d)
+    for o in owners:
+        o.notes = [c for c in o.notes if id(c) not in solved]
+    for d in still:
+        if d.kind == "conflict":
+            for c in d.claims():
+                c.verdict = "disputed"
+        d.text = _readable(d.text, d.cited)
+        for c in d.caveats:
+            c.text = _readable(c.text, d.cited)
+    merged.disputes = still
+
+
+def _within(part: Disagreement, whole: Disagreement) -> bool:
+    """Whether one contradiction sets the same statements against each other as another."""
+    side = {id(c): n for n, claims in enumerate(whole.sides) for c in claims}
+    places = [{side.get(id(c), -1) for c in claims} for claims in part.sides]
+    return all(-1 not in p for p in places) and len(set.union(*places)) > 1
 
 
 def _relations(edges: Iterable[tuple[Entity, Entity, Claim]]) -> list[Relation]:
@@ -679,7 +825,7 @@ async def merge(
     for child, parent in subtypes:
         a, b = mapping[child], mapping[parent]
         if a is not b and (id(a), id(b)) not in linked:
-            claim = Claim(source=a.name, target=b.name, name="是一种", category="subtype_of")
+            claim = Claim(source=a.name, target=b.name, name=w("是一种"), category="subtype_of")
             merged.relations.append(Relation(a, b, claim, [], False))
             linked.add((id(a), id(b)))
     merged.entities = list(dict.fromkeys(mapping.values()))
@@ -691,29 +837,45 @@ async def merge(
         e.notes = deduplicate(e.notes)
     for r in merged.relations:
         r.notes = deduplicate(r.notes)
-    counts["相连节点上的重复条目"] += drop_repeats(merged)
+    counts[w("相连节点上的重复条目")] += drop_repeats(merged)
     owners: list[Entity | Relation] = [*merged.entities, *merged.relations]
+    work.uncompared = 0
     await settle_conflicts(work, lookup, cards, owners, merged)
     placed = [(e, c) for e in merged.entities for c in e.notes]
     placed += [(r.source, c) for r in merged.relations for c in r.notes]
-    for owner, caveat, conflict in await compare_documents(work, placed, origins):
-        owner.notes.insert(0, caveat)
-        if caveat.text not in merged.differences:
-            merged.differences.append(caveat.text)
-            counts["文件间不一致" + ("（矛盾）" if conflict else "（范围不同或不明）")] += 1
+    for x in await compare_documents(work, placed, origins):
+        for place, caveat in x.caveats:
+            assert isinstance(place, Entity)
+            place.notes.insert(0, caveat)
+        text = x.caveats[0][1].text
+        if text not in merged.differences:
+            merged.differences.append(text)
+            conflict = x.relation == "conflict"
+            counts[
+                w("文件间不一致") + (w("（矛盾）") if conflict else w("（范围不同或不明）"))
+            ] += 1
+        if x.relation != "scope":
+            remarks = [c for _, c in x.caveats]
+            merged.disputes.append(
+                Disagreement(x.topic, x.relation, text, [x.left, x.right], remarks)
+            )
     # Last, so that comparisons above see every source that makes a statement.
-    counts["意思重复、已并掉的条目"] += await tidy(
+    counts[w("意思重复、已并掉的条目")] += await tidy(
         work,
         [
             *((e.name, e) for e in merged.entities),
             *((f"{r.source.name} {r.claim.name} {r.target.name}", r) for r in merged.relations),
         ],
+        {id(c) for d in merged.disputes for c in d.claims()},
     )
     gone = {normalize(d) for d in corrections.drop}
     merged.entities = [e for e in merged.entities if normalize(e.name) not in gone]
     wrong = {normalize(t) for t in corrections.wrong}
     for holder in owners:
         holder.notes = [c for c in holder.notes if normalize(c.text) not in wrong]
+    settle(merged, [*merged.entities, *merged.relations], corrections)
+    merged.uncompared = work.uncompared
+    counts[w("等人裁定的冲突")] = len(merged.disputes)
     alive = {id(e) for e in merged.entities}
     merged.relations = [
         r for r in merged.relations if id(r.source) in alive and id(r.target) in alive

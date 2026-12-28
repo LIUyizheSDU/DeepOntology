@@ -12,6 +12,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from ..credentials import find_key
+from ..i18n import Language, t
 from ..model import SourceRole
 
 Thinking = Literal["off", "low", "high"]
@@ -111,8 +112,10 @@ class Model(_Strict):
         value = find_key(self.api_key_env)
         if not value:
             raise ConfigError(
-                f"没有密钥 {self.api_key_env}：运行 deepontology auth set {self.api_key_env}，"
-                "或设置同名的环境变量"
+                t(
+                    "没有密钥 {0}：运行 deepontology auth set {0}，或设置同名的环境变量",
+                    self.api_key_env,
+                )
             )
         return value
 
@@ -140,6 +143,9 @@ class Limits(_Strict):
     #: Images and scanned pages transcribed, in total and per file.
     vision_pages: int = Field(default=2000, ge=0)
     vision_pages_per_file: int = Field(default=40, ge=0)
+    #: Groups of similar statements, and pairs of documents, checked for contradictions.
+    conflicts: int = Field(default=2000, ge=0)
+    document_pairs: int = Field(default=1000, ge=0)
     #: Share of the extraction budget spent on passages selection left out.
     audit_share: float = Field(default=0.03, ge=0, le=0.5)
 
@@ -169,6 +175,8 @@ TASK_DEFAULTS: dict[Task, TaskSetting] = {
 class Config(_Strict):
     """The whole configuration file."""
 
+    #: Language of names, statements and answers; the files decide if it is not set.
+    language: Language | None = None
     scan: Scan = Scan()
     guide: Guide = Guide()
     files: list[FileRule] = []
@@ -205,8 +213,8 @@ class Config(_Strict):
     def model(self, task: Task) -> Model:
         """Return the endpoint for a task."""
         if not self.models:
-            raise ConfigError("没有配置模型，请在配置文件中填写 [models.default]")
+            raise ConfigError(t("没有配置模型，请在配置文件中填写 [models.default]"))
         chosen = self.models[self.role(task)]
         if task == "transcribe" and not chosen.vision:
-            raise ConfigError("没有可用的视觉模型，扫描页会标为未解析")
+            raise ConfigError(t("没有可用的视觉模型，扫描页会标为未解析"))
         return chosen

@@ -10,6 +10,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
+from .i18n import pick, workspace_language
 from .model import normalize
 
 _CJK = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
@@ -26,6 +27,8 @@ STOPWORDS = frozenset(
     相关 关于 以及 进行 有 没有 的话 时候 情况 问题 一些 所有 每个 吗？
     the a an of to in for and or is are be how what which who do does did with on by
     from at as it this that these those can should please about
+    if when then than there their its into not no any all will would i we you my our your me us
+    has have had been was were being also such may per
     """.split()
 )
 
@@ -35,7 +38,9 @@ _LOCAL_NAME = re.compile(
     r"(本|该|我|贵)(公司|集团|单位|部门|部|司|行|院|校|所|店|级|协议|合同|办法|制度|规定|细则|标准|规范"
     r"|指引|指南|报告|方案|计划|预案|项目|项目部|系统|服务|法|条例|通知|手册|名录|目录|保函|表|文件|基金|平台)"
     r"|公司|集团|企业|单位|[甲乙丙丁双]方|母公司|上市公司"
-    r"|(附件|附表|附录|appendix|annex)[\s\d一二三四五六七八九十a-z.\-]*",
+    r"|(附件|附表|附录|appendix|annex)[\s\d一二三四五六七八九十a-z.\-]*"
+    r"|(the|this|our) (company|group|department|agreement|contract|policy|project|system|document)"
+    r"|party [a-d]",
     re.IGNORECASE,
 )
 
@@ -43,6 +48,39 @@ _LOCAL_NAME = re.compile(
 def is_local_name(name: str) -> bool:
     """Tell whether a name means nothing outside the document that uses it."""
     return _LOCAL_NAME.fullmatch(name.strip()) is not None
+
+
+def _singular(word: str) -> str:
+    """Drop the plural ending of an English word, so that "requests" finds "request"."""
+    if len(word) < 4 or not word.isascii() or not word.isalpha() or word.endswith(("ss", "us")):
+        return word
+    if word.endswith("ies"):
+        return word[:-3] + "y"
+    if word.endswith(("sses", "xes", "ches", "shes")):
+        return word[:-2]
+    return word[:-1] if word.endswith("s") else word
+
+
+#: Letters that decide whether two English words belong together, as in approval and approved.
+_STEM = 6
+
+
+def pairs(text: str) -> set[str]:
+    """Return what two texts are compared by: character pairs, or word stems in English."""
+    if workspace_language() == "en" and not _CJK.search(text):
+        words = _WORD.findall(text.replace(",", "").casefold())
+        return {_singular(x)[:_STEM] for x in words if x not in STOPWORDS}
+    flat = normalize(text)
+    return {flat[i : i + 2] for i in range(len(flat) - 1)}
+
+
+_SENTENCE = re.compile(r"\n+|(?<=[。！？；])")
+_SENTENCE_EN = re.compile(r"\n+|(?<=[。！？；])|(?<=[.!?;])\s+(?=[A-Z\"“(])")
+
+
+def sentences(text: str) -> list[str]:
+    """Split a text at line breaks and after sentences."""
+    return pick(_SENTENCE, _SENTENCE_EN).split(text)
 
 
 def cache_dir() -> Path:
@@ -102,10 +140,11 @@ class Tokenizer:
         if not text:
             return []
         out: list[str] = []
+        english = workspace_language() == "en"
         for raw in self._engine().cut_for_search(text):
             token = raw.strip().casefold()
             if token and _KEEP.search(token):
-                out.append(token)
+                out.append(_singular(token) if english else token)
         return out
 
     def index_text(self, *parts: str) -> str:

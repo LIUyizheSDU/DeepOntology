@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from ..i18n import w
 from ..text import clip
 from .blocks import Block, Parsed
 from .content import features
@@ -127,7 +128,7 @@ def _block(item: PageBlock, locator: str) -> Block | None:
         return None
     if item.type == "heading":
         return Block(kind="heading", text=text, locator=locator, level=min(max(item.level, 1), 6))
-    return Block(text=f"图：{text}" if item.type == "figure" else text, locator=locator)
+    return Block(text=w("图：{0}", text) if item.type == "figure" else text, locator=locator)
 
 
 def _pages(doc: Document, per_file: int) -> list[Page]:
@@ -153,10 +154,10 @@ async def transcribe(work: Work) -> int:
     """Add the text of scanned pages and images to the documents."""
     pages, skipped = choose_pages(work)
     if skipped:
-        work.problem("读图", f"超过页数上限，{skipped} 页没有读取")
+        work.problem(w("读图"), w("超过页数上限，{0} 页没有读取", skipped))
     if not pages:
         return 0
-    work.say(f"读图：{len(pages)} 页")
+    work.say(w("读图：{0} 页", len(pages)))
 
     async def one(page: Page) -> PageText:
         doc = work.docs[page.uid]
@@ -169,22 +170,25 @@ async def transcribe(work: Work) -> int:
         try:
             images = render(work.root / doc.path, page.number)
         except Exception as error:  # noqa: BLE001 - image libraries raise anything
-            work.problem("读图", f"{doc.path} 第 {page.number} 页无法渲染：{clip(str(error), 100)}")
+            work.problem(
+                w("读图"),
+                w("{0} 第 {1} 页无法渲染：{2}", doc.path, page.number, clip(str(error), 100)),
+            )
             return PageText(blocks=[], unreadable=True)
         if not images:
             return PageText(blocks=[], unreadable=True)
         where = f"pages:{page.number}" if page.number else "all"
         have = [p.text for p in doc.content.pieces if p.locator.endswith(f":{page.number}")]
         material = {
-            "文件和页码": f"{doc.path}" + (f"，第 {page.number} 页" if page.number else ""),
-            "该页已提取到的文字": "\n".join(have)[:2000],
+            w("文件和页码"): f"{doc.path}" + (w("，第 {0} 页", page.number) if page.number else ""),
+            w("该页已提取到的文字"): "\n".join(have)[:2000],
         }
         shown = [("image/jpeg", data) for data in images]
         answer = await work.llm.run("transcribe", material, PageText, images=shown)
         work.keep(key, f"transcribe {where}", answer)
         return answer
 
-    answers = await work.each("读图", pages, one)
+    answers = await work.each(w("读图"), pages, one)
     blocks: dict[str, list[Block]] = {}
     read = 0
     for page, answer in zip(pages, answers, strict=True):
@@ -209,7 +213,7 @@ async def transcribe(work: Work) -> int:
             changes["features"] = features(parsed)
             changes["title"] = next((b.text for b in found if b.level), old.title)
         if uid not in {p.uid for p, a in zip(pages, answers, strict=True) if a is None}:
-            changes["issue"] = "文字由视觉模型读取，可能有误"
+            changes["issue"] = w("文字由视觉模型读取，可能有误")
         doc.content = old.model_copy(update=changes)
     work.index()
     return read

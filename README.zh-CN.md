@@ -50,7 +50,7 @@ https://github.com/user-attachments/assets/593b66a4-3440-4e09-8567-d2e10c0c246b
 <td width="50%" valign="top">
 <img src="docs/assets/conflict-zh.svg" alt="制度写 5 个工作日，后来的例会改成 3 个工作日" width="100%">
 <h4>互相矛盾的规定一起列出</h4>
-<p>两份文件的说法不一样时，agent 会同时看到两种说法，以及各自的出处和时间。</p>
+<p>两份文件的说法不一样时，agent 会同时看到两种说法和各自的出处，以及在你决定之前先按哪一种。</p>
 </td>
 <td width="50%" valign="top">
 <img src="docs/assets/quote-zh.svg" alt="一条知识连着原文里标亮的那句话" width="100%">
@@ -200,9 +200,16 @@ t2 = 02_采购/合格供应商名录.csv
 
 ## 给人用
 
-<p align="center"><img src="docs/assets/demo.gif" alt="在浏览器里打开示例地图并输入任务：相关的节点和文件亮起，右侧显示 agent 收到的内容" width="100%"></p>
+<p align="center"><img src="docs/assets/ui-zh.webp" alt="首页列出两份文件对不上的退货期限；试查一个问题，看到 agent 会收到的原文；下一页点一下，选定以哪份文件为准" width="100%"></p>
 
-`deepontology ui` 在浏览器里打开地图。输入一个任务，就能看到 agent 会收到的完整内容。发现地图有错时，可以在页面上改名、合并、去掉节点或标记有误的条目，也可以用 `deepontology fix`，下次建图时生效。
+`deepontology ui` 在浏览器里打开地图，用来检查和修正 agent 用到的内容。
+
+- **处理冲突。** 并排比较两边的说法，选定以哪条为准。没处理时 agent 照样能用，各种说法都会给它。文件本身能分出先后的（比如日期较新，或者一边是内部制度、另一边是参考资料），会注明暂按哪一种；分不出的，由 agent 按任务选一种并说明，或者来问你。
+- **试查。** 输入 agent 可能会查的内容，看它实际会收到什么。
+
+也可以改名、合并、去掉节点或标记有误的条目，或者用 `deepontology fix`，都在下次建图时生效。
+
+界面、地图和 agent 技能都有中文和英文。地图用哪种语言，由 DeepOntology 按你的文件判断。
 
 ## 按自己的要求建图
 

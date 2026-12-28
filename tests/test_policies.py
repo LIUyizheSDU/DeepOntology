@@ -6,10 +6,14 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from pydantic import BaseModel
 from test_enrich import Scripted, named, run
 
+from deepontology.build.config import Task
 from deepontology.build.quotes import uncited
 from deepontology.build.state import State
+from deepontology.corrections import Corrections
+from deepontology.model import Graph
 from deepontology.store import Map, compile_graph
 from deepontology.views import get_view
 
@@ -99,6 +103,82 @@ def test_differing_policies_are_pointed_out(travel: Path, state: State, tmp_path
     assert view.index("500 元，另一份") < view.index("## 规则")
     again = Travel(state)
     assert run(travel, state, again).graph == done.graph and not again.calls
+
+
+class Clash(Travel):
+    """Both rules bind the same people, so only one of them can hold."""
+
+    def _compare(self, text: str, material: Any) -> dict[str, Any]:
+        found = super()._compare(text, material)["differences"][0]
+        return {"differences": [{**found, "relation": "conflict"}]}
+
+
+def texts(graph: Graph, notes: list[str]) -> list[str]:
+    known = {note.id: note.text for _, note in graph.notes()}
+    return [known[i] for i in notes]
+
+
+def test_a_person_settles_a_contradiction(travel: Path, state: State) -> None:
+    first = run(travel, state, Clash(state)).graph
+    (dispute,) = first.disputes
+    assert dispute.kind == "conflict" and dispute.text
+    (left,), (right,) = (texts(first, side) for side in dispute.sides)
+    assert {"500" in left, "500" in right} == {True, False}
+    status = {n.text: n.status for _, n in first.notes()}
+    assert status[left] == status[right] == "disputed"
+
+    # Decisions come after all comparisons, so that they cost nothing.
+    corrections = Corrections()
+    corrections.add("prefer", left, "", right)
+    corrections.save(state.folder)
+    llm = Clash(state)
+    done = run(travel, state, llm)
+    left_over = {n.text: n.status for _, n in done.graph.notes()}
+    assert not llm.calls and not done.graph.disputes
+    assert left_over[left] == "verified" and right not in left_over
+    assert dispute.text not in left_over
+    assert len(done.sections["按人工裁定不采用的说法"]) == 1
+
+    # The latest decision about the same statements counts.
+    corrections.add("both", left, right)
+    assert [e.kind for e in corrections.entries()] == ["both"]
+    corrections.save(state.folder)
+    kept = {n.text: n.status for _, n in run(travel, state, Clash(state)).graph.notes()}
+    assert kept[left] == kept[right] == "verified" and dispute.text not in kept
+    assert corrections.remove(corrections.entries()[0]) and not corrections.entries()
+
+
+def test_a_decision_ends_with_the_statement_it_chose(travel: Path, state: State) -> None:
+    first = run(travel, state, Clash(state)).graph
+    left, right = (texts(first, side)[0] for side in first.disputes[0].sides)
+    corrections = Corrections()
+    corrections.add("prefer", "早已删掉的规定", "", left)
+    corrections.save(state.folder)
+    graph = run(travel, state, Clash(state)).graph
+    assert {left, right} <= {n.text for _, n in graph.notes()} and graph.disputes
+
+
+def test_many_new_comparisons_need_consent(travel: Path, state: State) -> None:
+    run(travel, state, Travel(state))
+    asked: list[bool] = []
+
+    def refuse(_: int, reading: bool) -> bool:
+        asked.append(reading)
+        return False
+
+    class Changed(Clash):
+        """Another version of the question, so that no stored answer fits."""
+
+        def signature(self, task: Task, output: type[BaseModel]) -> str:
+            own = super().signature(task, output)
+            return own + "new" if task == "compare" else own
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr("deepontology.build.work.FREE_TOKENS", 0)
+        llm = Changed(state)
+        done = run(travel, state, llm, approve=refuse)
+    assert asked == [False] and not llm.calls["compare"]
+    assert done.graph.uncompared == 1 and done.graph.nodes
 
 
 def test_names_without_content_are_left_out(travel: Path, state: State) -> None:

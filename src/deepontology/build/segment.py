@@ -13,6 +13,7 @@ from collections import Counter
 
 from pydantic import BaseModel, ConfigDict
 
+from ..i18n import w
 from ..model import normalize
 from ..text import clip, estimate_tokens
 from .blocks import Block, Parsed, join_locators
@@ -107,7 +108,7 @@ def pieces(parsed: Parsed, limit: int = MAX_TOKENS, minimum: int = MIN_TOKENS) -
             flush()
             parts = _split_block(block, 2 * limit)
             for n, part in enumerate(parts, 1):
-                suffix = f"（{n}/{len(parts)}）" if len(parts) > 1 else ""
+                suffix = w("（{0}/{1}）", n, len(parts)) if len(parts) > 1 else ""
                 name = block.title or (path[-1][1] if path else "")
                 out.append(
                     Piece(

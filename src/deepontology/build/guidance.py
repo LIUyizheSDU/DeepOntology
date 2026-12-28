@@ -15,8 +15,9 @@ from typing import Protocol
 
 from pathspec import GitIgnoreSpec
 
+from ..i18n import w
 from ..model import SourceRole, normalize
-from ..text import Tokenizer
+from ..text import Tokenizer, pairs
 from .config import Authority, Config, FileRule, Reading
 
 #: Passages per wish that are looked at, best first.
@@ -40,7 +41,7 @@ class Treatment:
     @property
     def note(self) -> str:
         """Return all notes as one text."""
-        return "；".join(self.notes)
+        return w("；").join(self.notes)
 
 
 class FileRules:
@@ -79,12 +80,14 @@ class FileRules:
 
 def fingerprint(config: Config) -> str:
     """Return the settings that decide what a map contains, for comparison."""
-    parts = {
+    parts: dict[str, object] = {
         "ignore": config.scan.ignore,
         "guide": config.guide.model_dump(),
         "files": [r.model_dump() for r in config.files],
         "limits": config.limits.model_dump(),
     }
+    if config.language:
+        parts["language"] = config.language
     return json.dumps(parts, ensure_ascii=False, sort_keys=True)
 
 
@@ -93,11 +96,11 @@ def skeleton_wishes(config: Config) -> str:
     guide = config.guide
     lines = []
     if guide.about.strip():
-        lines.append(f"工作区介绍：{' '.join(guide.about.split())}")
+        lines.append(w("工作区介绍：{0}", " ".join(guide.about.split())))
     if guide.focus:
-        lines.append(f"特别关心：{'；'.join(guide.focus)}")
+        lines.append(w("特别关心：{0}", w("；").join(guide.focus)))
     if guide.skip:
-        lines.append(f"不需要：{'；'.join(guide.skip)}")
+        lines.append(w("不需要：{0}", w("；").join(guide.skip)))
     return "\n".join(lines)
 
 
@@ -105,7 +108,7 @@ def terms_in(config: Config, text: str) -> list[str]:
     """Return the house meanings of the words that occur in a text."""
     flat = normalize(text)
     return [
-        f"“{term}”在这里指：{' '.join(meaning.split())}"
+        w("“{0}”在这里指：{1}", term, " ".join(meaning.split()))
         for term, meaning in sorted(config.guide.terms.items())
         if normalize(term) and normalize(term) in flat
     ]
@@ -120,13 +123,8 @@ def concerns(wish: str, text: str, tokenizer: Tokenizer) -> bool:
 
 def about_file(config: Config, text: str, note: str) -> str:
     """Return what the user says about a file and the words in a text."""
-    lines = [f"关于这份文件：{note}"] if note else []
+    lines = [w("关于这份文件：{0}", note)] if note else []
     return "\n".join([*lines, *terms_in(config, text)])
-
-
-def _pairs(text: str) -> set[str]:
-    flat = normalize(text)
-    return {flat[i : i + 2] for i in range(len(flat) - 1)}
 
 
 def repeats_the_user(statement: str, quotes: Iterable[str], told: str) -> bool:
@@ -135,11 +133,11 @@ def repeats_the_user(statement: str, quotes: Iterable[str], told: str) -> bool:
     What the user says about a file is shown as such; it must not come back as a
     fact with that file as its source.
     """
-    said = _pairs(statement)
+    said = pairs(statement)
     if not told or not said:
         return False
-    from_user = len(said & _pairs(told)) / len(said)
-    from_file = len(said & _pairs("\n".join(quotes))) / len(said)
+    from_user = len(said & pairs(told)) / len(said)
+    from_file = len(said & pairs("\n".join(quotes))) / len(said)
     return from_user >= 0.6 and from_file < from_user / 2
 
 
@@ -190,7 +188,7 @@ class Wishes:
         focus = dict.fromkeys(w for p in passages for w in self.focus.get(p, []))
         skip = dict.fromkeys(w for p in passages for w in self.skip.get(p, []) if w not in focus)
         if focus:
-            lines.append(f"用户特别关心：{'；'.join(focus)}。与此有关的内容要抽全")
+            lines.append(w("用户特别关心：{0}。与此有关的内容要抽全", w("；").join(focus)))
         if skip:
-            lines.append(f"用户不需要：{'；'.join(skip)}。只讲这些的内容不要抽取")
+            lines.append(w("用户不需要：{0}。只讲这些的内容不要抽取", w("；").join(skip)))
         return "\n".join(x for x in lines if x)

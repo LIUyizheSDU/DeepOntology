@@ -11,6 +11,8 @@ from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from ..i18n import w
+
 _TOKEN = re.compile(
     r"\"[^\"]*\""  # Text in a formula is no reference.
     r"|'[^']*'!|\[[^\]]*\]"
@@ -46,10 +48,12 @@ class Filled:
         if self.cells == 1:
             return f"{self.place} {self.formula}"
         if self.last == self.formula:
-            return f"{self.place} {self.formula}（都相同）"
+            return w("{0} {1}（都相同）", self.place, self.formula)
         # Without the last formula a block reads as one formula for all of its cells.
         end = f"{letters(self.right)}{self.bottom + 1}"
-        return f"{self.place} {self.formula}（引用随单元格移动，{end} 为 {self.last}）"
+        return w(
+            "{0} {1}（引用随单元格移动，{2} 为 {3}）", self.place, self.formula, end, self.last
+        )
 
 
 def letters(column: int) -> str:

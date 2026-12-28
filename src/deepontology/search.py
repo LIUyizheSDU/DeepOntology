@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
+from .i18n import pick, w
 from .model import Note, normalize
 from .store import Map, source_line
 from .text import clip, fts_query, identifiers
@@ -156,19 +157,26 @@ class _Collector:
         m = self.map
         if field_ == "note" and detail in m.notes:
             note = m.notes[detail][1]
-            self.add(target, channel, rank, f"{NOTE_LABELS[note.type]}「{clip(note.text, 40)}」")
+            self.add(
+                target,
+                channel,
+                rank,
+                w("{0}「{1}」", w(NOTE_LABELS[note.type]), clip(note.text, 40)),
+            )
             if target in self.hits and detail not in self.hits[target].notes:
                 self.hits[target].notes.append(detail)
         elif field_ == "segment" and target in m.segments:
             seg = m.segments[target]
             label = seg.title or (seg.heading_path[-1] if seg.heading_path else seg.id)
-            self.add(target, channel, rank, "原文" if channel != "vector" else "语义相近")
+            self.add(target, channel, rank, w("原文") if channel != "vector" else w("语义相近"))
             for owner in dict.fromkeys(m.segment_owners.get(target, [])):
-                self.add(owner, channel, rank + 3, f"原文「{clip(label, 24)}」（{target}）")
+                self.add(owner, channel, rank + 3, w("原文「{0}」（{1}）", clip(label, 24), target))
         elif field_ == "node":
-            self.add(target, channel, rank, "语义相近" if channel == "vector" else "名称或摘要")
+            self.add(
+                target, channel, rank, w("语义相近") if channel == "vector" else w("名称或摘要")
+            )
         elif field_ == "edge":
-            self.add(target, channel, rank, "语义相近" if channel == "vector" else "关系描述")
+            self.add(target, channel, rank, w("语义相近") if channel == "vector" else w("关系描述"))
 
 
 def _coverage(m: Map, terms: list[str], hit: Hit) -> float:
@@ -187,7 +195,9 @@ def _coverage(m: Map, terms: list[str], hit: Hit) -> float:
     flat = normalize(text)
     weights = {t: m.rarity(t) for t in terms}
     total = sum(weights.values())
-    return sum(w for t, w in weights.items() if normalize(t) in flat) / total if total else 1.0
+    return (
+        sum(rare for t, rare in weights.items() if normalize(t) in flat) / total if total else 1.0
+    )
 
 
 def origin(m: Map, note: Note) -> str:
@@ -239,7 +249,7 @@ def rank_notes(
         text = normalize(
             f"{note.text} {note.condition} {origin(m, note)} {name} {passage(m, note)}"
         )
-        share = sum(w for t, w in asked.items() if t in text) / total
+        share = sum(rare for t, rare in asked.items() if t in text) / total
         weight = m.note_weight(note)
         if share < (LEAD_MIN_OUTSIDE if weight < OUTSIDE_WEIGHT else LEAD_MIN):
             continue
@@ -258,6 +268,32 @@ def rank_notes(
             out.append(unit)
         if len(out) >= count:
             break
+    for unit in list(out):
+        for other in companions(m, unit):
+            text = normalize(m.notes[other][1].text)
+            if len(out) < count and text not in texts:
+                texts.add(text)
+                out.append(other)
+    return out
+
+
+_SUBJECT = re.compile(r"[^：:。.]{2,30}(?=[：:])")
+
+
+def companions(m: Map, ident: str) -> list[str]:
+    """Return what other files say on the subject of a statement, such as a later change."""
+    owner, note = m.notes[ident]
+    held = m.nodes[owner].notes if owner in m.nodes else m.edges[owner].notes
+    subject = _SUBJECT.match(note.text)
+    files = {m.segments[r.segment].source for r in note.evidence}
+    # The other sides of a contradiction are written out with the statement itself.
+    against = {i for d in m.disputed.get(ident, []) for side in d.sides for i in side}
+    out: list[str] = []
+    for other in held:
+        same = subject and (found := _SUBJECT.match(other.text)) and found[0] == subject[0]
+        elsewhere = {m.segments[r.segment].source for r in other.evidence} - files
+        if same and elsewhere and other.id not in {ident, *against} and not replaced(m, other):
+            out.append(other.id)
     return out
 
 
@@ -281,9 +317,9 @@ def search(
     for rank, (norm, display, target, kind, _) in enumerate(exact):
         # In a long task a short name such as 渠道 is an ordinary word.
         if len(norm) >= 3 or len(norm) * SHORT_NAME >= len(qn):
-            c.add(target, "exact", rank, f"{FIELD_LABELS[kind]}「{display}」", tier=0)
+            c.add(target, "exact", rank, w("{0}「{1}」", w(FIELD_LABELS[kind]), display), tier=0)
         else:
-            c.add(target, "substring", rank, f"{FIELD_LABELS[kind]}「{display}」")
+            c.add(target, "substring", rank, w("{0}「{1}」", w(FIELD_LABELS[kind]), display))
 
     inner = [
         r
@@ -292,7 +328,7 @@ def search(
     ]
     inner.sort(key=lambda r: (-len(r[0]), r[2]))
     for rank, (_, display, target, kind, detail) in enumerate(inner):
-        label = f"{FIELD_LABELS[kind]}「{display}」"
+        label = w("{0}「{1}」", w(FIELD_LABELS[kind]), display)
         if kind == "file":
             for owner in m.file_nodes.get(detail, []):
                 c.add(owner, "attribute", rank, label)
@@ -316,19 +352,19 @@ def search(
             )
     partial.sort()
     for rank, (_, _, _, display, target, kind, detail) in enumerate(partial[:40]):
-        label = f"{FIELD_LABELS[kind]}「{display}」"
+        label = w("{0}「{1}」", w(FIELD_LABELS[kind]), display)
         if kind == "file":
             for owner in m.file_nodes.get(detail, []):
                 c.add(owner, "substring", rank, label)
         else:
             c.add(target, "substring", rank, label)
 
-    semantic = "未启用（地图没有向量索引）"
+    semantic = w("未启用（地图没有向量索引）")
     if vector is not None:
         if vector.status == "ready":
             for rank, (_, target, field_, detail, _) in enumerate(vector.search(query, k=VECTOR_K)):
                 c.unit(rank, "vector", target, field_, detail)
-        semantic = "已启用" if vector.status == "ready" else f"未启用（{vector.reason}）"
+        semantic = w("已启用") if vector.status == "ready" else w("未启用（{0}）", vector.reason)
 
     for hit in c.hits.values():
         hit.score = hit.fuse()
@@ -403,7 +439,7 @@ def _parts(query: str) -> list[str]:
     """Split a task into groups of sentences, since one vector blurs several requests."""
     out: list[str] = []
     current = ""
-    for sentence in re.split(r"(?<=[。；！？\n])", query):
+    for sentence in re.split(pick(r"(?<=[。；！？\n])", r"(?<=[。；！？\n])|(?<=[.!?;])\s"), query):
         if current and len(current) + len(sentence) > PART_CHARS:
             out.append(current)
             current = ""

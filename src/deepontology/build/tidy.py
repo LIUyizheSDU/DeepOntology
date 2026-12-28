@@ -9,9 +9,10 @@ conditions the kept one lacks. The kept note takes over all evidence.
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from typing import Protocol
 
+from ..i18n import w
 from ..text import clip
 from .alike import add_evidence, bigrams, values
 from .extract import Claim
@@ -35,7 +36,7 @@ class Holder(Protocol):
 
 def look_alike(notes: Sequence[Claim]) -> list[list[Claim]]:
     """Group notes of one type family that may say the same."""
-    texts = [bigrams(n.text + n.condition) for n in notes]
+    texts = [bigrams(f"{n.text} {n.condition}") for n in notes]
     links = []
     for i, a in enumerate(texts):
         for j in range(i + 1, len(texts)):
@@ -53,9 +54,9 @@ def covered(keep: Claim, drop: Claim) -> bool:
         return False
     if drop.verdict == "verified" and keep.verdict != "verified":
         return False
-    if "disputed" in {keep.verdict, drop.verdict} or len(drop.exceptions) > len(keep.exceptions):
+    if len(drop.exceptions) > len(keep.exceptions):
         return False
-    said = bigrams(f"{keep.text}{keep.condition}{''.join(keep.exceptions)}")
+    said = bigrams(" ".join([keep.text, keep.condition, *keep.exceptions]))
     words = bigrams(drop.text)
     if len(words & said) < COVERED * len(words):
         return False
@@ -72,8 +73,13 @@ def _ident(text: str) -> str:
     return found.group(1) if found else text
 
 
-async def tidy(work: Work, owners: Sequence[tuple[str, Holder]]) -> int:
-    """Join repeated notes on every owner; return how many were joined."""
+async def tidy(
+    work: Work, owners: Sequence[tuple[str, Holder]], apart: Collection[int] = ()
+) -> int:
+    """Join repeated notes on every owner; return how many were joined.
+
+    Notes whose ``id()`` is in *apart* contradict others and stay as they are.
+    """
     batches: list[tuple[str, Holder, list[list[Claim]]]] = []
     for name, owner in owners:
         clusters = [
@@ -89,7 +95,7 @@ async def tidy(work: Work, owners: Sequence[tuple[str, Holder]]) -> int:
             batch.append(cluster)
         if batch:
             batches.append((name, owner, batch))
-    work.say(f"合并重复条目：{len(batches)} 批")
+    work.say(w("合并重复条目：{0} 批", len(batches)))
     gone = 0
 
     async def one(item: tuple[str, Holder, list[list[Claim]]]) -> None:
@@ -102,13 +108,13 @@ async def tidy(work: Work, owners: Sequence[tuple[str, Holder]]) -> int:
             for claim in cluster:
                 ident = f"t{len(names) + 1}"
                 names[ident] = claim
-                lines.append(f"[{ident}] {claim.type}｜{clip(claim.sentence(), 400)}")
+                lines.append(w("[{0}] {1}｜{2}", ident, claim.type, clip(claim.sentence(), 400)))
             blocks.append("\n".join(lines))
         body = "\n\n".join(blocks)
         key = work.key("tidy", Tidy, [name, body])
         answer = work.recall(key, Tidy)
         if answer is None:
-            answer = await work.llm.run("tidy", {"对象": name, "条目": body}, Tidy)
+            answer = await work.llm.run("tidy", {w("对象"): name, w("条目"): body}, Tidy)
             work.keep(key, "tidy", answer)
         dropped: set[int] = set()
         for group in answer.groups:
@@ -119,11 +125,13 @@ async def tidy(work: Work, owners: Sequence[tuple[str, Holder]]) -> int:
                 extra = names.get(_ident(ident))
                 if extra is None or extra is keep or id(extra) in dropped:
                     continue
+                if id(keep) in apart or id(extra) in apart:
+                    continue
                 if covered(keep, extra):
                     add_evidence(keep, extra)
                     dropped.add(id(extra))
         owner.notes = [c for c in owner.notes if id(c) not in dropped]
         gone += len(dropped)
 
-    await work.each("合并重复条目", batches, one)
+    await work.each(w("合并重复条目"), batches, one)
     return gone

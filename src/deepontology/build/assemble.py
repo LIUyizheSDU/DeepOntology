@@ -7,8 +7,10 @@ import hashlib
 import re
 from collections import Counter, defaultdict
 
+from ..i18n import w
 from ..model import (
     DataRef,
+    Dispute,
     Domain,
     Edge,
     EvidenceRef,
@@ -22,7 +24,7 @@ from ..model import (
 )
 from ..text import clip
 from .extract import Claim, Ref
-from .merge import Entity, Merged, Relation
+from .merge import Disagreement, Entity, Merged, Relation
 from .policies import applies
 from .schemas import Card, Skeleton
 from .state import State
@@ -104,6 +106,8 @@ class Exporter:
         self.cards = cards
         self.paths = work.all_paths
         self.used: set[str] = set()
+        #: IDs of the exported notes by the identity of their claims.
+        self.notes: dict[int, str] = {}
 
     def _refs(self, refs: list[Ref]) -> list[EvidenceRef]:
         out: list[EvidenceRef] = []
@@ -134,8 +138,9 @@ class Exporter:
         elif c.verdict == "verified" and c.numbers_ok and any(r.quote for r in refs):
             status = "verified"
         text = c.text.strip()
+        self.notes[id(c)] = ident = self._id(_PREFIX[c.type], owner, normalize(text))
         return Note(
-            id=self._id(_PREFIX[c.type], owner, normalize(text)),
+            id=ident,
             type=c.type,
             text=text,
             condition=c.condition,
@@ -168,7 +173,7 @@ class Exporter:
                 if g.kind == "series" and g.uniform and uid in g.members:
                     covered.update(g.members)
                     members = [self.work.docs[m].path for m in g.members]
-                    note = f"成套文件，共 {len(members)} 份"
+                    note = w("成套文件，共 {0} 份", len(members))
                     glob = _pattern(members, self.paths)
                     # Without a simple pattern the members are named one by one.
                     paths = [glob] if glob else sorted(members)[:MAX_MEMBERS]
@@ -220,6 +225,15 @@ class Exporter:
             evidence=refs,
         )
 
+    def dispute(self, d: Disagreement) -> Dispute | None:
+        """Convert a contradiction, if statements of two sides are in the graph."""
+        sides = [[self.notes[id(c)] for c in side if id(c) in self.notes] for side in d.sides]
+        sides = [side for side in sides if side]
+        if len(sides) < 2:
+            return None
+        ident = self._id("x", *sorted(i for side in sides for i in side))
+        return Dispute(id=ident, topic=d.topic, kind=d.kind, text=d.text, sides=sides)
+
 
 _DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 
@@ -242,7 +256,7 @@ def series_spans(work: Work) -> dict[str, str]:
         for name, found in ranges.items():
             if len(found) == len(docs) >= 2 and len(set(found)) > 1:
                 first, last = min(x for x, _ in found), max(y for _, y in found)
-                text = f"全套 {len(docs)} 份，{name} {first} 至 {last}"
+                text = w("全套 {0} 份，{1} {2} 至 {3}", len(docs), name, first, last)
                 out.update(dict.fromkeys(g.members, text))
                 break
     return out
@@ -262,7 +276,7 @@ def assemble(
     kept = [e for e in merged.entities if e.notes or e.data or e.attributes or id(e) in linked]
     dropped = len(merged.entities) - len(kept)
     if dropped:
-        merged.counts["没有内容、不放进图谱的名称"] += dropped
+        merged.counts[w("没有内容、不放进图谱的名称")] += dropped
     ids = node_ids(work.state, kept)
     domains = {
         d.name: Domain(
@@ -297,17 +311,19 @@ def assemble(
         if uid is None:
             # Kept away from the model: found by search and read, but not described.
             note = work.private_notes.get(s.path, "")
-            sources.append(s.model_copy(update={"summary": f"用户说明：{note}"}) if note else s)
+            sources.append(
+                s.model_copy(update={"summary": w("用户说明：{0}", note)}) if note else s
+            )
             continue
         card = cards.get(uid)
         home = of_file.get(uid, "")
         summary = card.purpose if card else ""
         if uid in spans and summary:
-            summary = f"{summary}（{spans[uid]}）"
+            summary = w("{0}（{1}）", summary, spans[uid])
         if uid in excerpts:
-            summary = f"{summary}（节选，完整内容见 {excerpts[uid]}）".strip()
+            summary = w("{0}（节选，完整内容见 {1}）", summary, excerpts[uid]).strip()
         if work.docs[uid].treatment.note:
-            summary = f"{summary}（用户说明：{work.docs[uid].treatment.note}）".strip()
+            summary = w("{0}（用户说明：{1}）", summary, work.docs[uid].treatment.note).strip()
         sources.append(
             s.model_copy(
                 update={
@@ -319,6 +335,7 @@ def assemble(
                 }
             )
         )
+    disputes = [x for d in merged.disputes if (x := out.dispute(d)) is not None]
     workspace = evidence.workspace.model_copy(update={"summary": skeleton.workspace_summary})
     return Graph(
         workspace=workspace,
@@ -327,6 +344,8 @@ def assemble(
         edges=edges,
         sources=sources,
         segments=evidence.segments,
+        disputes=disputes,
+        uncompared=merged.uncompared,
     )
 
 
@@ -347,5 +366,6 @@ def quality(graph: Graph) -> dict[str, object]:
         "notes": len(notes),
         "notes_by_type": dict(Counter(n.type for n in notes).most_common()),
         "notes_by_status": dict(Counter(n.status for n in notes)),
+        "disputes": len(graph.disputes),
         "files_cited": len({s.source for s in graph.segments if s.id in cited}),
     }

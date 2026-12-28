@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from multiprocessing import get_context
 from pathlib import Path, PurePosixPath
 
+from ..i18n import language_of_files, w, work_in, workspace_language
 from ..model import Graph, Segment, Source, SourceRole, Workspace
 from .config import Config
 from .content import Content, read_job
@@ -100,7 +101,7 @@ def take_inventory(
     for found in scan(root, config.scan.ignore):
         reason = found.reason
         if not reason and rules.of(found.path).read == "ignore":
-            reason = "按规则忽略"
+            reason = w("按规则忽略")
         if reason:
             excluded[reason] += 1
             rows.append(FileRow(found.path, "", found.size, found.mtime_ns, "", reason))
@@ -110,8 +111,8 @@ def take_inventory(
         try:
             sha = old.sha256 if old and same and not rehash else file_hash(root / found.path)
         except OSError:
-            excluded["无法访问"] += 1
-            rows.append(FileRow(found.path, "", found.size, found.mtime_ns, "", "无法访问"))
+            excluded[w("无法访问")] += 1
+            rows.append(FileRow(found.path, "", found.size, found.mtime_ns, "", w("无法访问")))
             continue
         rows.append(FileRow(found.path, "", found.size, found.mtime_ns, sha))
     changes.excluded = dict(excluded.most_common())
@@ -166,15 +167,20 @@ def _parse_all(
     done: set[str] = set()
     context = get_context("spawn")
 
+    def pool_of(size: int) -> ProcessPoolExecutor:
+        return ProcessPoolExecutor(
+            size, mp_context=context, initializer=work_in, initargs=(workspace_language(),)
+        )
+
     def save(key: str, body: str) -> None:
         state.save_content(key, body)
         done.add(key)
         if len(done) % 200 == 0:
             state.db.commit()
-            progress(f"已解析 {len(done)} / {len(jobs)}")
+            progress(w("已解析 {0} / {1}", len(done), len(jobs)))
 
     try:
-        with ProcessPoolExecutor(workers, mp_context=context) as pool:
+        with pool_of(workers) as pool:
             try:
                 for future in as_completed([pool.submit(read_job, job) for job in jobs]):
                     save(*future.result())
@@ -184,15 +190,15 @@ def _parse_all(
                 state.db.commit()
                 raise
     except BrokenProcessPool:
-        progress("有文件使解析进程崩溃，改为逐个隔离解析")
+        progress(w("有文件使解析进程崩溃，改为逐个隔离解析"))
     for job in jobs:
         if job[0] in done:
             continue
         try:
-            with ProcessPoolExecutor(1, mp_context=context) as pool:
+            with pool_of(1) as pool:
                 save(*pool.submit(read_job, job).result())
         except BrokenProcessPool:
-            crashed = Content(issue="解析失败：解析进程崩溃", failed=True)
+            crashed = Content(issue=w("解析失败：解析进程崩溃"), failed=True)
             save(job[0], crashed.model_dump_json(exclude_defaults=True))
     state.db.commit()
 
@@ -210,11 +216,18 @@ def build(
     started = time.monotonic()
     root = root.resolve()
     known_root = state.get("root")
+    # A state from before languages were recorded belongs to a Chinese map.
+    language = config.language or state.get("language") or ("zh" if known_root else None)
+    if language is None:
+        found = [f.path for f in scan(root, config.scan.ignore) if not f.reason]
+        language = language_of_files(root, found)
+    work_in(language)
+    state.put("language", workspace_language())
     if known_root and known_root != str(root):
-        progress(f"工作区位置由 {known_root} 变为 {root}")
+        progress(w("工作区位置由 {0} 变为 {1}", known_root, root))
     rows, changes = take_inventory(root, state, config, rehash=rehash)
     active = [r for r in rows if r.uid]
-    progress(f"盘点完成：{len(active)} 个文件参与构建，{len(rows) - len(active)} 项排除")
+    progress(w("盘点完成：{0} 个文件参与构建，{1} 项排除", len(active), len(rows) - len(active)))
 
     by_uid: dict[str, list[FileRow]] = defaultdict(list)
     for row in active:
@@ -232,7 +245,7 @@ def build(
         if key not in cached:
             jobs[key] = (key, str(root / main_path), suffix)
     if jobs:
-        progress(f"需要解析 {len(jobs)} 个文件")
+        progress(w("需要解析 {0} 个文件", len(jobs)))
         count = workers or min(16, os.cpu_count() or 1)
         _parse_all(root, list(jobs.values()), state, max(1, min(count, len(jobs))), progress)
 
@@ -249,7 +262,7 @@ def build(
         )
         for uid, main, copies, key in sorted(chosen, key=lambda c: c[1].path)
     ]
-    progress("正在识别成套文件和版本")
+    progress(w("正在识别成套文件和版本"))
     result = BuildResult(changes, rows, documents, [], len(jobs), 0.0)
     regroup(result, state)
     state.put("root", str(root))
@@ -318,7 +331,11 @@ def evidence_graph(result: BuildResult, name: str) -> Graph:
                     text=piece.text,
                 )
             )
-    return Graph(workspace=Workspace(name=name), sources=sources, segments=segments)
+    return Graph(
+        workspace=Workspace(name=name, language=workspace_language()),
+        sources=sources,
+        segments=segments,
+    )
 
 
 def card_units(result: BuildResult) -> list[str]:
@@ -378,43 +395,49 @@ def write_report(result: BuildResult, folder: Path, extra: Iterable[str] = ()) -
         json.dumps(stats, ensure_ascii=False, indent=2), encoding="utf-8"
     )
     path_of = {d.uid: d.path for d in result.documents}
-    lines = ["# 构建报告", ""]
+    lines = [w("# 构建报告"), ""]
     for key, value in stats.items():
         shown = json.dumps(value, ensure_ascii=False) if isinstance(value, dict) else value
-        lines.append(f"- {key}：{shown}")
+        lines.append(w("- {0}：{1}", key, shown))
     labels = {
-        "versions": "版本",
-        "excerpt": "节选",
-        "similar": "相似，关系不明",
-        "same_content": "内容相同",
-        "series": "成套文件",
+        "versions": w("版本"),
+        "excerpt": w("节选"),
+        "similar": w("相似，关系不明"),
+        "same_content": w("内容相同"),
+        "series": w("成套文件"),
     }
     for kind, label in labels.items():
         groups = sorted((g for g in result.groups if g.kind == kind), key=lambda g: g.sure)
-        lines += ["", f"## {label}（{len(groups)} 组）", ""]
+        lines += ["", w("## {0}（{1} 组）", label, len(groups)), ""]
         for g in groups:
-            mark = "" if g.sure else "，**待确认**"
-            lines.append(f"- `{g.id}` {len(g.members)} 份，{g.reason}{mark}")
+            mark = "" if g.sure else w("，**待确认**")
+            lines.append(w("- `{0}` {1} 份，{2}{3}", g.id, len(g.members), g.reason, mark))
             if kind == "series" and not g.uniform:
-                mark += "，每份都要读"
-                lines[-1] = f"- `{g.id}` {len(g.members)} 份，{g.reason}{mark}"
+                mark += w("，每份都要读")
+                lines[-1] = w("- `{0}` {1} 份，{2}{3}", g.id, len(g.members), g.reason, mark)
             picks = g.representatives if kind == "series" else g.members
-            names = {"versions": "现行版", "excerpt": "完整的一份", "same_content": "以这份为准"}
+            names = {
+                "versions": w("现行版"),
+                "excerpt": w("完整的一份"),
+                "same_content": w("以这份为准"),
+            }
             for uid in picks[:12]:
-                sure = "" if g.sure else "可能是"
-                tag = f"（{sure}{names[kind]}）" if uid == g.current and kind in names else ""
+                sure = "" if g.sure else w("可能是")
+                tag = (
+                    w("（{0}{1}）", sure, names[kind]) if uid == g.current and kind in names else ""
+                )
                 lines.append(f"  - {path_of[uid]}{tag}")
     problems = [d for d in result.documents if d.content.issue]
-    lines += ["", f"## 解析问题（{len(problems)} 个文件）", ""]
-    lines += [f"- {d.path}：{d.content.issue}" for d in problems]
+    lines += ["", w("## 解析问题（{0} 个文件）", len(problems)), ""]
+    lines += [w("- {0}：{1}", d.path, d.content.issue) for d in problems]
     changes = result.changes
-    lines += ["", "## 本次变化", ""]
-    listed = {"新增": changes.added, "修改": changes.changed, "删除": changes.removed}
+    lines += ["", w("## 本次变化"), ""]
+    listed = {w("新增"): changes.added, w("修改"): changes.changed, w("删除"): changes.removed}
     for label, paths in listed.items():
         lines.append(f"- {label} {len(paths)}")
         if len(paths) <= 50:
             lines += [f"  - {p}" for p in paths]
-    lines.append(f"- 移动 {len(changes.moved)}")
+    lines.append(w("- 移动 {0}", len(changes.moved)))
     lines += [f"  - {a} → {b}" for a, b in changes.moved[:50]]
     lines += extra
     target = folder / "report.md"

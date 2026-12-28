@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Literal
 
 from ..corrections import Corrections
+from ..i18n import w
 from ..model import Graph, normalize
 from ..store import Map, compile_graph
 from .assemble import assemble, quality
@@ -142,11 +143,12 @@ async def enrich(
     until: Stage = "graph",
     refresh_skeleton: bool = False,
     report: Reporter | None = None,
-    approve: Callable[[int], bool] = lambda _: True,
+    approve: Callable[[int, bool], bool] = lambda _, __: True,
 ) -> Enriched:
     """Run the model steps up to a stage and return the graph so far.
 
-    *approve* is asked with the expected tokens before the expensive part starts.
+    *approve* is asked with the expected tokens before the expensive part starts; its second
+    argument says whether they are for reading, or for comparisons when nothing is to be read.
     """
     if llm.dry:
         # A dry run must not leave traces in what the real one starts from.
@@ -178,7 +180,9 @@ async def enrich(
         stats["usage_total"] = dict(totals)
         stats["open"] = dict(work.open)
         stats["problems"] = dict(Counter(step for step, _ in work.problems))
-        done.sections["没有完成或需要留意的事项"] = [f"{s}：{t}" for s, t in work.problems]
+        done.sections[w("没有完成或需要留意的事项")] = [
+            w("{0}：{1}", s, t) for s, t in work.problems
+        ]
         return done
 
     if any(d.content.needs == "vision" for d in result.documents):
@@ -189,8 +193,8 @@ async def enrich(
                 regroup(result, state)
                 work.groups = list(result.groups)
         else:
-            say("没有配置视觉模型，图片和扫描页保持未解析")
-        lap("读图")
+            say(w("没有配置视觉模型，图片和扫描页保持未解析"))
+        lap(w("读图"))
     stats["relations"] = await decide(work)
     chosen_by_person = set(corrections.current)
     for g in work.groups:
@@ -199,7 +203,7 @@ async def enrich(
                 g.current, g.sure, g.basis = uid, True, "person"
     result.groups = work.groups
     stats["groups_decided"] = dict(Counter(g.kind for g in work.groups))
-    lap("文件关系")
+    lap(w("文件关系"))
     evidence = evidence_graph(result, name)
     if until == "groups":
         return finish(evidence)
@@ -207,7 +211,7 @@ async def enrich(
     units = card_units(result)
     cards = await write_cards(work, units)
     stats["cards"] = len(cards)
-    lap("资料卡")
+    lap(w("资料卡"))
     first = not state.get("skeleton")
     if until == "cards" or (llm.dry and first):
         return finish(evidence)
@@ -218,7 +222,7 @@ async def enrich(
     made_with = state.get(SKELETON_WISHES) or ""
     if made_with != skeleton_wishes(config):
         stats["skeleton_outdated"] = True
-        work.problem("骨架", "[guide] 改过，业务域没有重新划分；需要时加 --refresh-skeleton")
+        work.problem(w("骨架"), w("[guide] 改过，业务域没有重新划分；需要时加 --refresh-skeleton"))
     of_file = Domains(work, cards, skeleton).of_file
     stats["skeleton"] = {
         "new": fresh,
@@ -226,8 +230,8 @@ async def enrich(
         "entities": len(skeleton.entities),
         "files_without_domain": sum(uid not in of_file for uid in cards),
     }
-    done.sections["业务域"] = [f"{d.name}：{d.summary}" for d in skeleton.domains]
-    lap("骨架")
+    done.sections[w("业务域")] = [w("{0}：{1}", d.name, d.summary) for d in skeleton.domains]
+    lap(w("骨架"))
     if until == "skeleton":
         return finish(assemble(work, evidence, skeleton, cards, of_file, Merged()))
 
@@ -239,7 +243,7 @@ async def enrich(
         lookup = Lookup(work, searchable)
         wishes = Wishes(config, lookup)
         for wish in wishes.unmet:
-            work.problem("关注的内容", f"“{wish}”没有找到相关段落，换个说法试试")
+            work.problem(w("关注的内容"), w("“{0}”没有找到相关段落，换个说法试试", wish))
         extractor = Extractor(work, lookup, skeleton, cards, wishes)
         chosen = plan(work, cards, skeleton, of_file, lookup.cited, extractor.done, wishes)
         if not llm.dry:
@@ -253,44 +257,46 @@ async def enrich(
             },
             "tokens_by_domain": by_domain(chosen.batches),
             "postponed_tokens": sum(b.tokens for b in chosen.postponed),
-            "skipped_segments": dict(chosen.skipped.most_common()),
+            "skipped_segments": {w(k): v for k, v in chosen.skipped.most_common()},
         }
         waiting = [b for b in chosen.batches if not extractor.done(b)]
         unread = sum(b.tokens for b in waiting)
         expected = unread * TOKENS_PER_CHOSEN + len(waiting) * TOKENS_PER_BATCH
         stats["to_read"] = {"tokens": unread, "expected_usage": expected}
-        say(f"选材：选中 {amount(chosen.tokens())} token，其中 {amount(unread)} 还没读过")
-        lap("选材")
-        stopped = until == "graph" and unread > 0 and not approve(expected)
+        say(w("选材：选中 {0} token，其中 {1} 还没读过", amount(chosen.tokens()), amount(unread)))
+        lap(w("选材"))
+        stopped = until == "graph" and unread > 0 and not approve(expected, True)
         stats["stopped"] = stopped
         if until == "plan" or stopped:
             return finish(assemble(work, evidence, skeleton, cards, of_file, Merged()))
 
+        if not unread:
+            work.approve = lambda tokens: approve(tokens, False)
         found: list[Found] = await extractor.run(chosen.batches)
-        lap("深抽取")
+        lap(w("深抽取"))
         tables: list[TableResult] = await explain(work, lookup, skeleton, cards)
-        lap("表格理解")
+        lap(w("表格理解"))
         stats["verification"] = await verify(work, found)
-        lap("核验")
+        lap(w("核验"))
         origins = await find_origins(work, cards, found)
-        lap("文件来历")
+        lap(w("文件来历"))
         merged = await merge(
             work, lookup, skeleton, cards, of_file, found, tables, corrections, origins
         )
-        lap("归并")
+        lap(w("归并"))
         read = {s.id for b in chosen.batches for s in b.segs}
         gaps = _gaps(work, lookup, skeleton, merged, chosen, read)
         stats["gap_batches"] = len(gaps)
         if gaps:
-            say(f"查漏：补抽 {len(gaps)} 批")
-            extra = await extractor.run(gaps, "查漏补抽")
+            say(w("查漏：补抽 {0} 批", len(gaps)))
+            extra = await extractor.run(gaps, w("查漏补抽"))
             stats["gap_verification"] = await verify(work, extra)
             found += extra
             origins = await find_origins(work, cards, found)
             merged = await merge(
                 work, lookup, skeleton, cards, of_file, found, tables, corrections, origins
             )
-        lap("查漏")
+        lap(w("查漏"))
     finally:
         searchable.close()
         index.unlink(missing_ok=True)
@@ -304,36 +310,39 @@ async def enrich(
     lost = sum(e.core is False and not e.domain for e in merged.entities)
     new = sum(not e.core for e in merged.entities)
     if new and lost / new > STALE:
-        work.problem("骨架", f"{lost} / {new} 个新实体没有业务域，建议加 --refresh-skeleton 重建")
-    done.sections["互相矛盾的说法"] = merged.conflicts
-    done.sections["不同文件规定不一致"] = merged.differences
-    done.sections["被新版本取代的说法"] = merged.superseded
-    done.sections["引句在原文中找不到，已丢弃"] = [x for f in found for x in f.made_up]
-    done.sections["只是重复用户的说明，没有进入图谱"] = [x for f in found for x in f.repeated]
-    done.sections["没有查到的引用或信息"] = sorted(
-        {f"{work.docs[f.uid].path}：{x}" for f in found for x in f.unanswered}
+        work.problem(
+            w("骨架"), w("{0} / {1} 个新实体没有业务域，建议加 --refresh-skeleton 重建", lost, new)
+        )
+    done.sections[w("互相矛盾的说法")] = merged.conflicts
+    done.sections[w("按人工裁定不采用的说法")] = merged.declined
+    done.sections[w("不同文件规定不一致")] = merged.differences
+    done.sections[w("被新版本取代的说法")] = merged.superseded
+    done.sections[w("引句在原文中找不到，已丢弃")] = [x for f in found for x in f.made_up]
+    done.sections[w("只是重复用户的说明，没有进入图谱")] = [x for f in found for x in f.repeated]
+    done.sections[w("没有查到的引用或信息")] = sorted(
+        {w("{0}：{1}", work.docs[f.uid].path, x) for f in found for x in f.unanswered}
     )
-    done.sections["核验不通过，没有进入图谱"] = [
-        f"{work.docs[f.uid].path}：{c.sentence()[:200]}"
+    done.sections[w("核验不通过，没有进入图谱")] = [
+        w("{0}：{1}", work.docs[f.uid].path, c.sentence()[:200])
         for f in found
         for c in f.claims
         if c.verdict == "unsupported"
     ]
-    lap("导出")
+    lap(w("导出"))
     if sum(b.tier == AUDIT for b in chosen.batches):
-        say("试抽结果见报告中的 audit")
+        say(w("试抽结果见报告中的 audit"))
     return finish(graph)
 
 
 def report_lines(done: Enriched, limit: int = 200) -> list[str]:
     """Render the model part of the build report."""
-    lines = ["", "## 模型步骤", ""]
+    lines = ["", w("## 模型步骤"), ""]
     for key, value in done.stats.items():
         shown = json.dumps(value, ensure_ascii=False) if isinstance(value, dict) else value
-        lines.append(f"- {key}：{shown}")
+        lines.append(w("- {0}：{1}", key, shown))
     for title, items in done.sections.items():
-        lines += ["", f"## {title}（{len(items)}）", ""]
+        lines += ["", w("## {0}（{1}）", title, len(items)), ""]
         lines += [f"- {' '.join(i.split())}" for i in items[:limit]]
         if len(items) > limit:
-            lines.append(f"- ……另有 {len(items) - limit} 条")
+            lines.append(w("- ……另有 {0} 条", len(items) - limit))
     return lines

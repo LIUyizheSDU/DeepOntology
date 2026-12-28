@@ -7,6 +7,8 @@ import os
 import re
 from pathlib import Path
 
+from .i18n import t
+
 HOME_VARIABLE = "DEEPONTOLOGY_HOME"
 _NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,60}")
 
@@ -30,7 +32,7 @@ def key_name(name: str) -> str:
     name = name.strip()
     # A key given by mistake must not be accepted, stored as a name or repeated.
     if not _NAME.fullmatch(name) or (len(name) > 24 and "_" not in name):
-        raise ValueError("这里要填名称，例如 deepseek 或 DEEPSEEK_API_KEY，不是密钥本身")
+        raise ValueError(t("这里要填名称，例如 deepseek 或 DEEPSEEK_API_KEY，不是密钥本身"))
     return name if name.isupper() or "_" in name else f"{name.upper()}_API_KEY"
 
 
@@ -41,7 +43,7 @@ def saved_keys() -> dict[str, str]:
     except FileNotFoundError:
         return {}
     except (OSError, ValueError) as error:
-        raise ValueError(f"无法读取 {key_file()}：{type(error).__name__}") from error
+        raise ValueError(t("无法读取 {0}：{1}", key_file(), type(error).__name__)) from error
     return {str(k): str(v) for k, v in data.items()} if isinstance(data, dict) else {}
 
 
@@ -61,7 +63,7 @@ def save_key(name: str, value: str) -> None:
     """Save a key for this user."""
     value = value.strip()
     if not value or len(value.split()) != 1:
-        raise ValueError("密钥为空，或含有空格和换行")
+        raise ValueError(t("密钥为空，或含有空格和换行"))
     _write({**saved_keys(), name: value})
 
 

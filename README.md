@@ -37,7 +37,7 @@ deepontology demo
 
 In the bundled example, the purchasing policy allows five working days to file the paperwork for an emergency purchase. The deadline was later cut to three working days, but only the meeting minutes reflect the change. An agent that opens just the policy gives the old answer. This is what DeepOntology returns:
 
-<p align="center"><img src="docs/assets/terminal-en.svg" alt="deepontology search returns the new deadline of 3 working days effective 1 July 2025, a warning that the policy has yet to be updated, and the old deadline of 5 working days, each with its source" width="100%"></p>
+<p align="center"><img src="docs/assets/terminal-en.svg" alt="deepontology search returns the new deadline of 3 working days from 1 July 2025, a note that the policy will include it at its next revision, and the old deadline of 5 working days, each with its source" width="100%"></p>
 
 **Watch the 40-second walkthrough:**
 
@@ -50,7 +50,7 @@ https://github.com/user-attachments/assets/842270ae-4361-4552-9fca-56eaa94ce0b5
 <td width="50%" valign="top">
 <img src="docs/assets/conflict-en.svg" alt="A policy says 5 working days, a later meeting says 3 working days" width="100%">
 <h4>Conflicting rules, side by side</h4>
-<p>When two documents give different limits, the agent gets both, each with its source and date.</p>
+<p>When two documents give different limits, the agent gets both with their sources, and which one to use until you decide.</p>
 </td>
 <td width="50%" valign="top">
 <img src="docs/assets/quote-en.svg" alt="A statement connected to the highlighted sentence it came from" width="100%">
@@ -180,7 +180,7 @@ Four read-only MCP tools, each with a matching command:
 | `get_node` | `deepontology get ID` | All rules, columns, relations and sources of a node |
 | `read` | `deepontology read FILE --sql "SELECT ..."` | A file, a folder listing, or a query on one or more tables |
 
-This query joins two files from the bundled example. The files are in Chinese, so the names below are translated for illustration. Copy the runnable command from the [Chinese README](README.zh-CN.md#给-agent-用).
+This query joins two files from the bundled example. Run `deepontology demo --no-ui` to see where the example is, and go to that folder first.
 
 ```console
 $ deepontology read "purchasing/[cs]*.csv" --sql "SELECT t2.name, t2.status, COUNT(*) AS contracts,
@@ -196,7 +196,18 @@ t2 = purchasing/suppliers.csv
 
 Agents that work in a shell need no MCP: the skill from `deepontology install skill` teaches them to query, build and maintain a map. Most commands take `--json`, and [exit codes](docs/cli.md) tell an agent what to do next, with code 4 indicating that a person must approve the cost.
 
-**To explore the map yourself**, run `deepontology ui` to open it in a browser. Type a task to see exactly what an agent would receive. If the map is wrong, fix it there by renaming, merging or removing nodes or marking a statement as incorrect. You can also use `deepontology fix`. Changes take effect on the next build.
+## In the browser
+
+<p align="center"><img src="docs/assets/ui-en.webp" alt="The home page shows two files that disagree on the return period. A test query shows the text an agent receives. On the next page one click settles which file holds." width="100%"></p>
+
+`deepontology ui` opens the map in a browser, so you can check and correct what your agents work with.
+
+- **Settle contradictions.** Compare both sides and choose the one that holds. Until then agents still get every version. Where the files give a reason, such as a later date or an internal policy against reference material, one version is marked to use for now. Otherwise the agent chooses by the task and says which one it used, or asks you.
+- **Test a query.** Enter what an agent might look up, and see the exact text it would receive.
+
+You can also rename, merge or remove nodes and mark a statement as wrong, or do the same with `deepontology fix`. Changes take effect on the next build.
+
+The interface, the map and the agent skill come in English and Chinese. DeepOntology picks the language of the map from your files.
 
 ## Shape the map
 

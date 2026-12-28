@@ -6,6 +6,8 @@ import re
 import unicodedata
 from collections.abc import Iterable, Sequence
 
+from ..i18n import pick
+from ..text import pairs, sentences
 from .work import Seg
 
 #: Marks that models drop or add when they copy text.
@@ -16,6 +18,11 @@ _CN_UNITS = {"十": 10, "百": 100, "千": 1000}
 _COUNTED = "个日天月年元人次份级倍周名条项家层台种小时分钟工作季度万亿折成"
 _CN_NUMBER = re.compile(rf"[零〇一二两三四五六七八九十百千]+(?=[{_COUNTED}])")
 _NUMBER = re.compile(r"\d+(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?")
+_EN_DIGITS = {
+    "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
+    "ten": 10, "twelve": 12, "fifteen": 15, "twenty": 20, "thirty": 30, "sixty": 60, "ninety": 90,
+}  # fmt: skip
+_EN_NUMBER = re.compile(rf"\b(?:{'|'.join(_EN_DIGITS)})\b", re.IGNORECASE)
 _SCALE = {"万": 10_000.0, "亿": 100_000_000.0, "千": 1000.0}
 
 
@@ -69,9 +76,13 @@ _DUTY = re.compile(
     r"|\bmust\b|\bshall\b|\brequired\b|\bnot allowed\b",
     re.IGNORECASE,
 )
-_SENTENCES = re.compile(r"\n+|(?<=[。！？；])")
-
-
+_DUTY_EN = re.compile(
+    _DUTY.pattern
+    + r"|\bshould\b|\bmay not\b|\bmay only\b|\bprohibited\b|\brequires?\b|\bresponsible\b"
+    r"|\bapprov(?:al|es?|ed)\b|\bno (?:more|less|later) than\b|\bat least\b|\bat most\b|\bup to\b"
+    r"|\bmore than\b|\bless than\b|\bexceed(?:s|ing)?\b|\bwithin\b|\bprevails?\b",
+    re.IGNORECASE,
+)
 _MARKER = re.compile(r"^\W*(?:第?[\d一二三四五六七八九十]+(?:\.\d+)*[条章节款项、.．)）]\W*)+")
 
 
@@ -85,9 +96,9 @@ def uncited(
     easily quoted once and summed up as "limits depend on the rank".
     """
     parts = [_flat(s)[0] for s in [*quotes, *claims]]
-    known = {p[i : i + 2] for p in parts for i in range(len(p) - 1)}
+    known = {x for s in [*quotes, *claims] for x in pairs(pick(_flat(s)[0], s))}
     out: list[str] = []
-    for raw in _SENTENCES.split(text):
+    for raw in sentences(text):
         sentence = raw.strip()
         flat = _flat(sentence)[0]
         if len(flat) > 400:
@@ -95,12 +106,12 @@ def uncited(
         if strict and missing_numbers(_MARKER.sub("", sentence), claims):
             out.append(sentence)
             continue
-        if len(flat) < 8 or sentence.startswith("|") or not _DUTY.search(sentence):
+        if len(flat) < 8 or sentence.startswith("|") or not pick(_DUTY, _DUTY_EN).search(sentence):
             continue
         if any(flat in p for p in parts):
             continue
-        pairs = {flat[i : i + 2] for i in range(len(flat) - 1)}
-        if len(pairs & known) < 0.6 * len(pairs):
+        said = pairs(pick(flat, sentence))
+        if len(said & known) < 0.6 * len(said):
             out.append(sentence)
     return out[:limit]
 
@@ -128,6 +139,7 @@ def numbers(text: str, *, articles: bool = True) -> list[set[float]]:
         return word if word == "一" and not articles else f" {_chinese(word)}"
 
     text = _CN_NUMBER.sub(convert, text)
+    text = pick(text, _EN_NUMBER.sub(lambda m: str(_EN_DIGITS[m.group(0).casefold()]), text))
     out = []
     for match in _NUMBER.finditer(text):
         value = float(match.group(0).replace(",", ""))

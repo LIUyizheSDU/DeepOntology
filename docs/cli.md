@@ -6,8 +6,8 @@ Run `init` and then `build` in your workspace. After that, all commands look for
 
 | Command | Purpose |
 | --- | --- |
-| `demo` | Open the bundled example without a key |
-| `init` | Generate a configuration. In a terminal, answer each prompt. In scripts, use options such as `--base-url --model --about --focus` or `--no-model` |
+| `demo` | Open the bundled example without a key. `--lang en` or `--lang zh` picks the English or Chinese one, `--export page.html` writes it as one offline web page |
+| `init` | Generate a configuration. In a terminal, answer each prompt. In scripts, use options such as `--base-url --model --about --focus` or `--no-model`. `--lang` sets the language of the map, otherwise the build decides it from the files |
 | `auth set`, `list`, `remove` | Store model service keys shared across workspaces |
 | `config list`, `get`, `set`, `add`, `unset`, `path` | View and edit settings. See [customize.md](customize.md) |
 | `rule add`, `list`, `remove` | Specify how to handle particular files. See [customize.md](customize.md) |
@@ -16,16 +16,23 @@ Run `init` and then `build` in your workspace. After that, all commands look for
 | `status` | See what the map contains, which changes to files, settings or corrections are pending and the progress of a running build |
 | `doctor` | Check the installation, configuration and model service. Sends a very small request unless you pass `--offline` |
 | `install client` | Connect `claude-code`, `cursor`, `vscode`, `gemini` or `codex`. Use `skill` to teach agents to build, query and maintain maps |
-| `ui` | Browse the map, try tasks and record corrections in a browser |
+| `ui` | Settle contradictions, test what agents receive and browse the map in a browser. `--ask "question"` puts example questions on the home page |
+| `conflicts` | List contradictory statements that wait for a decision, with the version agents use for now. `--all` includes those that may only differ |
 | `overview [task]` | List folders, files, caveats and nodes that may help with a task |
 | `search question` | Look up a specific question |
 | `get ID` | View a node, relation or business domain |
 | `read path` | Read a file or use `--sql` to query tables. A folder or wildcard lists files. Add `--sql` to query their tables together |
-| `fix ...` | Correct the map with `merge`, `separate`, `rename`, `drop`, `wrong`, `current`, `list` or `undo` |
+| `fix ...` | Correct the map with `merge`, `separate`, `rename`, `drop`, `wrong`, `current`, `list` or `undo`. Settle a contradiction with `prefer` or `both` |
 | `serve` | Run the MCP server. The client starts it |
 | `check`, `compile`, `embed`, `models` | Work with handwritten maps and semantic models. See [development.md](development.md) and [search.md](search.md) |
 
 Add `-h` to any command to see all arguments.
+
+## Language
+
+Commands, the web page and error messages follow your system language, in English or Chinese. To choose, set `DEEPONTOLOGY_LANG=en` or `DEEPONTOLOGY_LANG=zh`. The web page also has its own switch.
+
+A map has its own language, which decides how statements are worded and what agents receive. See [customize.md](customize.md#language-of-the-map).
 
 ## File locations
 
@@ -86,7 +93,7 @@ The skill teaches agents how to query, build maps for users, set rules and make 
 ## For scripts and agents
 
 - Results go to stdout. Progress and prompts go to stderr.
-- `overview`, `search`, `get`, `status`, `doctor`, `init`, `build`, `files`, `config list`, `rule list`, `auth list` and `fix list` support `--json`.
+- `overview`, `search`, `get`, `status`, `doctor`, `init`, `build`, `files`, `config list`, `rule list`, `auth list`, `conflicts` and `fix list` support `--json`.
 - Pass long tasks through stdin with `deepontology overview - < task.txt`.
 - Errors give one line for the cause and one for a suggestion. Set `DEEPONTOLOGY_DEBUG=1` for the full traceback.
 

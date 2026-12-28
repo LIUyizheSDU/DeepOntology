@@ -5,11 +5,15 @@ from __future__ import annotations
 import gzip
 import json
 import re
+import shutil
+import subprocess
 import threading
 import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Iterator, Mapping
+from importlib.resources import files
+from pathlib import Path
 
 import pytest
 
@@ -122,7 +126,11 @@ def test_asking_shows_what_the_agent_gets(base: str, m: Map) -> None:
     query = urllib.parse.quote("请购单由谁审批")
     with urllib.request.urlopen(f"{base}/ask?q={query}") as answer:
         found = json.load(answer)
-    assert "## 相关文件夹" in found["text"] and found["tokens"] > 0
+    assert found["tool"] == "search" and found["text"].startswith("搜索") and found["tokens"] > 0
+    task = "请购单由谁审批？\n把审批权限整理成一张表，写明依据的制度。"
+    with urllib.request.urlopen(f"{base}/ask?q={urllib.parse.quote(task)}") as answer:
+        whole = json.load(answer)
+    assert whole["tool"] == "overview" and "## 相关文件夹" in whole["text"]
     assert set(found["nodes"]) <= set(m.nodes) and set(found["files"]) <= set(m.sources)
     assert ui.ask(m, "  ") is None
 
@@ -157,3 +165,13 @@ def test_only_the_page_can_record_corrections(m: Map, base: str) -> None:
         httpd.shutdown()
     with ui.server(m, host="0.0.0.0", port=0) as httpd:
         assert '"key":""' in ui.page(m)
+
+
+def test_the_script_of_the_page_can_be_parsed(tmp_path: Path) -> None:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("needs node")
+    page = files("deepontology").joinpath("ui.html").read_text(encoding="utf-8")
+    script = tmp_path / "page.js"
+    script.write_text(page.rpartition("<script>")[2].partition("</script>")[0], encoding="utf-8")
+    subprocess.run([node, "--check", script], check=True)

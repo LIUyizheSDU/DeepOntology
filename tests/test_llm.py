@@ -93,7 +93,7 @@ def test_every_task_has_a_prompt_and_an_answer_format() -> None:
     for task in get_args(Task):
         body, sections = load_prompt(task)
         assert body.startswith("任务：") and sections
-        text = system_prompt(task, "中文", OUTPUTS[task])
+        text = system_prompt(task, OUTPUTS[task])
         assert "{工作区语言}" not in text and "JSON Schema" in text
 
 
@@ -119,8 +119,9 @@ def test_bad_configuration() -> None:
         Config.model_validate({"models": {"small": ENDPOINT}})
     with pytest.raises(ConfigError):
         Config().model("card")
-    example = Path(__file__).parents[1] / "examples" / "build.toml"
-    assert Config.load(example).model("transcribe").model == "deepseek-flash"
+    examples = Path(__file__).parents[1] / "examples"
+    english, chinese = (Config.load(examples / f"build{x}.toml") for x in ("", ".zh-CN"))
+    assert english == chinese and english.model("transcribe").model == "deepseek-flash"
 
 
 def test_answers_are_cached(tmp_path: Path) -> None:

@@ -10,6 +10,7 @@ import signal
 import sqlite3
 import sys
 import tomllib
+from collections import Counter
 from collections.abc import Callable
 from getpass import getpass
 from pathlib import Path
@@ -21,6 +22,7 @@ from pydantic import ValidationError
 from . import jobs
 from .corrections import KINDS, CorrectionError, Corrections, Entry
 from .credentials import find_key, key_source, save_key
+from .i18n import interface, language_of_files, preferred, t, use, w, work_in
 from .project import (
     CONFIG,
     FAILED,
@@ -32,7 +34,9 @@ from .project import (
     Project,
     find_map,
     find_project,
+    language_at,
 )
+from .text import clip
 
 if TYPE_CHECKING:
     from .build.pipeline import Changes
@@ -46,6 +50,9 @@ APPLIED, BUILT, SETTINGS = "corrections_applied", "files_built", "settings_built
 CONFIG_TEXT = """\
 # DeepOntology 配置。可以直接编辑，也可以用 deepontology config 和 deepontology rule 修改。
 # 全部选项和说明见项目仓库里的 docs/zh-CN/customize.md。
+
+# 图谱用的语言，zh 或 en：名称、条目和给 agent 的回答都用它。不写时按文件内容判断。
+{language}
 
 [scan]
 # 不参与建图的文件，.gitignore 语法。
@@ -98,17 +105,17 @@ def interactive() -> bool:
 
 def ask(question: str, default: str = "") -> str:
     """Ask on the terminal; an empty answer means the default."""
-    sys.stderr.write(f"{question}{f' [{default}]' if default else ''}：")
+    sys.stderr.write(t("{0}{1}：", question, f" [{default}]" if default else ""))
     sys.stderr.flush()
     line = sys.stdin.readline()
     if not line:
-        raise CliError("已取消")
+        raise CliError(t("已取消"))
     return line.strip() or default
 
 
 def agree(question: str, default: bool = True) -> bool:
     """Ask a yes-or-no question."""
-    return ask(f"{question}（y/n）", "y" if default else "n").casefold() in {"y", "yes", "是"}
+    return ask(t("{0}（y/n）", question), "y" if default else "n").casefold() in {"y", "yes", "是"}
 
 
 # ------------------------------------------------------------------ init
@@ -116,37 +123,43 @@ def agree(question: str, default: bool = True) -> bool:
 
 def init(args: argparse.Namespace) -> int:
     """Create the project folder and its configuration."""
+    from .build.inventory import scan
+
     root: Path = args.workspace.expanduser().resolve()
     if not root.is_dir():
-        raise CliError(f"不是文件夹：{root}", code=USAGE)
+        raise CliError(t("不是文件夹：{0}", root), code=USAGE)
     project = Project(root, root / FOLDER)
     if project.config.exists() and not args.force:
-        raise CliError(f"已经初始化过：{project.config}", "直接编辑它，或加 --force 重写")
+        raise CliError(t("已经初始化过：{0}", project.config), t("直接编辑它，或加 --force 重写"))
     about, focus, skip = args.about, list(args.focus), list(args.skip)
+    use(preferred(args.lang))
     text = ""
     chosen = not args.no_model and bool(args.base_url or args.model)
     if not args.no_model and not chosen and interactive():
         say(
-            "建图需要一个兼容 OpenAI 接口的模型。没有模型时只建全文索引，可以搜索，但没有知识图谱。"
+            t(
+                "建图需要一个兼容 OpenAI 接口的模型。没有模型时只建全文索引，可以搜索，"
+                "但没有知识图谱。"
+            )
         )
-        chosen = agree("现在配置模型吗")
+        chosen = agree(t("现在配置模型吗"))
     if chosen:
         base = args.base_url or "https://api.deepseek.com"
         model, key, vision = args.model, args.api_key_env, args.vision
         if interactive() and not args.model:
-            base = ask("接口地址", base)
-            model = ask("模型名称", "deepseek-flash" if "deepseek" in base else "")
-            key = ask("密钥的名称（环境变量名）", key)
-            vision = agree("模型能读图片吗", "deepseek" in base)
+            base = ask(t("接口地址"), base)
+            model = ask(t("模型名称"), "deepseek-flash" if "deepseek" in base else "")
+            key = ask(t("密钥的名称（环境变量名）"), key)
+            vision = agree(t("模型能读图片吗"), "deepseek" in base)
         if not model:
-            raise CliError("还缺模型名称", "加上 --model 名称", USAGE)
+            raise CliError(t("还缺模型名称"), t("加上 --model 名称"), USAGE)
         if not key.isidentifier():
             raise CliError(
-                "这里要填密钥的名称，不是密钥本身",
-                "例如 DEEPSEEK_API_KEY；密钥用 deepontology auth set 保存",
+                t("这里要填密钥的名称，不是密钥本身"),
+                t("例如 DEEPSEEK_API_KEY；密钥用 deepontology auth set 保存"),
                 USAGE,
             )
-        text += MODEL_TEXT.format(
+        text += t(MODEL_TEXT).format(
             base_url=json.dumps(base),
             model=json.dumps(model),
             key=json.dumps(key),
@@ -154,16 +167,20 @@ def init(args: argparse.Namespace) -> int:
             thinking=json.dumps("deepseek" if "deepseek" in f"{base}{model}" else "none"),
         )
         if interactive() and not find_key(key):
-            secret = getpass("密钥（输入时不显示，直接回车可以跳过）：", sys.stderr).strip()
+            secret = getpass(t("密钥（输入时不显示，直接回车可以跳过）："), sys.stderr).strip()
             if secret:
                 save_key(key, secret)
     if interactive() and not (about or args.json):
-        say("下面两项可以直接回车跳过，以后随时能改。")
-        about = ask("用一两句话说明这个工作区")
+        say(t("下面两项可以直接回车跳过，以后随时能改。"))
+        about = ask(t("用一两句话说明这个工作区"))
         if not focus:
-            wanted = ask("最关心哪些内容，用逗号隔开")
+            wanted = ask(t("最关心哪些内容，用逗号隔开"))
             focus = [x for x in re.split(r"[，,；;]\s*", wanted) if x]
-    head = CONFIG_TEXT
+    language = args.lang or language_of_files(
+        root, [f.path for f in scan(root, []) if not f.reason]
+    )
+    use(preferred(language))
+    head = t(CONFIG_TEXT).replace("{language}", f'language = "{language}"')
     for name, value in (("about", about), ("focus", focus), ("skip", skip)):
         head = head.replace(f"{{{name}}}", json.dumps(value, ensure_ascii=False))
     project.folder.mkdir(exist_ok=True)
@@ -174,11 +191,11 @@ def init(args: argparse.Namespace) -> int:
     if args.json:
         dump({"workspace": str(root), "config": str(project.config), "model": chosen})
         return 0
-    say(f"已创建 {project.config}")
+    say(t("已创建 {0}", project.config))
     if chosen and not find_key(key):
-        say(f"接下来先保存密钥：deepontology auth set {key}")
-    say("可选：用 deepontology rule add 指定某些文件怎么处理")
-    say("然后运行：deepontology build --dry-run 看预计花费，再运行 deepontology build")
+        say(t("接下来先保存密钥：deepontology auth set {0}", key))
+    say(t("可选：用 deepontology rule add 指定某些文件怎么处理"))
+    say(t("然后运行：deepontology build --dry-run 看预计花费，再运行 deepontology build"))
     return 0
 
 
@@ -191,7 +208,7 @@ def _load_config(path: Path | None) -> Any:
     try:
         return Config.load(path)
     except (OSError, tomllib.TOMLDecodeError, ValidationError) as error:
-        raise CliError(f"配置文件有误 {path}：{error}") from error
+        raise CliError(t("配置文件有误 {0}：{1}", path, error)) from error
 
 
 def _place(args: argparse.Namespace) -> Project:
@@ -202,15 +219,19 @@ def _place(args: argparse.Namespace) -> Project:
     else:
         root = args.workspace.expanduser().resolve()
     if not root.is_dir():
-        raise CliError(f"不是文件夹：{root}", code=USAGE)
+        raise CliError(t("不是文件夹：{0}", root), code=USAGE)
     folder: Path = args.state.expanduser().resolve() if args.state else root / FOLDER
     if folder == root or (root in folder.parents and folder != root / FOLDER):
         raise CliError(
-            "--state 不能放在工作区里，否则建图会读到自己的产物",
-            f"不写 --state 时使用工作区里的 {FOLDER}/，它会被自动排除",
+            t("--state 不能放在工作区里，否则建图会读到自己的产物"),
+            t("不写 --state 时使用工作区里的 {0}/，它会被自动排除", FOLDER),
             USAGE,
         )
-    return Project(root, folder)
+    project = Project(root, folder)
+    language = language_at(project)
+    use(preferred(language))
+    work_in(language or interface())
+    return project
 
 
 def add_vectors(map_path: Path, *, download: bool, note: Callable[[str], None] = say) -> bool:
@@ -219,28 +240,29 @@ def add_vectors(map_path: Path, *, download: bool, note: Callable[[str], None] =
         import fastembed  # noqa: F401
         import sqlite_vec  # noqa: F401
     except ImportError:
-        note("没有安装语义检索，只用关键词检索。需要时运行 pip install 'deepontology[vector]'")
+        note(t("没有安装语义检索，只用关键词检索。需要时运行 pip install 'deepontology[vector]'"))
         return False
     from .embed import (
-        DEFAULT_MODEL,
         EmbeddingUnavailable,
         FastEmbedder,
         build_vectors,
+        default_model,
         download_model,
         missing_files,
     )
 
+    model = default_model()
     try:
-        if missing_files(DEFAULT_MODEL):
+        if missing_files(model):
             if not download:
-                note(f"语义模型还没有下载，运行 deepontology models --download {DEFAULT_MODEL}")
+                note(t("语义模型还没有下载，运行 deepontology models --download {0}", model))
                 return False
-            note("正在下载语义模型（约 0.1 GB，只需一次）")
-            download_model(DEFAULT_MODEL)
-        note("正在计算向量")
-        build_vectors(map_path, FastEmbedder(DEFAULT_MODEL))
+            note(t("正在下载语义模型（约 0.1 GB，只需一次）"))
+            download_model(model)
+        note(t("正在计算向量"))
+        build_vectors(map_path, FastEmbedder(model))
     except (EmbeddingUnavailable, OSError) as error:
-        note(f"没能加入语义检索，关键词检索不受影响：{error}")
+        note(t("没能加入语义检索，关键词检索不受影响：{0}", error))
         return False
     return True
 
@@ -250,7 +272,7 @@ def build(args: argparse.Namespace) -> int:
     project = _place(args)
     if args.stop:
         stopped = jobs.stop(project.folder)
-        say("已停止，完成的部分都已保存" if stopped else "没有正在运行的构建")
+        say(t("已停止，完成的部分都已保存") if stopped else t("没有正在运行的构建"))
         return 0
     if args.detach:
         return _detach(args, project)
@@ -280,8 +302,8 @@ def _detach(args: argparse.Namespace, project: Project) -> int:
     agreed = args.yes or args.max_tokens is not None
     if config.models and not args.no_model and not agreed:
         raise CliError(
-            "后台运行时不能询问花费",
-            "先用 --dry-run 看预计用量，同意后加 --yes 或 --max-tokens N",
+            t("后台运行时不能询问花费"),
+            t("先用 --dry-run 看预计用量，同意后加 --yes 或 --max-tokens N"),
             NEEDS_APPROVAL,
         )
     command = [str(project.root), "--state", str(project.folder), "--until", args.until]
@@ -298,10 +320,10 @@ def _detach(args: argparse.Namespace, project: Project) -> int:
     if args.json:
         dump({**started, "workspace": str(project.root)})
     elif started["finished"]:
-        say("构建已完成")
+        say(t("构建已完成"))
     else:
-        say(f"已在后台开始，记录在 {started['log']}")
-        say("用 deepontology status 看进度，用 deepontology build --stop 停止")
+        say(t("已在后台开始，记录在 {0}", started["log"]))
+        say(t("用 deepontology status 看进度，用 deepontology build --stop 停止"))
     return 0
 
 
@@ -409,22 +431,22 @@ def _dry_run(args: argparse.Namespace, project: Project) -> int:
         dump(data)
         return 0
     c = data["changes"]
-    moves = f"新增 {c['added']}，修改 {c['changed']}，删除 {c['removed']}"
-    print(f"文件　　{data['files']:,} 份，{moves}")
+    moves = t("新增 {0}，修改 {1}，删除 {2}", c["added"], c["changed"], c["removed"])
+    print(t("文件　　{0:,} 份，{1}", data["files"], moves))
     if data["not_sent"]:
-        print(f"不发送　{data['not_sent']} 份按规则不发给模型")
+        print(t("不发送　{0} 份按规则不发给模型", data["not_sent"]))
     if not data["model"]:
-        print("没有使用模型，不产生费用。")
+        print(t("没有使用模型，不产生费用。"))
         return 0
-    print(f"整理　　最多约 {amount(data['organize_tokens'])} token")
+    print(t("整理　　最多约 {0} token", amount(data["organize_tokens"])))
     if data["read_tokens"] is not None:
-        note = "" if data["exact"] else "，整理完还会变化"
-        print(f"细读　　预计 {amount(data['read_tokens'])} token{note}")
+        note = "" if data["exact"] else t("，整理完还会变化")
+        print(t("细读　　预计 {0} token{1}", amount(data["read_tokens"]), note))
     else:
-        print(f"细读　　整理完才能估算；全程估计最多 {amount(data['most_tokens'])} token")
+        print(t("细读　　整理完才能估算；全程估计最多 {0} token", amount(data["most_tokens"])))
     if data["skeleton_outdated"]:
-        print("[guide] 改过。要按新的要求重新划分业务域，加 --refresh-skeleton。")
-    print("都是粗略估算，没有调用模型。")
+        print(t("[guide] 改过。要按新的要求重新划分业务域，加 --refresh-skeleton。"))
+    print(t("都是粗略估算，没有调用模型。"))
     return 0
 
 
@@ -454,15 +476,17 @@ def _build(args: argparse.Namespace, project: Project) -> int:
     use_model = bool(config.models) and not args.no_model
     if not use_model and not args.plan and _knows_something(args.out or project.map):
         raise CliError(
-            "已有一份完整的图谱，不用模型重建会把它换成只有全文索引的版本",
-            "用 --out 写到别处；确实要替换时先移走 map.sqlite",
+            t("已有一份完整的图谱，不用模型重建会把它换成只有全文索引的版本"),
+            t("用 --out 写到别处；确实要替换时先移走 map.sqlite"),
         )
     show = Recorder(reporter(), folder / jobs.PROGRESS)
 
     def approve(question: str, tokens: int, known: bool) -> bool:
         """Let the user decide before tokens are spent."""
         if args.max_tokens is not None and known and tokens > args.max_tokens:
-            show.say(f"预计 {amount(tokens)} token，超过 --max-tokens {amount(args.max_tokens)}")
+            show.say(
+                t("预计 {0} token，超过 --max-tokens {1}", amount(tokens), amount(args.max_tokens))
+            )
             return False
         if args.yes or args.max_tokens is not None:
             return True
@@ -494,28 +518,31 @@ def _build(args: argparse.Namespace, project: Project) -> int:
                 enrich(root, state, config, look, result, root.name, until="cards")
             ).stats
             work = _open_work(seen)
-            hosts = "、".join(
+            hosts = t("、").join(
                 dict.fromkeys(urlsplit(m.base_url).netloc for m in config.models.values())
             )
             if work:
                 private = sum(not d.treatment.send for d in result.documents)
-                but = f"，其中 {private} 份按规则不发送" if private else ""
-                show.say(f"文件内容会发送给 {hosts}{but}")
+                but = t("，其中 {0} 份按规则不发送", private) if private else ""
+                show.say(t("文件内容会发送给 {0}{1}", hosts, but))
                 show.say(
-                    f"第一阶段整理文件，最多约 {amount(work * TOKENS_PER_FILE)} token；"
-                    "选出要细读的材料后，会再报一次总量"
+                    t(
+                        "第一阶段整理文件，最多约 {0} token；选出要细读的材料后，会再报一次总量",
+                        amount(work * TOKENS_PER_FILE),
+                    )
                 )
-                if not approve("开始吗", work * TOKENS_PER_FILE, known=False):
+                if not approve(t("开始吗"), work * TOKENS_PER_FILE, known=False):
                     raise CliError(
-                        "没有开始调用模型，文件已解析并保存",
-                        "同意花费时加 --yes，或用 --max-tokens 设上限；--no-model 只建全文索引",
+                        t("没有开始调用模型，文件已解析并保存"),
+                        t("同意花费时加 --yes，或用 --max-tokens 设上限；--no-model 只建全文索引"),
                         NEEDS_APPROVAL,
                     )
             llm = LLM(config, state)
 
-            def go_on(expected: int) -> bool:
-                show.say(f"细读这些材料预计再用 {amount(expected)} token（粗略估算）")
-                return approve("继续吗", expected, known=True)
+            def go_on(expected: int, reading: bool) -> bool:
+                what = t("细读这些材料") if reading else t("比较还没比过的相近说法")
+                show.say(t("{0}预计再用 {1} token（粗略估算）", what, amount(expected)))
+                return approve(t("继续吗"), expected, known=True)
 
             done = asyncio.run(
                 enrich(
@@ -534,7 +561,7 @@ def _build(args: argparse.Namespace, project: Project) -> int:
             graph, more, lines = done.graph, done.stats, report_lines(done)
             stopped = bool(done.stats.get("stopped"))
         else:
-            show.say("没有使用模型，只建全文索引。运行 deepontology init 可以配置模型")
+            show.say(t("没有使用模型，只建全文索引。运行 deepontology init 可以配置模型"))
         report = pipeline.write_report(result, folder, lines)
         stats = {**pipeline.summary(result), **more}
         (folder / "report.json").write_text(
@@ -547,9 +574,9 @@ def _build(args: argparse.Namespace, project: Project) -> int:
             show.write(state="needs_approval" if stopped else "done", tokens=used)
             if args.json:
                 dump({**stats, "tokens_used": used, "report": str(report), "map": None})
-            say(f"原来的图谱没有改动。报告在 {report}")
+            say(t("原来的图谱没有改动。报告在 {0}", report))
             if stopped:
-                say("细读没有得到同意。加 --yes 或提高 --max-tokens 重新运行，会接着做。")
+                say(t("细读没有得到同意。加 --yes 或提高 --max-tokens 重新运行，会接着做。"))
             return NEEDS_APPROVAL if stopped else 0
         # Segment text is in the map; the graph document stays readable.
         (folder / "graph.json").write_text(
@@ -558,11 +585,11 @@ def _build(args: argparse.Namespace, project: Project) -> int:
             ),
             encoding="utf-8",
         )
-        show.say("正在编译地图")
+        show.say(t("正在编译地图"))
         output.parent.mkdir(parents=True, exist_ok=True)
         compiled = compile_graph(graph, root, output)
         for line in compiled.segment_errors:
-            show.say(f"段落有误：{line}")
+            show.say(t("段落有误：{0}", line))
         vectors = not args.no_vector and add_vectors(output, download=True, note=show.say)
         if not partial:
             state.put(BUILT, json.dumps(_files_of(result.files), ensure_ascii=False))
@@ -575,13 +602,15 @@ def _build(args: argparse.Namespace, project: Project) -> int:
         raise CliError(str(error)) from error
     except KeyboardInterrupt:
         show.write(state="stopped", message="")
-        raise CliError("已中断，完成的部分都已保存", "重新运行同一条命令会接着做", 130) from None
+        raise CliError(
+            t("已中断，完成的部分都已保存"), t("重新运行同一条命令会接着做"), 130
+        ) from None
     except CliError as error:
         waiting = error.code == NEEDS_APPROVAL
         show.write(state="needs_approval" if waiting else "failed", message=str(error))
         raise
     except Exception as error:
-        show.write(state="failed", message=f"{type(error).__name__}：{error}")
+        show.write(state="failed", message=t("{0}：{1}", type(error).__name__, error))
         raise
     finally:
         state.close()
@@ -598,20 +627,26 @@ def _build(args: argparse.Namespace, project: Project) -> int:
     else:
         say()
         say(
-            f"图谱已就绪：{len(graph.nodes):,} 个节点，{len(graph.edges):,} 条关系，"
-            f"{len(graph.sources):,} 份文件"
+            t(
+                "图谱已就绪：{0:,} 个节点，{1:,} 条关系，{2:,} 份文件",
+                len(graph.nodes),
+                len(graph.edges),
+                len(graph.sources),
+            )
         )
-        say(f"  位置　{output}")
-        say(f"  报告　{report}")
+        say(t("  位置　{0}", output))
+        say(t("  报告　{0}", report))
+        if graph.disputes:
+            say(t("  冲突　{0} 处说法对不上，在 ui 的“冲突”页选定以哪条为准", len(graph.disputes)))
         if used:
-            say(f"  用量　{amount(used)} token，{duration(sum(_seconds(more)))}")
+            say(t("  用量　{0} token，{1}", amount(used), duration(sum(_seconds(more)))))
         say()
-        say("接下来：")
-        say("  deepontology ui                    在浏览器里查看")
-        say("  deepontology files                 看每份文件是怎么处理的")
-        say("  deepontology install claude-code   接入 agent（还有 cursor、codex 等）")
+        say(t("接下来："))
+        say(t("  deepontology ui                    在浏览器里查看"))
+        say(t("  deepontology files                 看每份文件是怎么处理的"))
+        say(t("  deepontology install claude-code   接入 agent（还有 cursor、codex 等）"))
     if stopped:
-        say("还没有细读材料，图谱里只有文件和业务域。加 --yes 或提高 --max-tokens 重新运行。")
+        say(t("还没有细读材料，图谱里只有文件和业务域。加 --yes 或提高 --max-tokens 重新运行。"))
         return NEEDS_APPROVAL
     return 0
 
@@ -659,19 +694,19 @@ def _progress_line(p: dict[str, Any]) -> str:
     from .build.progress import amount, duration
 
     names = {
-        "running": "正在构建",
-        "done": "已完成",
-        "failed": "失败",
-        "stopped": "已停止",
-        "needs_approval": "等待同意花费",
+        "running": t("正在构建"),
+        "done": t("已完成"),
+        "failed": t("失败"),
+        "stopped": t("已停止"),
+        "needs_approval": t("等待同意花费"),
     }
     parts = [names.get(p["state"], p["state"])]
     if p["state"] == "running":
         parts += [f"{p['step']} {p['done']}/{p['total']}" if p["total"] else p["step"]]
-        parts += [f"已用 {duration(p['updated'] - p['started'])}"]
+        parts += [t("已用 {0}", duration(p["updated"] - p["started"]))]
     parts += [f"{amount(p['tokens'])} token"] if p["tokens"] else []
     parts += [p["message"]] if p["message"] else []
-    return "，".join(x for x in parts if x)
+    return t("，").join(x for x in parts if x)
 
 
 def status(args: argparse.Namespace) -> int:
@@ -691,7 +726,7 @@ def status(args: argparse.Namespace) -> int:
         if args.json:
             dump({"map": None, "workspace": str(project.root), "build": latest})
         else:
-            print(f"工作区　{project.root}\n还没有图谱\n构建　　{_progress_line(latest)}")
+            print(t("工作区　{0}\n还没有图谱\n构建　　{1}", project.root, _progress_line(latest)))
         return 0 if latest["state"] == "running" else NO_MAP
     m = Map(path)
     g, meta = m.graph, m.meta
@@ -705,6 +740,7 @@ def status(args: argparse.Namespace) -> int:
         "edges": len(g.edges),
         "notes": sum(1 for _ in g.notes()),
         "files": len(g.sources),
+        "conflicts": dict(Counter(d.kind for d in g.disputes)),
         "vectors": meta.get("vector_model"),
     }
     folder = path.parent
@@ -730,26 +766,45 @@ def status(args: argparse.Namespace) -> int:
     if args.json:
         dump(data)
         return 0
-    print(f"工作区　{data['workspace'] or '（未记录）'}")
-    print(f"图谱　　{path}")
-    print(f"编译于　{data['compiled']}")
+    print(t("工作区　{0}", data["workspace"] or t("（未记录）")))
+    print(t("图谱　　{0}", path))
+    print(t("编译于　{0}", data["compiled"]))
     print(
-        f"内容　　{data['nodes']:,} 个节点，{data['edges']:,} 条关系，{data['notes']:,} 条知识，"
-        f"{data['files']:,} 份文件"
+        t(
+            "内容　　{0:,} 个节点，{1:,} 条关系，{2:,} 条知识，{3:,} 份文件",
+            data["nodes"],
+            data["edges"],
+            data["notes"],
+            data["files"],
+        )
     )
-    print(f"检索　　{'关键词 + 语义（' + data['vectors'] + '）' if data['vectors'] else '关键词'}")
+    if g.disputes:
+        n = data["conflicts"]
+        print(
+            t(
+                "冲突　　{0} 处互相矛盾，{1} 处可能有出入，用 deepontology conflicts 或 ui 查看",
+                n.get("conflict", 0),
+                n.get("unclear", 0),
+            )
+        )
+    print(
+        t(
+            "检索　　{0}",
+            t("关键词 + 语义（") + data["vectors"] + t("）") if data["vectors"] else t("关键词"),
+        )
+    )
     if latest and latest["state"] != "done":
-        print(f"构建　　{_progress_line(latest)}")
+        print(t("构建　　{0}", _progress_line(latest)))
     if "changes" in data:
-        names = {"added": "新增", "changed": "修改", "moved": "移动", "removed": "删除"}
-        moved = "，".join(f"{names[k]} {v}" for k, v in data["changes"].items() if v)
-        print(f"文件变化　{moved or '没有'}")
+        names = {"added": t("新增"), "changed": t("修改"), "moved": t("移动"), "removed": t("删除")}
+        moved = t("，").join(f"{names[k]} {v}" for k, v in data["changes"].items() if v)
+        print(t("文件变化　{0}", moved or t("没有")))
         if data["corrections_pending"]:
-            print(f"修正　　{data['corrections_pending']} 条还没生效")
+            print(t("修正　　{0} 条还没生效", data["corrections_pending"]))
         if data["settings_changed"]:
-            print("配置　　建图要求或文件规则改过，还没生效")
+            print(t("配置　　建图要求或文件规则改过，还没生效"))
         if not data["up_to_date"]:
-            print("运行 deepontology build 更新，只处理变化的部分。")
+            print(t("运行 deepontology build 更新，只处理变化的部分。"))
     return 0
 
 
@@ -764,8 +819,11 @@ def _check_model(config: Any) -> list[tuple[str, bool, str]]:
     from .build.llm import LLM, LLMError
     from .build.schemas import Verdicts
 
+    work_in(config.language or interface())
     material = {
-        "待核验": "编号 c1\n结论：金额超过 5 万元需总经理审批\n引句：超过 5 万元的由总经理审批"
+        w("待核验"): w(
+            "编号 c1\n结论：金额超过 5 万元需总经理审批\n引句：超过 5 万元的由总经理审批"
+        )
     }
 
     async def check() -> list[tuple[str, bool, str]]:
@@ -774,9 +832,9 @@ def _check_model(config: Any) -> list[tuple[str, bool, str]]:
             llm = LLM(config.model_copy(update={"models": {"default": model}}))
             try:
                 await llm.run("verify", material, Verdicts)
-                out.append((f"模型 {role}", True, f"{model.model} 可用"))
+                out.append((t("模型 {0}", role), True, t("{0} 可用", model.model)))
             except (ConfigError, LLMError, OpenAIError) as error:
-                out.append((f"模型 {role}", False, f"{model.model}：{error}"))
+                out.append((t("模型 {0}", role), False, t("{0}：{1}", model.model, error)))
         return out
 
     return asyncio.run(check())
@@ -785,7 +843,7 @@ def _check_model(config: Any) -> list[tuple[str, bool, str]]:
 def doctor(args: argparse.Namespace) -> int:
     """Check the installation, the configuration and the model service."""
     from .build.parsers import converter
-    from .embed import DEFAULT_MODEL, missing_files
+    from .embed import default_model, missing_files
 
     rows: list[tuple[str, bool | None, str]] = []
     rows.append(("Python", True, sys.version.split()[0]))
@@ -793,49 +851,53 @@ def doctor(args: argparse.Namespace) -> int:
         import fastembed  # noqa: F401
         import sqlite_vec  # noqa: F401
 
-        ready = not missing_files(DEFAULT_MODEL)
+        ready = not missing_files(default_model())
         rows.append(
             (
-                "语义检索",
+                t("语义检索"),
                 True if ready else None,
-                "已就绪" if ready else "模型会在建图时下载（约 0.1 GB）",
+                t("已就绪") if ready else t("模型会在建图时下载（约 0.1 GB）"),
             )
         )
     except ImportError:
-        rows.append(("语义检索", None, "未安装，可选：pip install 'deepontology[vector]'"))
+        rows.append((t("语义检索"), None, t("未安装，可选：pip install 'deepontology[vector]'")))
     office = converter()
     rows.append(
-        ("LibreOffice", bool(office) or None, office or "未安装，可选：读取 doc、ppt 时需要")
+        ("LibreOffice", bool(office) or None, office or t("未安装，可选：读取 doc、ppt 时需要"))
     )
     project = find_project(Path.cwd())
     path = args.config or (project.config if project and project.config.is_file() else None)
     if path is None:
-        rows.append(("配置", None, "这里还没有配置，运行 deepontology init"))
+        rows.append((t("配置"), None, t("这里还没有配置，运行 deepontology init")))
     else:
         config = _load_config(path)
-        rows.append(("配置", True, str(path)))
+        rows.append((t("配置"), True, str(path)))
         if not config.models:
-            rows.append(("模型", None, "没有配置，只能建全文索引"))
+            rows.append((t("模型"), None, t("没有配置，只能建全文索引")))
         elif args.offline:
             for role, model in config.models.items():
                 source = key_source(model.api_key_env)
-                where = {"env": "来自环境变量", "saved": "已保存", "": "没有，用 auth set 保存"}
+                where = {
+                    "env": t("来自环境变量"),
+                    "saved": t("已保存"),
+                    "": t("没有，用 auth set 保存"),
+                }
                 text = f"{model.api_key_env} {where[source]}"
-                rows.append((f"密钥 {role}", bool(source), text))
+                rows.append((t("密钥 {0}", role), bool(source), text))
         else:
             rows += _check_model(config)
     try:
-        rows.append(("图谱", True, str(find_map())))
+        rows.append((t("图谱"), True, str(find_map())))
     except CliError as error:
-        rows.append(("图谱", None, str(error)))
+        rows.append((t("图谱"), None, str(error)))
     failed = any(ok is False for _, ok, _ in rows)
     if args.json:
         dump(
-            {"ok": not failed, "checks": [{"name": n, "ok": ok, "detail": t} for n, ok, t in rows]}
+            {"ok": not failed, "checks": [{"name": n, "ok": ok, "detail": d} for n, ok, d in rows]}
         )
     else:
         for name, ok, text in rows:
-            print(f"{ {True: '✓', False: '✗', None: '–'}[ok] } {name}：{text}")
+            print(t("{0} {1}：{2}", {True: "✓", False: "✗", None: "–"}[ok], name, text))
     return FAILED if failed else 0
 
 
@@ -848,33 +910,47 @@ LABELS = {
     "drop": "删除节点",
     "wrong": "条目有误",
     "current": "现行版本",
+    "prefer": "以这条为准",
+    "both": "都成立",
 }
 
 
 def describe(entry: Entry) -> str:
     """Write a correction as one line."""
     a = entry.args
+    if entry.kind == "prefer":
+        cut = a.index("")
+        rest = t("；").join(clip(x, 60) for x in a[cut + 1 :])
+        return t(
+            "{0}：{1}（不采用：{2}）",
+            t(LABELS["prefer"]),
+            t("；").join(clip(x, 60) for x in a[:cut]),
+            rest,
+        )
     text = {
-        "merge": lambda: f"“{a[1]}”并入“{a[0]}”",
-        "separate": lambda: f"“{a[0]}”和“{a[1]}”是两回事",
-        "rename": lambda: f"“{a[0]}”改名为“{a[1]}”",
+        "merge": lambda: t("“{0}”并入“{1}”", a[1], a[0]),
+        "separate": lambda: t("“{0}”和“{1}”是两回事", a[0], a[1]),
+        "rename": lambda: t("“{0}”改名为“{1}”", a[0], a[1]),
+        "both": lambda: t("；").join(clip(x, 60) for x in a),
     }.get(entry.kind, lambda: a[0])()
-    return f"{LABELS[entry.kind]}：{text}"
+    return t("{0}：{1}", t(LABELS[entry.kind]), text)
 
 
 def correct(folder: Path, m: Any, kind: str, args: list[str]) -> Entry:
     """Record a correction; IDs of the map are accepted instead of names and texts."""
     if kind not in KINDS:
-        raise CorrectionError(f"没有这种修正：{kind}")
+        raise CorrectionError(t("没有这种修正：{0}", kind))
     values = list(args)
-    if kind == "wrong" and values and values[0] in m.notes:
+    if kind in {"prefer", "both"}:
+        values = _decision(m, kind, values)
+    elif kind == "wrong" and values and values[0] in m.notes:
         values[0] = m.notes[values[0]][1].text
     elif kind == "wrong" and values:
         if not any(note.text == values[0] for _, note in m.notes.values()):
-            raise CorrectionError("图谱里没有这条知识，请传条目 ID 或完整的原文")
+            raise CorrectionError(t("图谱里没有这条知识，请传条目 ID 或完整的原文"))
     elif kind == "current" and values:
         if values[0] not in m.sources:
-            raise CorrectionError(f"图谱里没有这份文件：{values[0]}")
+            raise CorrectionError(t("图谱里没有这份文件：{0}", values[0]))
     else:
         known = {name for n in m.nodes.values() for name in (n.name, *n.aliases)}
         # The new name of a node is free, and a separated name may no longer be a node.
@@ -882,11 +958,61 @@ def correct(folder: Path, m: Any, kind: str, args: list[str]) -> Entry:
         for i, value in enumerate(values):
             values[i] = m.nodes[value].name if value in m.nodes else value
             if i < checked and values[i] not in known:
-                raise CorrectionError(f"图谱里没有这个节点：{value}")
+                raise CorrectionError(t("图谱里没有这个节点：{0}", value))
     all_ = Corrections.load(folder)
     entry = all_.add(kind, *values)
     all_.save(folder)
     return entry
+
+
+def _decision(m: Any, kind: str, ids: list[str]) -> list[str]:
+    """Turn a chosen statement, or a contradiction whose sides all hold, into texts.
+
+    *ids* name a note, or a contradiction and one of its notes.
+    """
+    ident, chosen = ids[0] if ids else "", ids[-1] if ids else ""
+    found = m.disputes.get(ident) or next(iter(m.disputed.get(chosen, [])), None)
+    if found is None:
+        raise CorrectionError(t("没有这处冲突：{0}", ident))
+
+    def texts(notes: list[str]) -> list[str]:
+        return list(dict.fromkeys(m.notes[i][1].text for i in notes))
+
+    if kind == "both":
+        return texts([i for side in found.sides for i in side])
+    side = next((s for s in found.sides if chosen in s), None)
+    if side is None:
+        raise CorrectionError(t("请给出要采用的那条的 ID，用 deepontology conflicts 查看"))
+    hold = texts(side)
+    rest = texts([i for s in found.sides if s is not side for i in s])
+    return [*hold, "", *(x for x in rest if x not in hold)]
+
+
+def conflicts(args: argparse.Namespace) -> int:
+    """List the contradictions that a person still has to decide."""
+    from .store import Map
+    from .views import conflict_lines, conflict_rows
+
+    m = Map(find_map(args.map))
+    try:
+        if args.json:
+            dump(conflict_rows(m))
+            return 0
+        rows = [d for d in m.graph.disputes if args.all or d.kind == "conflict"]
+        for d in rows:
+            print("\n".join(conflict_lines(m, d)) + "\n")
+        other = len(m.graph.disputes) - len(rows)
+        if not m.graph.disputes:
+            print(t("没有待处理的冲突。"))
+        else:
+            say(t("选定一条：deepontology fix prefer 条目ID；都成立：deepontology fix both 冲突ID"))
+        if other:
+            say(t("另有 {0} 处可能有出入，加 --all 查看", other))
+        if m.graph.uncompared:
+            say(t("还有 {0} 组相近说法没有比较，见 limits.conflicts", m.graph.uncompared))
+    finally:
+        m.close()
+    return 0
 
 
 def fix(args: argparse.Namespace) -> int:
@@ -896,7 +1022,7 @@ def fix(args: argparse.Namespace) -> int:
     path = find_map(args.map)
     folder = path.parent
     if not (folder / "state.sqlite").is_file():
-        raise CliError("这份图谱旁边没有构建状态，不能修正", "请在建图的目录里操作", NO_MAP)
+        raise CliError(t("这份图谱旁边没有构建状态，不能修正"), t("请在建图的目录里操作"), NO_MAP)
     try:
         if args.action == "list":
             all_, waiting = Corrections.load(folder).entries(), pending(folder)
@@ -909,26 +1035,28 @@ def fix(args: argparse.Namespace) -> int:
                 )
                 return 0
             for i, e in enumerate(all_, 1):
-                print(f"{i}. {describe(e)}{'（还没生效）' if e in waiting else ''}")
+                print(f"{i}. {describe(e)}{t('（还没生效）') if e in waiting else ''}")
             if not all_:
-                print("还没有修正。")
+                print(t("还没有修正。"))
             return 0
         if args.action == "undo":
             found = Corrections.load(folder)
             entries = found.entries()
             if not 1 <= args.number <= len(entries):
-                raise CliError(f"没有第 {args.number} 条修正", "用 deepontology fix list 查看编号")
+                raise CliError(
+                    t("没有第 {0} 条修正", args.number), t("用 deepontology fix list 查看编号")
+                )
             entry = entries[args.number - 1]
             found.remove(entry)
             found.save(folder)
-            print(f"已撤销　{describe(entry)}")
+            print(t("已撤销　{0}", describe(entry)))
         else:
             m = Map(path)
             try:
-                print(f"已记录　{describe(correct(folder, m, args.action, args.values))}")
+                print(t("已记录　{0}", describe(correct(folder, m, args.action, args.values))))
             finally:
                 m.close()
     except CorrectionError as error:
         raise CliError(str(error)) from error
-    say("运行 deepontology build 后生效。")
+    say(t("运行 deepontology build 后生效。"))
     return 0

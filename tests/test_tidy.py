@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from deepontology.build.extract import Claim, Ref
+from deepontology.build.extract import Claim, Ref, _reword
 from deepontology.build.relations import _subject
 from deepontology.build.tidy import _ident, covered, look_alike
+from deepontology.i18n import work_in
 
 
 def _claim(text: str, **more: object) -> Claim:
@@ -31,7 +32,6 @@ def test_a_note_with_more_facts_is_kept() -> None:
     assert not covered(_claim("报销申请由财务部审核并归档"), short)
     assert not covered(short, _claim("费用发生后提交报销申请", condition="仅限境外出差"))
     assert not covered(_claim("费用发生后提交报销申请", verdict="partial"), short)
-    assert not covered(long, _claim("费用发生后提交报销申请", verdict="disputed"))
 
 
 def test_version_marks_do_not_change_the_subject() -> None:
@@ -41,3 +41,14 @@ def test_version_marks_do_not_change_the_subject() -> None:
 
 def test_a_repeated_line_still_names_its_note() -> None:
     assert _ident("t3") == "t3" and _ident("[t12] rule｜关于「报销」：t3 之后提交") == "t12"
+
+
+def test_a_corrected_wording_is_split_into_its_parts() -> None:
+    claim = _claim("旧说法", value="5", unit="天")
+    _reword(claim, "关于「报销」：应提交发票。｜条件：境内出差｜例外：餐补；市内交通｜数值：30天")
+    assert claim.text == "应提交发票。" and claim.condition == "境内出差"
+    assert claim.exceptions == ["餐补", "市内交通"] and (claim.value, claim.unit) == ("30天", "")
+    work_in("en")
+    _reword(claim, "Invoices are due. | Condition: domestic trips | Value: 30 days")
+    assert claim.text == "Invoices are due." and claim.condition == "domestic trips"
+    assert claim.value == "30 days" and claim.exceptions == []

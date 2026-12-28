@@ -1,0 +1,40 @@
+# Puts the bundled example on GitHub Pages: English at /, Chinese at /zh/.
+name: pages
+on:
+  push:
+    branches: [main]
+    paths: ["src/deepontology/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    # Quiet until GitHub Pages is switched on for the repository.
+    if: github.event.repository.has_pages || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked --no-dev
+      - run: |
+          mkdir -p site/zh
+          uv run --no-sync deepontology demo --lang en --export site/index.html
+          uv run --no-sync deepontology demo --lang zh --export site/zh/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

@@ -20,8 +20,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .i18n import w, work_in
 from .locate import LocatorError, resolve, safe_path
-from .model import Edge, Graph, Node, Note, Segment, Source, normalize
+from .model import Dispute, Edge, Graph, Node, Note, Segment, Source, normalize
 from .text import Tokenizer, estimate_tokens, is_local_name
 
 SCHEMA = """
@@ -76,7 +77,7 @@ class Unit:
         # The passage of a statement helps to find its words, but would blur its meaning.
         text = "" if self.field == "note" else self.text[:400]
         parts = [p for p in (self.name, self.body, text) if p]
-        return "。".join(parts)
+        return w("。").join(parts)
 
 
 def _digest(path: Path) -> str:
@@ -171,13 +172,13 @@ def units(graph: Graph, texts: dict[str, str]) -> list[Unit]:
     """Build the searchable units of a graph, given resolved segment texts."""
     names = {n.id: n.name for n in graph.nodes}
     kind_label = {
-        "entity": "实体",
-        "process": "流程",
-        "metric": "指标",
-        "role": "角色",
-        "event": "事件",
-        "document": "单据",
-        "concept": "概念",
+        "entity": w("实体"),
+        "process": w("流程"),
+        "metric": w("指标"),
+        "role": w("角色"),
+        "event": w("事件"),
+        "document": w("单据"),
+        "concept": w("概念"),
     }
     out: list[Unit] = []
     for n in graph.nodes:
@@ -249,6 +250,7 @@ def units(graph: Graph, texts: dict[str, str]) -> list[Unit]:
 
 def compile_graph(graph: Graph, root: Path | None, output: Path) -> CompileReport:
     """Validate references, resolve segments and write the map to *output*."""
+    work_in(graph.workspace.language)
     tokenizer = Tokenizer()
     tokenizer.add_words(_words(graph))
     report = CompileReport(
@@ -396,6 +398,7 @@ class Map:
         if self.meta.get("format") != FORMAT_VERSION:
             raise ValueError(f"unsupported map format {self.meta.get('format')}")
         self.graph = Graph.model_validate_json(self.meta["graph"])
+        work_in(self.graph.workspace.language)
         stored_root = self.meta.get("root") or ""
         self.root = root if root is not None else (Path(stored_root) if stored_root else None)
         self.tokenizer = Tokenizer()
@@ -418,6 +421,18 @@ class Map:
         for e in g.edges:
             self.out_edges[e.source].append(e)
             self.in_edges[e.target].append(e)
+        self.disputes = {d.id: d for d in g.disputes}
+        self.disputed: dict[str, list[Dispute]] = defaultdict(list)
+        for d in g.disputes:
+            for ident in (i for side in d.sides for i in side):
+                self.disputed[ident].append(d)
+        #: Caveats that only tell about a contradiction.
+        self.remarks: dict[str, Dispute] = {}
+        about = {normalize(d.text): d for d in g.disputes if d.text}
+        for _, note in g.notes():
+            if note.type == "caveat" and note.id not in self.disputed:
+                if found := about.get(normalize(note.text)):
+                    self.remarks[note.id] = found
         self.segment_owners: dict[str, list[str]] = defaultdict(list)
         for n in g.nodes:
             for ref in n.evidence:
@@ -499,13 +514,14 @@ class Map:
         return max((self.binding[f] for f in files), default=0.5)
 
     def kind_of(self, ident: str) -> str | None:
-        """Return node, edge, note, segment or domain for an ID."""
+        """Return node, edge, note, segment, domain or dispute for an ID."""
         for kind, table in (
             ("node", self.nodes),
             ("edge", self.edges),
             ("note", self.notes),
             ("segment", self.segments),
             ("domain", self.domains),
+            ("dispute", self.disputes),
         ):
             if ident in table:
                 return kind

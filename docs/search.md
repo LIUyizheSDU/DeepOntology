@@ -94,7 +94,8 @@ Indexing about 43,000 units in the operations workspace took about 2 minutes wit
 
 | Model | Dimensions | Size | Details |
 | --- | --- | --- | --- |
-| `bge-small-zh` (default) | 512 | About 0.1 GB | BAAI/bge-small-zh-v1.5, ONNX export by Qdrant, Chinese, CPU sufficient |
+| `bge-small-zh` (default for Chinese maps) | 512 | About 0.1 GB | BAAI/bge-small-zh-v1.5, ONNX export by Qdrant, Chinese, CPU sufficient |
+| `bge-small-en` (default for English maps) | 384 | About 0.1 GB | BAAI/bge-small-en-v1.5, ONNX export by Qdrant, English, CPU sufficient |
 | `bge-m3` | 1024 | About 2.3 GB | BAAI/bge-m3, official ONNX, Chinese, English and other languages, better results |
 
 Models run through fastembed (ONNX Runtime, CPU). Files live in `~/.cache/deepontology/models/<model-key>/`. Set `DEEPONTOLOGY_CACHE` to change the cache directory.
@@ -108,7 +109,7 @@ If you cannot reach Hugging Face directly, use these options.
   deepontology models --download bge-m3 \
       --mirror 'https://www.modelscope.cn/models/BAAI/bge-m3/resolve/master/onnx/{file}'
   ```
-- **bge-small-zh**. We could not find the ONNX file fastembed uses on ModelScope. Download it on a machine with access to Hugging Face and copy the entire `models/bge-small-zh/` directory over.
+- **bge-small-zh and bge-small-en**. We could not find the ONNX files fastembed uses on ModelScope. Download the model on a machine with access to Hugging Face and copy its entire directory under `models/` over.
 
 The downloader supports resuming interrupted downloads by writing to a `.part` file first. After downloading, we recommend comparing `sha256sum` with the LFS checksum on the HF page. Both models passed this check on 2026-12-21.
 

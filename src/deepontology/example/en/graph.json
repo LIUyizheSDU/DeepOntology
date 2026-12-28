@@ -1,0 +1,5259 @@
+{
+ "workspace": {
+  "name": "Xingyu Lighting (fictional example)",
+  "summary": "This is an internal business workspace covering procurement, finance, warehouse stock, customer returns, operating metrics and related governance policies. Its material includes policy documents, purchasing and finance data, warehouse records, meeting minutes and support logs.",
+  "language": "en"
+ },
+ "domains": [
+  {
+   "id": "D_96f3ae9b0b",
+   "name": "Procurement and Supplier Management",
+   "summary": "Covers purchasing approval limits, purchase request rules, supplier master data and supplier status."
+  },
+  {
+   "id": "D_41038a0030",
+   "name": "Budgeting and Financial Reporting",
+   "summary": "Covers annual department budgets, approved budget adjustments and monthly budget execution reporting."
+  },
+  {
+   "id": "D_8f26958028",
+   "name": "Payments, Contracts and Travel Expenses",
+   "summary": "Covers recording contract payments, advance and acceptance-based payments, payment approval and scheduling rules, and travel expenses."
+  },
+  {
+   "id": "D_6ea3e332e8",
+   "name": "Warehouse Inventory and Stocktaking",
+   "summary": "Covers safety stock and replenishment rules, stocktaking variances, stock snapshots and stock movements."
+  },
+  {
+   "id": "D_7969ba615d",
+   "name": "Customer Returns and Support",
+   "summary": "Covers return tickets and refunds, customer service scripts and monthly ticket logs."
+  },
+  {
+   "id": "D_5713545c13",
+   "name": "Operating Metrics and Governance",
+   "summary": "Covers definitions of operating metrics used in reports and governance arrangements such as deputies covering absent positions."
+  },
+  {
+   "id": "D_e0face8f67",
+   "name": "Quotation Comparison and Purchasing Guidance",
+   "summary": "Provides instructions for completing the quotation comparison sheet that accompanies a purchase request."
+  }
+ ],
+ "nodes": [
+  {
+   "id": "n_6577125977",
+   "name": "Purchase request",
+   "kind": "document",
+   "domain": "D_96f3ae9b0b",
+   "aliases": [
+    "purchase_requests",
+    "purchase request (purchase_requests)"
+   ],
+   "summary": "Request to buy goods that records the department, supplier, amount, approver and related purchasing details.",
+   "status": "verified",
+   "attributes": [
+    {
+     "name": "purchase request identifier",
+     "type": "id",
+     "column": "request_id",
+     "key": true,
+     "description": "Unique identifier of the purchase request."
+    },
+    {
+     "name": "request date",
+     "type": "date",
+     "column": "requested_on",
+     "description": "Date on which the purchase request was made."
+    },
+    {
+     "name": "requesting department",
+     "type": "enum",
+     "column": "department",
+     "description": "Department that raised the purchase request."
+    },
+    {
+     "name": "department manager name",
+     "column": "department_manager",
+     "description": "Name of the manager associated with the requesting department."
+    },
+    {
+     "name": "supplier identifier",
+     "type": "ref",
+     "column": "supplier_id",
+     "description": "Identifier of the supplier named on the purchase request."
+    },
+    {
+     "name": "purchase category",
+     "type": "enum",
+     "column": "category",
+     "description": "Category of goods or services being requested."
+    },
+    {
+     "name": "tax-inclusive amount",
+     "type": "money",
+     "column": "amount_including_tax",
+     "description": "Monetary amount of the purchase request including tax; the currency is not stated."
+    },
+    {
+     "name": "approval level",
+     "type": "enum",
+     "column": "approved_by",
+     "description": "Approval authority level or role recorded for the purchase request."
+    },
+    {
+     "name": "request status",
+     "type": "enum",
+     "column": "status",
+     "description": "Current status of the purchase request, such as approved or pending."
+    },
+    {
+     "name": "emergency flag",
+     "type": "enum",
+     "column": "emergency",
+     "description": "Whether the purchase request is marked as an emergency purchase, using yes or no."
+    }
+   ],
+   "data": [
+    {
+     "files": [
+      "purchasing/purchase_requests.csv"
+     ],
+     "table": "purchase_requests",
+     "header_row": 1,
+     "rows": 48,
+     "note": "One row represents one purchase request."
+    }
+   ],
+   "notes": [
+    {
+     "id": "r_2f6c032f67",
+     "type": "rule",
+     "text": "Finance Report August 2025: two purchase requests above 30,000 yuan that were approved by the operations director do not comply with the policy in force.",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_ae28a45e9fad54",
+       "role": "rule",
+       "quote": "two purchase requests above 30,000 yuan that were approved by the operations director. This does not comply with the policy in force."
+      }
+     ]
+    },
+    {
+     "id": "r_a7721e0377",
+     "type": "rule",
+     "text": "Before any purchase, the department must fill in a purchase request stating the purpose, the budget item and the expected amount.",
+     "condition": "Before any purchase",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_7cae941d58a907",
+       "role": "rule",
+       "quote": "Before any purchase, the department must fill in a purchase request stating the purpose, the budget item and the expected amount."
+      }
+     ]
+    },
+    {
+     "id": "r_0cbe3d2224",
+     "type": "rule",
+     "text": "A purchase request is first reviewed by the manager of the applicant's department.",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_7cae941d58a907",
+       "role": "rule",
+       "quote": "The purchase request is first reviewed by the manager of the applicant's department."
+      }
+     ]
+    },
+    {
+     "id": "r_22d8477609",
+     "type": "rule",
+     "text": "Finance does not pay for purchases without a purchase request.",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_7cae941d58a907",
+       "role": "rule",
+       "quote": "Finance does not pay for purchases without a purchase request."
+      }
+     ]
+    },
+    {
+     "id": "r_c276a3d8e9",
+     "type": "rule",
+     "text": "Purchasing handles a purchase request within 2 working days.",
+     "value": "2",
+     "unit": "working days",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_7cae941d58a907",
+       "role": "rule",
+       "quote": "Purchasing handles it within 2 working days."
+      }
+     ]
+    },
+    {
+     "id": "c_0eb87d69a5",
+     "type": "caveat",
+     "text": "The approved_by column contains approval authority levels or roles, such as general manager and department manager, rather than named individuals.",
+     "evidence": [
+      {
+       "segment": "s_856ae5eb709b76",
+       "role": "data"
+      }
+     ]
+    },
+    {
+     "id": "c_7222d87df9",
+     "type": "caveat",
+     "text": "The currency of amount_including_tax is not stated.",
+     "evidence": [
+      {
+       "segment": "s_856ae5eb709b76",
+       "role": "data"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "policies/Purchasing Policy 2025 (in force).docx",
+     "role": "rule"
+    },
+    {
+     "path": "finance/Finance Report August 2025.docx"
+    },
+    {
+     "path": "purchasing/How to Fill In the Comparison Sheet.md",
+     "role": "rule"
+    },
+    {
+     "path": "purchasing/purchase_requests.csv",
+     "role": "data"
+    },
+    {
+     "path": "policies/Contract and Payment Policy.md",
+     "role": "rule"
+    },
+    {
+     "path": "purchasing/contracts.csv",
+     "role": "data"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_856ae5eb709b76",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "n_dbee740256",
+   "name": "Supplier",
+   "domain": "D_96f3ae9b0b",
+   "aliases": [
+    "suppliers"
+   ],
+   "summary": "Approved supplier recorded in supplier master data by category, status, approval date and lead time.",
+   "status": "verified",
+   "attributes": [
+    {
+     "name": "Supplier identifier",
+     "type": "id",
+     "column": "supplier_id",
+     "key": true,
+     "description": "Unique identifier of the supplier."
+    },
+    {
+     "name": "Supplier name",
+     "column": "name",
+     "description": "Name of the supplier."
+    },
+    {
+     "name": "Material category",
+     "type": "enum",
+     "column": "category",
+     "description": "Category used to classify the supplier, such as light sources, structural parts or LED drivers."
+    },
+    {
+     "name": "Supplier status",
+     "type": "enum",
+     "column": "status",
+     "description": "Current supplier-list status, such as approved or suspended."
+    },
+    {
+     "name": "Approval date",
+     "type": "date",
+     "column": "approved_on",
+     "description": "Date on which the supplier was approved."
+    },
+    {
+     "name": "Lead time days",
+     "type": "number",
+     "unit": "days",
+     "column": "lead_time_days",
+     "description": "Number of days of lead time recorded for the supplier."
+    }
+   ],
+   "data": [
+    {
+     "files": [
+      "purchasing/suppliers.csv"
+     ],
+     "table": "suppliers",
+     "header_row": 1,
+     "rows": 7,
+     "note": "One row represents one supplier in the supplier master list."
+    }
+   ],
+   "notes": [
+    {
+     "id": "c_4e144a81b1",
+     "type": "caveat",
+     "text": "The status column contains suspended as well as approved, so the table includes suppliers that are not approved.",
+     "evidence": [
+      {
+       "segment": "s_a6f81a151ee9fe",
+       "role": "data"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "purchasing/suppliers.csv",
+     "role": "data"
+    },
+    {
+     "path": "policies/Contract and Payment Policy.md",
+     "role": "rule"
+    },
+    {
+     "path": "policies/Purchasing Policy 2025 (in force).docx",
+     "role": "rule"
+    },
+    {
+     "path": "purchasing/contracts.csv",
+     "role": "data"
+    },
+    {
+     "path": "purchasing/purchase_requests.csv",
+     "role": "data"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_a6f81a151ee9fe",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "n_bbe6785e52",
+   "name": "Quotation",
+   "kind": "document",
+   "domain": "D_96f3ae9b0b",
+   "aliases": [
+    "quotations"
+   ],
+   "summary": "Supplier price offer required by purchase amount under purchasing rules.",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_0d2838e4a3",
+     "type": "rule",
+     "text": "Purchases expected to exceed 20,000 yuan require quotations from at least three suppliers, and the comparison sheet must be kept.",
+     "condition": "purchase expected to exceed 20,000 yuan",
+     "value": "at least 3",
+     "unit": "suppliers",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_f2a8c5008cbd32",
+       "role": "rule",
+       "quote": "Purchases expected to exceed 20,000 yuan require quotations from at least three suppliers, and the comparison sheet must be kept."
+      }
+     ]
+    },
+    {
+     "id": "r_b79f3c272d",
+     "type": "rule",
+     "text": "For a sole supplier, the operations director must explain the reason in writing.",
+     "condition": "sole supplier",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_f2a8c5008cbd32",
+       "role": "rule",
+       "quote": "For a sole supplier, the operations director must explain the reason in writing."
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "policies/Purchasing Policy 2024.docx",
+     "role": "rule"
+    },
+    {
+     "path": "policies/Purchasing Policy 2025 (in force).docx",
+     "role": "rule"
+    },
+    {
+     "path": "finance/Finance Report August 2025.docx"
+    },
+    {
+     "path": "purchasing/How to Fill In the Comparison Sheet.md",
+     "role": "rule"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_f2a8c5008cbd32",
+     "role": "defines",
+     "quote": "Purchases expected to exceed 20,000 yuan require quotations from at least three suppliers, and the comparison sheet must be kept."
+    }
+   ]
+  },
+  {
+   "id": "n_6578b424a2",
+   "name": "Purchasing approval limits",
+   "kind": "concept",
+   "domain": "D_e0face8f67",
+   "aliases": [
+    "Approval limits"
+   ],
+   "summary": "The thresholds that determine which approval level a purchase requires.",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "c_663e79da69",
+     "type": "caveat",
+     "text": "The files differ on approval thresholds and approvers for purchases: 'Purchasing Policy (2025 edition)' sets three tiers, with the General manager approving amounts of 30,000 yuan or more and the Department manager approving amounts below 10,000 yuan, while 'Purchasing Policy (2024 edition)' sets two tiers, with the General manager approving a single purchase of 50,000 yuan or more and the Department manager approving a single purchase below 50,000 yuan.",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_7d7368a687eb97",
+       "role": "rule",
+       "quote": "10,000 yuan to below 30,000 yuan | Operations director | 2 working days"
+      },
+      {
+       "segment": "s_08f1aaaf06fbf4",
+       "role": "rule",
+       "quote": "A single purchase of 50,000 yuan or more is approved by the general manager."
+      },
+      {
+       "segment": "s_7d7368a687eb97",
+       "role": "rule",
+       "quote": "30,000 yuan or more | General manager | 3 working days"
+      },
+      {
+       "segment": "s_08f1aaaf06fbf4",
+       "role": "rule",
+       "quote": "A single purchase below 50,000 yuan is approved by the department manager."
+      },
+      {
+       "segment": "s_7d7368a687eb97",
+       "role": "rule",
+       "quote": "Below 10,000 yuan | Department manager | 1 working day"
+      }
+     ]
+    },
+    {
+     "id": "r_b79cb2a3cf",
+     "type": "rule",
+     "text": "Purchase request approval: amount including tax from 10,000 yuan to below 30,000 yuan is approved by the operations director within 2 working days.",
+     "condition": "amount including tax 10,000 yuan to below 30,000 yuan",
+     "value": "2",
+     "unit": "working days",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_7d7368a687eb97",
+       "role": "rule",
+       "quote": "10,000 yuan to below 30,000 yuan | Operations director | 2 working days"
+      }
+     ]
+    },
+    {
+     "id": "r_5d88583cb0",
+     "type": "rule",
+     "text": "Purchase request approval: amount including tax of 30,000 yuan or more is approved by the General manager within 3 working days.",
+     "condition": "amount including tax 30,000 yuan or more",
+     "value": "3",
+     "unit": "working days",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_7d7368a687eb97",
+       "role": "rule",
+       "quote": "30,000 yuan or more | General manager | 3 working days"
+      }
+     ]
+    },
+    {
+     "id": "r_d732a7cf95",
+     "type": "rule",
+     "text": "Purchase request approval: amount including tax below 10,000 yuan is approved by the department manager within 1 working day.",
+     "condition": "amount including tax below 10,000 yuan",
+     "value": "1",
+     "unit": "working day",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_7d7368a687eb97",
+       "role": "rule",
+       "quote": "Below 10,000 yuan | Department manager | 1 working day"
+      }
+     ]
+    },
+    {
+     "id": "r_98e24fb325",
+     "type": "rule",
+     "text": "Several purchase requests to the same supplier within 30 days are added up and must not be split to avoid approval.",
+     "condition": "several purchase requests to the same supplier within 30 days",
+     "value": "30",
+     "unit": "days",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_7d7368a687eb97",
+       "role": "rule",
+       "quote": "Several requests to the same supplier within 30 days are added up. They must not be split to avoid approval."
+      }
+     ]
+    },
+    {
+     "id": "r_aaeb815cd6",
+     "type": "rule",
+     "text": "Purchasing approval limits: a single purchase of 50,000 yuan or more is approved by the general manager.",
+     "condition": "single purchase of 50,000 yuan or more",
+     "value": "50,000",
+     "unit": "yuan",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_08f1aaaf06fbf4",
+       "role": "rule",
+       "quote": "A single purchase of 50,000 yuan or more is approved by the general manager."
+      }
+     ]
+    },
+    {
+     "id": "r_54cc1a7076",
+     "type": "rule",
+     "text": "Purchasing approval limits: a single purchase below 50,000 yuan is approved by the department manager.",
+     "condition": "single purchase below 50,000 yuan",
+     "value": "50,000",
+     "unit": "yuan",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_08f1aaaf06fbf4",
+       "role": "rule",
+       "quote": "A single purchase below 50,000 yuan is approved by the department manager."
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "policies/Purchasing Policy 2025 (in force).docx",
+     "role": "rule"
+    },
+    {
+     "path": "policies/Purchasing Policy 2024.docx",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_dab9c51c81",
+   "name": "Emergency purchase",
+   "kind": "process",
+   "domain": "D_96f3ae9b0b",
+   "aliases": [
+    "Emergency purchases"
+   ],
+   "summary": "Purchase handled under shortened paperwork deadlines in an emergency.",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_10409a95e7",
+     "type": "rule",
+     "text": "Emergency purchases: goods needed because of a production stop or a safety incident may be bought first and documented later; the purchase request and approval must be completed within 5 working days.",
+     "condition": "Goods are needed because of a production stop or a safety incident",
+     "value": "5",
+     "unit": "working days",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_743123b7f35439",
+       "role": "rule",
+       "quote": "Goods needed because of a production stop or a safety incident may be bought first and documented later. The purchase request and approval must be completed within 5 working days."
+      },
+      {
+       "segment": "s_743123b7f35439",
+       "role": "rule",
+       "quote": "Goods needed because of a production stop or a safety incident may be bought first and documented later."
+      }
+     ]
+    },
+    {
+     "id": "r_0ef11ae4d4",
+     "type": "rule",
+     "text": "Emergency purchase paperwork: from 1 July 2025, the deadline for completing it is shortened from 5 working days to 3 working days.",
+     "condition": "From 1 July 2025",
+     "value": "3",
+     "unit": "working days",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_f6d12d1c40afd9",
+       "role": "rule",
+       "quote": "From 1 July 2025, the deadline for completing it is shortened from 5 working days to 3 working days."
+      }
+     ]
+    },
+    {
+     "id": "c_93ce28811e",
+     "type": "caveat",
+     "text": "Emergency purchase paperwork deadline: the shortened 3-working-day deadline will be written into the policy at its next revision.",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_f6d12d1c40afd9",
+       "role": "rule",
+       "quote": "This will be written into the policy at its next revision."
+      },
+      {
+       "segment": "s_f6d12d1c40afd9",
+       "role": "rule",
+       "quote": "2. The paperwork for emergency purchases takes too long. **From 1 July 2025, the deadline for completing it is shortened from 5 working days to 3 working days.** This will be written into the policy at its next revision."
+      }
+     ]
+    },
+    {
+     "id": "r_607ee0198c",
+     "type": "rule",
+     "text": "For an emergency purchase, the purchase request and approval must be completed within 5 working days.",
+     "condition": "emergency purchase",
+     "value": "5",
+     "unit": "working days",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_743123b7f35439",
+       "role": "rule",
+       "quote": "The purchase request and approval must be completed within 5 working days."
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "policies/Purchasing Policy 2025 (in force).docx",
+     "role": "rule"
+    },
+    {
+     "path": "meetings/2025-06-18 Operations Meeting.md"
+    },
+    {
+     "path": "meetings/2025-09-10 Operations Meeting.md"
+    },
+    {
+     "path": "purchasing/purchase_requests.csv",
+     "role": "data"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_743123b7f35439",
+     "quote": "Goods needed because of a production stop or a safety incident may be bought first and documented later. The purchase request and approval must be completed within 5 working days."
+    }
+   ]
+  },
+  {
+   "id": "n_6ea4d10bdd",
+   "name": "Supplier status",
+   "kind": "concept",
+   "domain": "D_96f3ae9b0b",
+   "aliases": [
+    "Supplier list status"
+   ],
+   "summary": "Status of a supplier in the supplier list, including approved or suspended states.",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_4d26d32998",
+     "type": "rule",
+     "text": "No new orders may be placed with a supplier whose status is \"suspended\" until it is reinstated.",
+     "condition": "supplier status is \"suspended\" until it is reinstated",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_effc0087efcc0f",
+       "role": "rule",
+       "quote": "No new orders may be placed with a supplier whose status is \"suspended\" until it is reinstated."
+      }
+     ]
+    },
+    {
+     "id": "r_e7d9fd3f12",
+     "type": "rule",
+     "text": "Purchases may only be made from suppliers whose status in the supplier list is \"approved\".",
+     "condition": "supplier status in the supplier list is \"approved\"",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_effc0087efcc0f",
+       "role": "rule",
+       "quote": "Purchases may only be made from suppliers whose status in the supplier list is \"approved\"."
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "policies/Purchasing Policy 2025 (in force).docx",
+     "role": "rule"
+    },
+    {
+     "path": "purchasing/suppliers.csv",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "n_21473210ff",
+   "name": "Operations director",
+   "kind": "role",
+   "domain": "D_96f3ae9b0b",
+   "summary": "Position with approval authority for emergency purchases and supplier-related matters.",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_f21b76e19c",
+     "type": "rule",
+     "text": "Operations director approvals: during Gu Nian's leave from 8 to 17 October, Lin Zhiyuan takes over the approvals of the operations director.",
+     "condition": "Gu Nian is on leave from 8 to 17 October",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_8e46a90c4554e6",
+       "role": "rule",
+       "quote": "Gu Nian is on leave from 8 to 17 October. During this time Lin Zhiyuan takes over the approvals of the operations director."
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "purchasing/Suspension Notice Beichen Drivers.md"
+    },
+    {
+     "path": "finance/Finance Report August 2025.docx"
+    },
+    {
+     "path": "meetings/2025-09-10 Operations Meeting.md"
+    },
+    {
+     "path": "meetings/Positions and Deputies.md"
+    },
+    {
+     "path": "policies/Purchasing Policy 2025 (in force).docx",
+     "role": "rule"
+    },
+    {
+     "path": "policies/Returns and Exchanges Procedure.md",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_594c1778da",
+   "name": "Supplier suspension",
+   "kind": "event",
+   "domain": "D_96f3ae9b0b",
+   "summary": "Event in which a supplier is suspended after failed sampling inspections.",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_9a54047b11",
+     "type": "rule",
+     "text": "To resume cooperation after the Beichen Drivers supplier suspension, the supplier must pass a re-inspection by Ruian Testing (S006) and be approved by the operations director.",
+     "condition": "to resume cooperation",
+     "value": "pass a re-inspection by Ruian Testing (S006) and be approved by the operations director",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_1bbde4a73a31ab",
+       "role": "rule",
+       "quote": "To resume cooperation, the supplier must pass a re-inspection by Ruian Testing (S006) and be approved by the operations director."
+      }
+     ]
+    },
+    {
+     "id": "r_7a025c23c8",
+     "type": "rule",
+     "text": "During the Beichen Drivers supplier suspension, signed contracts are carried out under their original terms.",
+     "condition": "during the suspension",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_1bbde4a73a31ab",
+       "role": "rule",
+       "quote": "Signed contracts are carried out under their original terms"
+      }
+     ]
+    },
+    {
+     "id": "r_8e872e180f",
+     "type": "rule",
+     "text": "During the Beichen Drivers supplier suspension, LED drivers are supplied by Lihe Drivers (S007) instead.",
+     "condition": "during the suspension",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_1bbde4a73a31ab",
+       "role": "rule",
+       "quote": "LED drivers are supplied by Lihe Drivers (S007) instead."
+      }
+     ]
+    },
+    {
+     "id": "r_65ede5b621",
+     "type": "rule",
+     "text": "During the Beichen Drivers supplier suspension, all deliveries are fully inspected.",
+     "condition": "during the suspension",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_1bbde4a73a31ab",
+       "role": "rule",
+       "quote": "all deliveries are fully inspected"
+      }
+     ]
+    },
+    {
+     "id": "r_57ca40b2ee",
+     "type": "rule",
+     "text": "During the Beichen Drivers supplier suspension, no new orders may be placed.",
+     "condition": "during the suspension",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_1bbde4a73a31ab",
+       "role": "rule",
+       "quote": "No new orders may be placed during the suspension."
+      }
+     ]
+    },
+    {
+     "id": "r_f22b9e3dbb",
+     "type": "rule",
+     "text": "Purchases from Beichen Drivers are suspended from 15 July 2025.",
+     "value": "15 July 2025",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_1bbde4a73a31ab",
+       "role": "rule",
+       "quote": "Cooperation is suspended from 15 July 2025."
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "purchasing/Suspension Notice Beichen Drivers.md"
+    }
+   ]
+  },
+  {
+   "id": "n_4209c45680",
+   "name": "Re-inspection",
+   "kind": "process",
+   "domain": "D_96f3ae9b0b",
+   "summary": "Process of repeating inspection after a supplier fails sampling inspections.",
+   "relevance": "support",
+   "status": "verified",
+   "files": [
+    {
+     "path": "purchasing/Suspension Notice Beichen Drivers.md"
+    }
+   ]
+  },
+  {
+   "id": "n_c487f5b075",
+   "name": "Quotation comparison sheet",
+   "kind": "document",
+   "domain": "D_e0face8f67",
+   "aliases": [
+    "Comparison sheet"
+   ],
+   "summary": "The sheet accompanying a purchase request on which supplier quotations are compared.",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "p_21fbce6441",
+     "type": "procedure",
+     "text": "Quotation comparison sheet preparation in purchasing: convert all three quotations to unit prices including tax before comparing them, and show freight in a separate row.",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_c6ad12bd8fb780",
+       "role": "rule",
+       "quote": "Convert all three quotations to unit prices including tax before comparing them. Show freight in a separate row."
+      }
+     ]
+    },
+    {
+     "id": "p_8b31209d85",
+     "type": "procedure",
+     "text": "Quotation comparison sheet filing in purchasing: file the comparison sheet together with the purchase request; the file name starts with the request number.",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_c6ad12bd8fb780",
+       "role": "rule",
+       "quote": "File the comparison sheet together with the purchase request. The file name starts with the request number."
+      }
+     ]
+    },
+    {
+     "id": "r_31cd9e3aaa",
+     "type": "rule",
+     "text": "Quotation comparison sheet in purchasing: if a quotation is valid for less than 15 days, state this in the remarks.",
+     "condition": "A quotation is valid for less than 15 days",
+     "value": "less than 15",
+     "unit": "days",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_c6ad12bd8fb780",
+       "role": "rule",
+       "quote": "If a quotation is valid for less than 15 days, say so in the remarks."
+      }
+     ]
+    },
+    {
+     "id": "r_bbf65210de",
+     "type": "rule",
+     "text": "Quotation comparison sheet in purchasing: if the chosen quotation is not the lowest, the reason must be stated.",
+     "condition": "The chosen quotation is not the lowest",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_c6ad12bd8fb780",
+       "role": "rule",
+       "quote": "If the chosen quotation is not the lowest, the reason must be stated."
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "purchasing/How to Fill In the Comparison Sheet.md",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_7621bad492",
+   "name": "amount_including_tax",
+   "kind": "concept",
+   "domain": "D_96f3ae9b0b",
+   "aliases": [
+    "amount including tax"
+   ],
+   "summary": "Tax-inclusive monetary amount recorded for a purchase request or quotation.",
+   "relevance": "support",
+   "status": "verified",
+   "files": [
+    {
+     "path": "policies/Purchasing Policy 2025 (in force).docx",
+     "role": "rule"
+    },
+    {
+     "path": "purchasing/purchase_requests.csv",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "n_dccd46f5cf",
+   "name": "lead_time_days",
+   "kind": "concept",
+   "domain": "D_96f3ae9b0b",
+   "aliases": [
+    "lead time days",
+    "lead time"
+   ],
+   "summary": "Number of days of lead time recorded for a supplier.",
+   "relevance": "support",
+   "status": "verified",
+   "files": [
+    {
+     "path": "meetings/2025-09-10 Operations Meeting.md"
+    },
+    {
+     "path": "purchasing/suppliers.csv",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "n_089609c78f",
+   "name": "Annual budget",
+   "kind": "document",
+   "domain": "D_41038a0030",
+   "aliases": [
+    "department budget"
+   ],
+   "summary": "The department budget for 2025, including approved budget adjustments.",
+   "status": "verified",
+   "attributes": [
+    {
+     "name": "Department",
+     "column": "Department",
+     "key": true,
+     "description": "Department whose annual budget item is recorded."
+    },
+    {
+     "name": "Budget item",
+     "column": "Budget item",
+     "key": true,
+     "description": "Category of expense being budgeted for the department."
+    },
+    {
+     "name": "Annual budget",
+     "type": "number",
+     "unit": "10,000 yuan",
+     "column": "Annual budget (10,000 yuan)",
+     "description": "Budgeted annual amount for the budget item, expressed in units of 10,000 yuan."
+    },
+    {
+     "name": "Responsible",
+     "column": "Responsible",
+     "description": "Name of the person responsible for the budget item."
+    }
+   ],
+   "data": [
+    {
+     "files": [
+      "finance/Annual Budget 2025.xlsx"
+     ],
+     "table": "Budget by department",
+     "header_row": 1,
+     "rows": 4,
+     "note": "One row is one budget item within a department's 2025 annual budget."
+    }
+   ],
+   "notes": [
+    {
+     "id": "d_de099f1e56",
+     "type": "definition",
+     "text": "In the Annual budget file, amounts are in units of 10,000 yuan; purchase requests, contracts and payments are in yuan.",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_ad4fc05f11ec02",
+       "role": "defines",
+       "quote": "Amounts in this file are in units of 10,000 yuan. Purchase requests, contracts and payments are in yuan."
+      }
+     ]
+    },
+    {
+     "id": "c_04045377b3",
+     "type": "caveat",
+     "text": "The annual budget values are expressed in 10,000 yuan, as stated in the column name; the cell values are not in yuan.",
+     "evidence": [
+      {
+       "segment": "s_1fbf6ffb1d969f",
+       "role": "data"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "finance/Annual Budget 2025.xlsx",
+     "role": "data"
+    },
+    {
+     "path": "finance/Finance Report August 2025.docx"
+    },
+    {
+     "path": "policies/Definitions of Operating Metrics.md",
+     "role": "rule"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_1fbf6ffb1d969f",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "n_b2c35536fd",
+   "name": "Budget adjustment",
+   "domain": "D_41038a0030",
+   "aliases": [
+    "budget adjustments",
+    "approved budget adjustment"
+   ],
+   "summary": "An approved change to the annual department budget.",
+   "status": "verified",
+   "attributes": [
+    {
+     "name": "Adjustment date",
+     "type": "date",
+     "column": "Date",
+     "key": true,
+     "description": "Date on which the budget adjustment was recorded."
+    },
+    {
+     "name": "Department",
+     "column": "Department",
+     "key": true,
+     "description": "Department whose annual budget is adjusted."
+    },
+    {
+     "name": "Adjustment amount",
+     "type": "number",
+     "unit": "10,000 yuan",
+     "column": "Adjustment (10,000 yuan)",
+     "description": "Signed amount of the approved budget adjustment, expressed in 10,000 yuan."
+    },
+    {
+     "name": "Reason",
+     "column": "Reason",
+     "description": "Explanation for the approved budget adjustment."
+    },
+    {
+     "name": "Approver",
+     "column": "Approved by",
+     "description": "Name of the person who approved the budget adjustment."
+    }
+   ],
+   "data": [
+    {
+     "files": [
+      "finance/Annual Budget 2025.xlsx"
+     ],
+     "table": "Adjustments",
+     "header_row": 1,
+     "rows": 2,
+     "note": "One row represents one approved adjustment to a department's 2025 annual budget, with its date, reason and approver."
+    }
+   ],
+   "notes": [
+    {
+     "id": "p_30a4dd07a4",
+     "type": "procedure",
+     "text": "Budget adjustments are recorded in the sheet \"Adjustments\".",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_ad4fc05f11ec02",
+       "role": "rule",
+       "quote": "They are recorded in the sheet \"Adjustments\"."
+      }
+     ]
+    },
+    {
+     "id": "c_6fb86334b4",
+     "type": "caveat",
+     "text": "Adjustment (10,000 yuan) contains both positive and negative values; the meaning of the sign is not explained.",
+     "evidence": [
+      {
+       "segment": "s_dd7384c71c4225",
+       "role": "data"
+      }
+     ]
+    },
+    {
+     "id": "c_554da7ec6f",
+     "type": "caveat",
+     "text": "Approved by has the single value Lin Zhiyuan across all rows; no other approver is recorded.",
+     "evidence": [
+      {
+       "segment": "s_dd7384c71c4225",
+       "role": "data"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "finance/Annual Budget 2025.xlsx",
+     "role": "data"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_dd7384c71c4225",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "n_a3f9997e46",
+   "name": "General manager",
+   "kind": "role",
+   "domain": "D_41038a0030",
+   "summary": "The position that approves budget increases at a higher approval level.",
+   "status": "verified",
+   "files": [
+    {
+     "path": "finance/Annual Budget 2025.xlsx",
+     "role": "data"
+    },
+    {
+     "path": "finance/Finance Report August 2025.docx"
+    },
+    {
+     "path": "policies/Purchasing Policy 2024.docx",
+     "role": "rule"
+    },
+    {
+     "path": "meetings/2025-06-18 Operations Meeting.md"
+    },
+    {
+     "path": "meetings/Positions and Deputies.md"
+    },
+    {
+     "path": "policies/Contract and Payment Policy.md",
+     "role": "rule"
+    },
+    {
+     "path": "policies/Purchasing Policy 2025 (in force).docx",
+     "role": "rule"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_7d7368a687eb97",
+     "quote": "30,000 yuan or more | General manager | 3 working days"
+    },
+    {
+     "segment": "s_08f1aaaf06fbf4",
+     "quote": "A single purchase of 50,000 yuan or more is approved by the general manager."
+    }
+   ]
+  },
+  {
+   "id": "n_3b92498505",
+   "name": "Material",
+   "domain": "D_6ea3e332e8",
+   "aliases": [
+    "material_id"
+   ],
+   "summary": "Item tracked in warehouse inventory and referenced by stock movements and stocktaking counts.",
+   "attributes": [
+    {
+     "name": "material identifier",
+     "type": "id",
+     "column": "material_id",
+     "key": true,
+     "description": "Identifier of the material tracked in warehouse inventory."
+    },
+    {
+     "name": "material name",
+     "column": "material",
+     "description": "Name of the material."
+    },
+    {
+     "name": "main supplier identifier",
+     "type": "ref",
+     "column": "main_supplier",
+     "description": "Identifier of the material's main supplier."
+    },
+    {
+     "name": "book stock quantity",
+     "type": "number",
+     "unit": "units",
+     "column": "book_stock",
+     "description": "Quantity of the material recorded as book stock."
+    },
+    {
+     "name": "reserved quantity",
+     "type": "number",
+     "unit": "units",
+     "column": "reserved",
+     "description": "Quantity of the material that is reserved."
+    },
+    {
+     "name": "quantity awaiting inspection",
+     "type": "number",
+     "unit": "units",
+     "column": "awaiting_inspection",
+     "description": "Quantity of the material that is awaiting inspection."
+    }
+   ],
+   "data": [
+    {
+     "files": [
+      "warehouse/stock_2025-09.csv"
+     ],
+     "table": "stock_2025-09",
+     "header_row": 1,
+     "rows": 6,
+     "note": "One row per material in the September 2025 monthly stock snapshot."
+    }
+   ],
+   "files": [
+    {
+     "path": "warehouse/stock_2025-09.csv",
+     "role": "data"
+    },
+    {
+     "path": "warehouse/stock_movements_2025Q3.csv",
+     "role": "data"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_c9f72873382f6c",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "n_916caed857",
+   "name": "Warehouse",
+   "domain": "D_6ea3e332e8",
+   "summary": "Physical storage location where stock is held and stocktaking is performed.",
+   "status": "verified",
+   "files": [
+    {
+     "path": "README.md"
+    },
+    {
+     "path": "policies/Inventory Rules.md",
+     "role": "rule"
+    },
+    {
+     "path": "policies/Returns and Exchanges Procedure.md",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_a6bf8a2bff",
+   "name": "Safety stock",
+   "domain": "D_6ea3e332e8",
+   "summary": "Warehouse stock buffer set under inventory rules to trigger replenishment.",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "m_299c1acbec",
+     "type": "metric",
+     "text": "Warehouse inventory safety stock calculation: safety stock = average daily outbound quantity of the last 90 days × purchasing lead time (days) × 1.2.",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_709b9733246cec",
+       "role": "defines",
+       "quote": "Safety stock = average daily outbound quantity of the last 90 days × purchasing lead time (days) × 1.2."
+      }
+     ]
+    },
+    {
+     "id": "m_fa9b594d35",
+     "type": "metric",
+     "text": "Safety stock = average daily outbound quantity of the last 90 days × purchasing lead time (days) × 1.2.",
+     "value": "average daily outbound quantity of the last 90 days × purchasing lead time (days) × 1.2",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_709b9733246cec",
+       "role": "defines",
+       "quote": "Safety stock = average daily outbound quantity of the last 90 days × purchasing lead time (days) × 1.2."
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "meetings/2025-09-10 Operations Meeting.md"
+    },
+    {
+     "path": "policies/Inventory Rules.md",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_696b9e19ec",
+   "name": "Replenishment request",
+   "kind": "document",
+   "domain": "D_6ea3e332e8",
+   "summary": "Request to replenish material stock when safety stock rules indicate a need.",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_f5d20db8e8",
+     "type": "rule",
+     "text": "Warehouse replenishment request: when available stock falls below the safety stock, the warehouse submits a replenishment request on the same day.",
+     "condition": "Available stock falls below the safety stock",
+     "value": "same day",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_709b9733246cec",
+       "role": "rule",
+       "quote": "When available stock falls below the safety stock, the warehouse submits a replenishment request on the same day."
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "meetings/2025-09-10 Operations Meeting.md"
+    },
+    {
+     "path": "policies/Inventory Rules.md",
+     "role": "rule"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_709b9733246cec",
+     "quote": "When available stock falls below the safety stock, the warehouse submits a replenishment request on the same day."
+    }
+   ]
+  },
+  {
+   "id": "n_11326022fb",
+   "name": "Stock movement",
+   "domain": "D_6ea3e332e8",
+   "aliases": [
+    "movement_id"
+   ],
+   "summary": "Log of inbound and outbound units per material.",
+   "attributes": [
+    {
+     "name": "Stock movement identifier",
+     "type": "id",
+     "column": "movement_id",
+     "key": true,
+     "description": "Unique identifier of the stock movement log entry."
+    },
+    {
+     "name": "Movement date",
+     "type": "date",
+     "column": "date",
+     "description": "Date on which the stock movement was recorded."
+    },
+    {
+     "name": "Material identifier",
+     "type": "ref",
+     "column": "material_id",
+     "description": "Identifier of the material moved."
+    },
+    {
+     "name": "Movement direction",
+     "type": "enum",
+     "column": "direction",
+     "description": "Whether the units came in or went out: in or out."
+    },
+    {
+     "name": "Quantity moved",
+     "type": "number",
+     "unit": "units",
+     "column": "quantity",
+     "description": "Number of units involved in the movement, positive for both in and out directions."
+    }
+   ],
+   "data": [
+    {
+     "files": [
+      "warehouse/stock_movements_2025Q3.csv"
+     ],
+     "table": "stock_movements_2025Q3",
+     "header_row": 1,
+     "rows": 84,
+     "note": "One row represents a single stock movement entry for one material on one date, recording whether units came in or went out and how many."
+    }
+   ],
+   "notes": [
+    {
+     "id": "c_96be36d025",
+     "type": "caveat",
+     "text": "quantity is positive for both in and out rows; the direction column states whether units came in or went out.",
+     "evidence": [
+      {
+       "segment": "s_54b18509ab338d",
+       "role": "data"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "warehouse/stock_movements_2025Q3.csv",
+     "role": "data"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_54b18509ab338d",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "n_f23255ea42",
+   "name": "Stocktaking",
+   "kind": "process",
+   "domain": "D_6ea3e332e8",
+   "aliases": [
+    "stocktake"
+   ],
+   "summary": "Counting of stock against book stock to identify variances.",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_0787711e0e",
+     "type": "rule",
+     "text": "Warehouse stocktaking: for materials whose variance exceeds 1%, the warehouse supervisor must explain the reason in writing within 3 working days.",
+     "condition": "The variance of a material exceeds 1%",
+     "value": "3",
+     "unit": "working days",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_709b9733246cec",
+       "role": "rule",
+       "quote": "For materials whose variance exceeds 1%, the warehouse supervisor must explain the reason in writing within 3 working days."
+      }
+     ]
+    },
+    {
+     "id": "m_9d597918ce",
+     "type": "metric",
+     "text": "Warehouse stocktaking variance: variance = |counted quantity − book quantity| ÷ book quantity.",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_709b9733246cec",
+       "role": "defines",
+       "quote": "Variance = |counted quantity − book quantity| ÷ book quantity."
+      }
+     ]
+    },
+    {
+     "id": "r_3a4d783d03",
+     "type": "rule",
+     "text": "In warehouse stocktaking, packing losses are recorded every day from September onwards.",
+     "condition": "from September",
+     "value": "every day",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_c410983b373313",
+       "role": "rule",
+       "quote": "Action: from September, packing losses are recorded every day."
+      }
+     ]
+    },
+    {
+     "id": "r_9cd6d8af5b",
+     "type": "rule",
+     "text": "Warehouse stocktaking: stock is counted on the last working day of every month.",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_709b9733246cec",
+       "role": "rule",
+       "quote": "Stock is counted on the last working day of every month."
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "meetings/2025-09-10 Operations Meeting.md"
+    },
+    {
+     "path": "policies/Inventory Rules.md",
+     "role": "rule"
+    },
+    {
+     "path": "warehouse/August Stocktaking Variances.md"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_709b9733246cec",
+     "quote": "Stock is counted on the last working day of every month."
+    }
+   ]
+  },
+  {
+   "id": "n_335fca2abf",
+   "name": "Stock variance",
+   "domain": "D_6ea3e332e8",
+   "aliases": [
+    "stocktaking variance"
+   ],
+   "summary": "Difference between book stock and counted quantity identified during stocktaking.",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_b5d64dae79",
+     "type": "rule",
+     "text": "For stocktaking, the warehouse supervisor must explain in writing the reason for a material's variance within 3 working days when the variance exceeds 1%.",
+     "condition": "variance exceeds 1%",
+     "value": "3",
+     "unit": "working days",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_709b9733246cec",
+       "role": "rule",
+       "quote": "For materials whose variance exceeds 1%, the warehouse supervisor must explain the reason in writing within 3 working days."
+      }
+     ]
+    },
+    {
+     "id": "m_ffdc4f25c5",
+     "type": "metric",
+     "text": "Stock variance = |counted quantity − book quantity| ÷ book quantity.",
+     "value": "|counted quantity − book quantity| ÷ book quantity",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_709b9733246cec",
+       "role": "defines",
+       "quote": "Variance = |counted quantity − book quantity| ÷ book quantity."
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "policies/Inventory Rules.md",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_bd2f85cb18",
+   "name": "Available stock",
+   "domain": "D_6ea3e332e8",
+   "summary": "Quantity of stock currently available for use or allocation in the warehouse.",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "d_6dafe4505d",
+     "type": "definition",
+     "text": "Warehouse inventory: available stock = book stock − reserved quantity, and it does not include goods awaiting inspection or defective goods.",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_709b9733246cec",
+       "role": "defines",
+       "quote": "Available stock = book stock − reserved quantity. It does not include goods awaiting inspection or defective goods."
+      }
+     ]
+    },
+    {
+     "id": "d_5645d7d354",
+     "type": "definition",
+     "text": "Available stock = book stock − reserved quantity.",
+     "value": "book stock − reserved quantity",
+     "exceptions": [
+      "goods awaiting inspection",
+      "defective goods"
+     ],
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_709b9733246cec",
+       "role": "defines",
+       "quote": "Available stock = book stock − reserved quantity. It does not include goods awaiting inspection or defective goods."
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "meetings/2025-09-10 Operations Meeting.md"
+    },
+    {
+     "path": "policies/Inventory Rules.md",
+     "role": "rule"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_709b9733246cec",
+     "role": "defines",
+     "quote": "Available stock = book stock − reserved quantity. It does not include goods awaiting inspection or defective goods."
+    }
+   ]
+  },
+  {
+   "id": "n_cc15e18981",
+   "name": "Warehouse supervisor",
+   "kind": "role",
+   "domain": "D_6ea3e332e8",
+   "summary": "Position responsible for warehouse safety stock, replenishment and stocktaking.",
+   "status": "verified",
+   "files": [
+    {
+     "path": "policies/Inventory Rules.md",
+     "role": "rule"
+    },
+    {
+     "path": "meetings/Positions and Deputies.md"
+    }
+   ]
+  },
+  {
+   "id": "n_f8ce29d4a8",
+   "name": "Return ticket",
+   "domain": "D_7969ba615d",
+   "aliases": [
+    "ticket",
+    "tickets"
+   ],
+   "summary": "A customer service ticket used to process a return or exchange under the applicable return or warranty conditions.",
+   "status": "verified",
+   "attributes": [
+    {
+     "name": "ticket identifier",
+     "type": "id",
+     "column": "ticket_id",
+     "key": true,
+     "description": "Unique identifier of the customer service ticket."
+    },
+    {
+     "name": "ticket receipt timestamp",
+     "type": "datetime",
+     "column": "received_at",
+     "description": "Date and time when the customer service ticket was received."
+    },
+    {
+     "name": "order identifier",
+     "type": "id",
+     "column": "order_id",
+     "description": "Identifier of the order linked to the ticket."
+    },
+    {
+     "name": "ticket type",
+     "type": "enum",
+     "column": "type",
+     "description": "Category of the customer service issue, such as installation question, return without reason, quality problem or damaged in transit."
+    },
+    {
+     "name": "material identifier",
+     "type": "ref",
+     "column": "material_id",
+     "description": "Identifier of the material referenced by the ticket; empty when no material is recorded."
+    },
+    {
+     "name": "ticket resolution status",
+     "type": "enum",
+     "column": "status",
+     "description": "Current processing status of the ticket: resolved, withdrawn or open."
+    },
+    {
+     "name": "ticket resolution timestamp",
+     "type": "datetime",
+     "column": "resolved_at",
+     "description": "Date and time when the ticket was resolved; empty values are not explained."
+    },
+    {
+     "name": "refund amount",
+     "type": "money",
+     "column": "refund_amount",
+     "description": "Refund amount associated with the ticket; the currency is not stated."
+    }
+   ],
+   "data": [
+    {
+     "files": [
+      "support/tickets_2025-08.csv"
+     ],
+     "table": "tickets_2025-08",
+     "header_row": 1,
+     "rows": 60,
+     "note": "One row represents one customer service ticket for an order."
+    }
+   ],
+   "notes": [
+    {
+     "id": "c_1fdc7e0c12",
+     "type": "caveat",
+     "text": "'Returns and Exchanges Procedure' allows goods that can still be sold to be returned without a reason within 7 days of delivery, while 'FAQ and scripts' allows goods that can still be sold to be returned without a reason within 10 days of delivery.",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_5cbd2fcdb27dae",
+       "role": "rule",
+       "quote": "Goods can be returned without a reason within 7 days of delivery if they can still be sold."
+      },
+      {
+       "segment": "s_7c52f2e18feed3",
+       "role": "rule",
+       "quote": "Goods can be returned without a reason within 10 days of delivery, as long as they can still be sold."
+      }
+     ]
+    },
+    {
+     "id": "p_aa55f7ab59",
+     "type": "procedure",
+     "text": "Returns and Exchanges Procedure: customer support opens a ticket and checks the order number and the purchase date; goods can be returned without a reason within 7 days of delivery if they can still be sold, and goods with a quality problem can be exchanged within 15 days of delivery; a refund below 500 yuan is approved by the support supervisor and a refund of 500 yuan or more by the operations director; the warehouse inspects returned goods within 2 working days of receiving them and records the result in the ticket; once the goods pass inspection, the refund is paid to the original payment method within 3 working days.",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_5cbd2fcdb27dae",
+       "role": "rule",
+       "quote": "1. Customer support opens a ticket and checks the order number and the purchase date."
+      },
+      {
+       "segment": "s_5cbd2fcdb27dae",
+       "role": "rule",
+       "quote": "2. Goods can be returned without a reason within 7 days of delivery if they can still be sold. Goods with a quality problem can be exchanged within 15 days of delivery."
+      },
+      {
+       "segment": "s_5cbd2fcdb27dae",
+       "role": "rule",
+       "quote": "3. A refund below 500 yuan is approved by the support supervisor. A refund of 500 yuan or more is approved by the operations director."
+      },
+      {
+       "segment": "s_5cbd2fcdb27dae",
+       "role": "rule",
+       "quote": "4. The warehouse inspects returned goods within 2 working days of receiving them and records the result in the ticket."
+      },
+      {
+       "segment": "s_5cbd2fcdb27dae",
+       "role": "rule",
+       "quote": "5. Once the goods pass inspection, the refund is paid to the original payment method within 3 working days."
+      }
+     ]
+    },
+    {
+     "id": "r_85768fe0be",
+     "type": "rule",
+     "text": "Return ticket: goods can be returned without a reason within 7 days of delivery if they can still be sold.",
+     "condition": "goods can still be sold",
+     "value": "7",
+     "unit": "days",
+     "status": "disputed",
+     "evidence": [
+      {
+       "segment": "s_5cbd2fcdb27dae",
+       "role": "rule",
+       "quote": "Goods can be returned without a reason within 7 days of delivery if they can still be sold."
+      }
+     ]
+    },
+    {
+     "id": "r_c70ade5ccb",
+     "type": "rule",
+     "text": "Return ticket: goods with a quality problem can be exchanged within 15 days of delivery.",
+     "condition": "goods with a quality problem",
+     "value": "15",
+     "unit": "days",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_5cbd2fcdb27dae",
+       "role": "rule",
+       "quote": "Goods with a quality problem can be exchanged within 15 days of delivery."
+      }
+     ]
+    },
+    {
+     "id": "c_f4a6508408",
+     "type": "caveat",
+     "text": "Return ticket: lamps that have been installed cannot be returned without a reason.",
+     "exceptions": [
+      "quality problems"
+     ],
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_5cbd2fcdb27dae",
+       "role": "rule",
+       "quote": "Lamps that have been installed cannot be returned without a reason. This does not apply to quality problems."
+      }
+     ]
+    },
+    {
+     "id": "c_22a8f926e2",
+     "type": "caveat",
+     "text": "refund_amount has a value of 0; the meaning of 0 is not explained.",
+     "evidence": [
+      {
+       "segment": "s_9c82490056e3ab",
+       "role": "data"
+      }
+     ]
+    },
+    {
+     "id": "c_ae291302d6",
+     "type": "caveat",
+     "text": "refund_amount does not state a currency.",
+     "evidence": [
+      {
+       "segment": "s_9c82490056e3ab",
+       "role": "data"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "policies/Returns and Exchanges Procedure.md",
+     "role": "rule"
+    },
+    {
+     "path": "support/tickets_2025-08.csv",
+     "role": "data"
+    },
+    {
+     "path": "policies/Definitions of Operating Metrics.md",
+     "role": "rule"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_9c82490056e3ab",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "n_da8fc3f582",
+   "name": "Refund approval",
+   "kind": "process",
+   "domain": "D_7969ba615d",
+   "summary": "The approval step for refunds on return tickets that involves the support supervisor.",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_0365d23139",
+     "type": "rule",
+     "text": "Refund approval: a refund of 500 yuan or more is approved by the operations director.",
+     "condition": "refund of 500 yuan or more",
+     "value": "500 or more",
+     "unit": "yuan",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_5cbd2fcdb27dae",
+       "role": "rule",
+       "quote": "A refund of 500 yuan or more is approved by the operations director."
+      }
+     ]
+    },
+    {
+     "id": "r_ec45939251",
+     "type": "rule",
+     "text": "Refund approval: a refund below 500 yuan is approved by the support supervisor.",
+     "condition": "refund below 500 yuan",
+     "value": "below 500",
+     "unit": "yuan",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_5cbd2fcdb27dae",
+       "role": "rule",
+       "quote": "A refund below 500 yuan is approved by the support supervisor."
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "policies/Returns and Exchanges Procedure.md",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_89982394bc",
+   "name": "Refund",
+   "domain": "D_7969ba615d",
+   "summary": "The refund associated with a return ticket and processed through refund approval.",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_bf2481e9ca",
+     "type": "rule",
+     "text": "Refund for a customer return: once the goods pass inspection, the refund is paid to the original payment method within 3 working days.",
+     "condition": "goods have passed inspection",
+     "value": "3",
+     "unit": "working days",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_5cbd2fcdb27dae",
+       "role": "rule",
+       "quote": "Once the goods pass inspection, the refund is paid to the original payment method within 3 working days."
+      },
+      {
+       "segment": "s_7c52f2e18feed3",
+       "role": "rule",
+       "quote": "It is paid to the original payment method within 3 working days after the goods pass inspection."
+      }
+     ]
+    },
+    {
+     "id": "c_bf066ee658",
+     "type": "caveat",
+     "text": "FAQ and scripts on refunds for customer returns: do not promise that the refund arrives on the same day.",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_7c52f2e18feed3",
+       "role": "rule",
+       "quote": "Do not promise that it arrives on the same day."
+      }
+     ]
+    },
+    {
+     "id": "c_9b6a966610",
+     "type": "caveat",
+     "text": "Refund: do not promise that the refund arrives on the same day.",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_7c52f2e18feed3",
+       "role": "rule",
+       "quote": "Do not promise that it arrives on the same day."
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "support/FAQ and Scripts.md"
+    },
+    {
+     "path": "support/tickets_2025-08.csv",
+     "role": "data"
+    },
+    {
+     "path": "policies/Returns and Exchanges Procedure.md",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_b0dd4341de",
+   "name": "Original payment method",
+   "kind": "concept",
+   "domain": "D_7969ba615d",
+   "summary": "The payment method originally used by the customer for the order connected to a return.",
+   "relevance": "support",
+   "status": "verified",
+   "files": [
+    {
+     "path": "policies/Returns and Exchanges Procedure.md",
+     "role": "rule"
+    },
+    {
+     "path": "support/FAQ and Scripts.md"
+    }
+   ]
+  },
+  {
+   "id": "n_b7dc1b8b43",
+   "name": "Warehouse inspection",
+   "kind": "process",
+   "domain": "D_7969ba615d",
+   "summary": "The warehouse inspection step associated with returned goods.",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_27d9d3d9de",
+     "type": "rule",
+     "text": "Warehouse inspection: the warehouse inspects returned goods within 2 working days of receiving them and records the result in the ticket.",
+     "condition": "of receiving returned goods",
+     "value": "2",
+     "unit": "working days",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_5cbd2fcdb27dae",
+       "role": "rule",
+       "quote": "The warehouse inspects returned goods within 2 working days of receiving them and records the result in the ticket."
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "policies/Returns and Exchanges Procedure.md",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_fd8950a6d8",
+   "name": "Quality problem",
+   "kind": "concept",
+   "domain": "D_7969ba615d",
+   "summary": "A quality issue that can be recorded as the reason or context for a return.",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_73b10d8e0b",
+     "type": "rule",
+     "text": "FAQ and scripts for a lamp that does not light up: the 12 W model produced between May and June 2025 has a higher failure rate, so a replacement is sent at once without asking the customer to return it for testing.",
+     "condition": "12 W model produced between May and June 2025; lamp does not light up",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_7c52f2e18feed3",
+       "role": "rule",
+       "quote": "The 12 W model produced between May and June 2025 has a higher failure rate: send a replacement at once, without asking the customer to return it for testing."
+      }
+     ]
+    },
+    {
+     "id": "p_68b081ca2d",
+     "type": "procedure",
+     "text": "FAQ and scripts for a lamp that does not light up: first ask the customer to check the power supply and the switch, then replace the LED driver.",
+     "condition": "lamp does not light up",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_7c52f2e18feed3",
+       "role": "rule",
+       "quote": "First ask the customer to check the power supply and the switch, then replace the LED driver."
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "support/tickets_2025-08.csv",
+     "role": "data"
+    },
+    {
+     "path": "policies/Returns and Exchanges Procedure.md",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_af8cfcf9f8",
+   "name": "Return policy",
+   "kind": "concept",
+   "domain": "D_7969ba615d",
+   "summary": "The policy governing whether and how a return or exchange is handled.",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "c_9c5b11e4b2",
+     "type": "caveat",
+     "text": "'Returns and Exchanges Procedure' allows goods that can still be sold to be returned without a reason within 7 days of delivery, while 'FAQ and scripts' allows goods that can still be sold to be returned without a reason within 10 days of delivery.",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_5cbd2fcdb27dae",
+       "role": "rule",
+       "quote": "Goods can be returned without a reason within 7 days of delivery if they can still be sold."
+      },
+      {
+       "segment": "s_7c52f2e18feed3",
+       "role": "rule",
+       "quote": "Goods can be returned without a reason within 10 days of delivery, as long as they can still be sold."
+      }
+     ]
+    },
+    {
+     "id": "r_db8bc3c64d",
+     "type": "rule",
+     "text": "Return policy: after a lamp has been installed, it can be returned only with a quality problem, not without a reason.",
+     "condition": "lamp has been installed",
+     "exceptions": [
+      "with a quality problem"
+     ],
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_7c52f2e18feed3",
+       "role": "rule",
+       "quote": "Can a lamp be returned after it has been installed?** Not without a reason. With a quality problem, yes."
+      }
+     ]
+    },
+    {
+     "id": "r_6cb75e31f3",
+     "type": "rule",
+     "text": "Return policy: goods can be returned without a reason within 10 days of delivery, as long as they can still be sold.",
+     "condition": "goods can still be sold",
+     "value": "10",
+     "unit": "days",
+     "status": "disputed",
+     "evidence": [
+      {
+       "segment": "s_7c52f2e18feed3",
+       "role": "rule",
+       "quote": "Goods can be returned without a reason within 10 days of delivery, as long as they can still be sold."
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "support/FAQ and Scripts.md"
+    }
+   ]
+  },
+  {
+   "id": "n_9054f71a20",
+   "name": "Finance",
+   "kind": "role",
+   "domain": "D_5713545c13",
+   "summary": "The finance role or function referred to in the operating metrics and governance material.",
+   "relevance": "support",
+   "status": "verified",
+   "files": [
+    {
+     "path": "README.md"
+    },
+    {
+     "path": "meetings/Positions and Deputies.md"
+    },
+    {
+     "path": "policies/Purchasing Policy 2025 (in force).docx",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_96047019a0",
+   "name": "Single purchase",
+   "kind": "concept",
+   "domain": "D_e0face8f67",
+   "summary": "A purchase treated as a single transaction in the purchasing process.",
+   "relevance": "support",
+   "files": [
+    {
+     "path": "policies/Purchasing Policy 2024.docx",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_ac0244917e",
+   "name": "Written contract",
+   "kind": "document",
+   "domain": "D_e0face8f67",
+   "summary": "A contract between the buyer and supplier that is recorded in writing.",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "p_e7c6695ee3",
+     "type": "procedure",
+     "text": "Written contract signing: after review by Legal, the contract is signed by the general manager or by a person the general manager has authorised in writing.",
+     "exceptions": [
+      "a person the general manager has authorised in writing may sign instead of the general manager"
+     ],
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_0fca98dd0178cf",
+       "role": "rule",
+       "quote": "After review by Legal, the contract is signed by the general manager or by a person the general manager has authorised in writing."
+      }
+     ]
+    },
+    {
+     "id": "r_dea7fdb7b6",
+     "type": "rule",
+     "text": "Purchases of 10,000 yuan or more require a written contract.",
+     "condition": "purchases of 10,000 yuan or more",
+     "value": "10,000",
+     "unit": "yuan",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_0fca98dd0178cf",
+       "role": "rule",
+       "quote": "Purchases of 10,000 yuan or more require a written contract."
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "policies/Contract and Payment Policy.md",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_a5128e138a",
+   "name": "Quality deposit",
+   "kind": "concept",
+   "domain": "D_e0face8f67",
+   "summary": "A deposit held to secure quality-related obligations in a purchase or contract.",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_b717905d38",
+     "type": "rule",
+     "text": "Quality deposit under the Contract and Payment Policy payment schedule: the remaining 5% of the contract amount is a quality deposit and is paid when the warranty period ends.",
+     "condition": "when the warranty period ends",
+     "value": "5",
+     "unit": "% of the contract amount",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_0fca98dd0178cf",
+       "role": "rule",
+       "quote": "The remaining 5% is a quality deposit and is paid when the warranty period ends."
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "policies/Contract and Payment Policy.md",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_0e34db4968",
+   "name": "Three-way document check",
+   "kind": "process",
+   "domain": "D_e0face8f67",
+   "summary": "A verification process that checks matching purchase, receipt and invoice documents.",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_d183053ca5",
+     "type": "rule",
+     "text": "Three-way document check before payment: Finance checks the purchase request, the acceptance report and the invoice, and payment is made only if the supplier, quantity and amount agree in all three documents.",
+     "condition": "supplier, quantity and amount agree in all three documents",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_0fca98dd0178cf",
+       "role": "rule",
+       "quote": "Before paying, Finance checks three documents: the purchase request, the acceptance report and the invoice."
+      },
+      {
+       "segment": "s_0fca98dd0178cf",
+       "role": "rule",
+       "quote": "Payment is made only if the supplier, quantity and amount agree in all three."
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "policies/Contract and Payment Policy.md",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_fc9c68a7d4",
+   "name": "Customer support",
+   "kind": "role",
+   "domain": "D_7969ba615d",
+   "summary": "The support role that opens a return ticket and checks the order number and purchase date.",
+   "relevance": "support",
+   "status": "verified",
+   "files": [
+    {
+     "path": "policies/Returns and Exchanges Procedure.md",
+     "role": "rule"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_5cbd2fcdb27dae",
+     "role": "defines",
+     "quote": "1. Customer support opens a ticket and checks the order number and the purchase date."
+    }
+   ]
+  },
+  {
+   "id": "n_3539ade9db",
+   "name": "Contract and Payment Policy",
+   "kind": "document",
+   "domain": "D_e0face8f67",
+   "summary": "The official Contract and Payment Policy that sets the contract, payment checking and payment schedule rules Finance and purchasing staff must follow.",
+   "relevance": "support",
+   "status": "verified",
+   "attributes": [
+    {
+     "name": "in force since",
+     "type": "date",
+     "values": [
+      "1 January 2025"
+     ],
+     "description": "Date from which the policy is in force"
+    }
+   ],
+   "notes": [
+    {
+     "id": "r_05713c4f5c",
+     "type": "rule",
+     "text": "Contract and Payment Policy late payment: if a payment is late for reasons on our side, the responsible department must explain it at the monthly meeting.",
+     "condition": "a payment is late for reasons on our side",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_0fca98dd0178cf",
+       "role": "rule",
+       "quote": "If a payment is late for reasons on our side, the responsible department must explain it at the monthly meeting."
+      }
+     ]
+    },
+    {
+     "id": "r_3a8799377d",
+     "type": "rule",
+     "text": "Contract and Payment Policy payment schedule: up to 95% of the contract amount is paid within 30 days after acceptance and receipt of the invoice.",
+     "condition": "after acceptance and receipt of the invoice",
+     "value": "up to 95",
+     "unit": "% of the contract amount; paid within 30 days",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_0fca98dd0178cf",
+       "role": "rule",
+       "quote": "Up to 95% is paid within 30 days after acceptance and receipt of the invoice."
+      }
+     ]
+    },
+    {
+     "id": "r_b40ef1200a",
+     "type": "rule",
+     "text": "Contract and Payment Policy payment schedule: the advance payment must not exceed 30% of the contract amount.",
+     "value": "not exceed 30",
+     "unit": "% of the contract amount",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_0fca98dd0178cf",
+       "role": "rule",
+       "quote": "The advance payment must not exceed 30% of the contract amount."
+      }
+     ]
+    },
+    {
+     "id": "r_4b7c0ba56a",
+     "type": "rule",
+     "text": "Contract and Payment Policy is in force since 1 January 2025.",
+     "value": "1 January 2025",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_0fca98dd0178cf",
+       "role": "rule",
+       "quote": "In force since 1 January 2025."
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "policies/Contract and Payment Policy.md",
+     "role": "rule"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_0fca98dd0178cf",
+     "quote": "Contract and Payment Policy"
+    },
+    {
+     "segment": "s_0fca98dd0178cf",
+     "role": "data",
+     "quote": "In force since 1 January 2025."
+    }
+   ]
+  },
+  {
+   "id": "n_888cc2287b",
+   "name": "Legal",
+   "kind": "role",
+   "domain": "D_e0face8f67",
+   "summary": "The legal function that reviews a written contract before it is signed under the Contract and Payment Policy.",
+   "relevance": "support",
+   "status": "verified",
+   "files": [
+    {
+     "path": "policies/Contract and Payment Policy.md",
+     "role": "rule"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_0fca98dd0178cf",
+     "quote": "After review by Legal"
+    }
+   ]
+  },
+  {
+   "id": "n_63d5f68b2b",
+   "name": "Purchasing Policy (2025 edition)",
+   "kind": "document",
+   "domain": "D_96f3ae9b0b",
+   "aliases": [
+    "Purchasing Policy 2025",
+    "Purchasing Policy 2025 (in force)"
+   ],
+   "summary": "The 2025 edition of the company's purchasing policy, document number XY-CG-2025, in force from 1 March 2025.",
+   "relevance": "support",
+   "status": "verified",
+   "attributes": [
+    {
+     "name": "Document number",
+     "values": [
+      "XY-CG-2025"
+     ],
+     "description": "Official document number of the policy"
+    },
+    {
+     "name": "In force since",
+     "type": "date",
+     "values": [
+      "2025-03-01"
+     ],
+     "description": "Date on which the policy came into force"
+    }
+   ],
+   "notes": [
+    {
+     "id": "r_eafb7cd411",
+     "type": "rule",
+     "text": "Purchasing Policy 2025 purchase request approval: a purchase request with amount including tax from 10,000 yuan to below 30,000 yuan is approved by the Operations director within 2 working days.",
+     "condition": "amount including tax from 10,000 yuan to below 30,000 yuan",
+     "value": "Operations director, 2 working days",
+     "unit": "working days",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_7d7368a687eb97",
+       "role": "rule",
+       "quote": "10,000 yuan to below 30,000 yuan | Operations director | 2 working days"
+      }
+     ]
+    },
+    {
+     "id": "r_997905d315",
+     "type": "rule",
+     "text": "Purchasing Policy 2025 purchase request approval: a purchase request with amount including tax of 30,000 yuan or more is approved by the General manager within 3 working days.",
+     "condition": "amount including tax of 30,000 yuan or more",
+     "value": "General manager, 3 working days",
+     "unit": "working days",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_7d7368a687eb97",
+       "role": "rule",
+       "quote": "30,000 yuan or more | General manager | 3 working days"
+      }
+     ]
+    },
+    {
+     "id": "r_1860679af9",
+     "type": "rule",
+     "text": "Purchasing Policy 2025 purchase request approval: a purchase request with amount including tax below 10,000 yuan is approved by the Department manager within 1 working day.",
+     "condition": "amount including tax below 10,000 yuan",
+     "value": "Department manager, 1 working day",
+     "unit": "working day",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_7d7368a687eb97",
+       "role": "rule",
+       "quote": "Below 10,000 yuan | Department manager | 1 working day"
+      }
+     ]
+    },
+    {
+     "id": "r_3f16befae5",
+     "type": "rule",
+     "text": "Purchasing Policy 2025 purchase request approval: several purchase requests to the same supplier within 30 days are added up and must not be split to avoid approval.",
+     "condition": "several requests to the same supplier within 30 days",
+     "value": "30 days",
+     "unit": "days",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_7d7368a687eb97",
+       "role": "rule",
+       "quote": "Several requests to the same supplier within 30 days are added up. They must not be split to avoid approval."
+      }
+     ]
+    },
+    {
+     "id": "r_5add1896b8",
+     "type": "rule",
+     "text": "Purchasing Policy 2025 quotations: purchases expected to exceed 20,000 yuan require quotations from at least three suppliers, and the comparison sheet must be kept.",
+     "condition": "purchase expected to exceed 20,000 yuan",
+     "value": "at least three suppliers",
+     "unit": "suppliers",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_f2a8c5008cbd32",
+       "role": "rule",
+       "quote": "Purchases expected to exceed 20,000 yuan require quotations from at least three suppliers, and the comparison sheet must be kept."
+      }
+     ]
+    },
+    {
+     "id": "r_216f560a6e",
+     "type": "rule",
+     "text": "Purchasing Policy (2025 edition) (document number XY-CG-2025) is in force since 1 March 2025; the Purchasing Policy (2024 edition) is repealed on the same date.",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_b9db70bb59bb7c",
+       "role": "rule",
+       "quote": "Document number: XY-CG-2025. In force since 1 March 2025. The Purchasing Policy (2024 edition) is repealed on the same date."
+      }
+     ]
+    },
+    {
+     "id": "r_9dcd84b4f3",
+     "type": "rule",
+     "text": "Purchasing Policy 2025 quotations, sole supplier: the Operations director must explain the reason in writing.",
+     "condition": "sole supplier",
+     "value": "written explanation by Operations director",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_f2a8c5008cbd32",
+       "role": "rule",
+       "quote": "For a sole supplier, the operations director must explain the reason in writing."
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "finance/Finance Report August 2025.docx"
+    },
+    {
+     "path": "policies/Purchasing Policy 2025 (in force).docx",
+     "role": "rule"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_b9db70bb59bb7c",
+     "role": "defines",
+     "quote": "Document number: XY-CG-2025. In force since 1 March 2025."
+    },
+    {
+     "segment": "s_7d7368a687eb97",
+     "quote": "Chapter 2 Approval limits"
+    },
+    {
+     "segment": "s_f2a8c5008cbd32",
+     "quote": "Chapter 3 Quotations"
+    }
+   ]
+  },
+  {
+   "id": "n_1db87840fb",
+   "name": "Travel Expense Standard",
+   "kind": "document",
+   "domain": "D_41038a0030",
+   "summary": "The Travel Expense Standard is the policy that sets reimbursement limits and allowed ticket classes for travel expenses.",
+   "relevance": "support",
+   "status": "verified",
+   "attributes": [
+    {
+     "name": "in force since",
+     "type": "date",
+     "values": [
+      "2025-01-01"
+     ],
+     "description": "Date from which the Travel Expense Standard applies."
+    }
+   ],
+   "notes": [
+    {
+     "id": "r_cb8f1e95b0",
+     "type": "rule",
+     "text": "Travel Expense Standard hotel limit and meal allowance for Beijing, Shanghai, Guangzhou and Shenzhen: hotel limit 500 yuan per night and meal allowance 100 yuan per day.",
+     "condition": "Beijing, Shanghai, Guangzhou, Shenzhen",
+     "value": "hotel limit 500 yuan per night; meal allowance 100 yuan per day",
+     "unit": "yuan",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_835b55c21dc885",
+       "role": "rule",
+       "quote": "Beijing, Shanghai, Guangzhou, Shenzhen | 500 | 100"
+      }
+     ]
+    },
+    {
+     "id": "r_51580f1bdc",
+     "type": "rule",
+     "text": "Travel Expense Standard hotel limit and meal allowance for provincial capitals: hotel limit 380 yuan per night and meal allowance 80 yuan per day.",
+     "condition": "Provincial capitals",
+     "value": "hotel limit 380 yuan per night; meal allowance 80 yuan per day",
+     "unit": "yuan",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_835b55c21dc885",
+       "role": "rule",
+       "quote": "Provincial capitals | 380 | 80"
+      }
+     ]
+    },
+    {
+     "id": "r_829853c31a",
+     "type": "rule",
+     "text": "Travel Expense Standard hotel limit and meal allowance for other cities: hotel limit 300 yuan per night and meal allowance 80 yuan per day.",
+     "condition": "Other cities",
+     "value": "hotel limit 300 yuan per night; meal allowance 80 yuan per day",
+     "unit": "yuan",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_835b55c21dc885",
+       "role": "rule",
+       "quote": "Other cities | 300 | 80"
+      }
+     ]
+    },
+    {
+     "id": "r_ece926cfbb",
+     "type": "rule",
+     "text": "Travel Expense Standard: claims must be submitted within 10 working days after the trip ends; claims are no longer accepted after 30 days.",
+     "value": "within 10 working days after the trip ends; no longer accepted after 30 days",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_835b55c21dc885",
+       "role": "rule",
+       "quote": "Claims must be submitted within 10 working days after the trip ends. Claims are no longer accepted after 30 days."
+      }
+     ]
+    },
+    {
+     "id": "r_917a3b7223",
+     "type": "rule",
+     "text": "Travel Expense Standard: a full-fare ticket bought less than 3 days in advance must be explained by the department manager.",
+     "condition": "full-fare ticket bought less than 3 days in advance",
+     "value": "must be explained by the department manager",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_835b55c21dc885",
+       "role": "rule",
+       "quote": "A full-fare ticket bought less than 3 days in advance must be explained by the department manager."
+      }
+     ]
+    },
+    {
+     "id": "r_05a0632c4e",
+     "type": "rule",
+     "text": "Travel Expense Standard: second class on high-speed trains and economy class on flights can be reimbursed.",
+     "value": "second class on high-speed trains; economy class on flights",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_835b55c21dc885",
+       "role": "rule",
+       "quote": "Second class on high-speed trains and economy class on flights can be reimbursed."
+      }
+     ]
+    },
+    {
+     "id": "r_69ca53e4e6",
+     "type": "rule",
+     "text": "Travel Expense Standard is in force since 1 January 2025.",
+     "value": "1 January 2025",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_835b55c21dc885",
+       "role": "rule",
+       "quote": "In force since 1 January 2025."
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "policies/Travel Expense Standard.md",
+     "role": "rule"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_835b55c21dc885",
+     "role": "defines",
+     "quote": "Travel Expense Standard"
+    },
+    {
+     "segment": "s_835b55c21dc885",
+     "role": "rule",
+     "quote": "In force since 1 January 2025."
+    }
+   ]
+  },
+  {
+   "id": "n_1ad2dff9c5",
+   "name": "Travel expense claim",
+   "kind": "process",
+   "domain": "D_41038a0030",
+   "summary": "A travel expense claim is a claim for reimbursement of travel expenses under the Travel Expense Standard.",
+   "relevance": "support",
+   "status": "verified",
+   "attributes": [
+    {
+     "name": "claim identifier",
+     "type": "id",
+     "column": "claim_id",
+     "key": true,
+     "description": "Unique identifier for the travel expense claim."
+    },
+    {
+     "name": "employee name",
+     "column": "name",
+     "description": "Name of the employee who submitted the travel claim."
+    },
+    {
+     "name": "employee department",
+     "column": "department",
+     "description": "Department of the employee associated with the claim."
+    },
+    {
+     "name": "trip city",
+     "column": "city",
+     "description": "City associated with the travel claim, shown in the sample as the trip destination."
+    },
+    {
+     "name": "number of nights",
+     "type": "number",
+     "unit": "nights",
+     "column": "nights",
+     "description": "Number of nights for the trip."
+    },
+    {
+     "name": "hotel cost",
+     "type": "money",
+     "column": "hotel_cost",
+     "description": "Hotel cost recorded for the travel claim."
+    },
+    {
+     "name": "meal allowance",
+     "type": "money",
+     "column": "meal_allowance",
+     "description": "Meal allowance amount recorded for the travel claim."
+    },
+    {
+     "name": "trip end date",
+     "type": "date",
+     "column": "trip_ended_on",
+     "description": "Date on which the trip ended."
+    },
+    {
+     "name": "claim submission date",
+     "type": "date",
+     "column": "submitted_on",
+     "description": "Date on which the travel expense claim was submitted."
+    }
+   ],
+   "data": [
+    {
+     "files": [
+      "finance/travel_claims_2025Q3.csv"
+     ],
+     "table": "travel_claims_2025Q3",
+     "header_row": 1,
+     "rows": 5,
+     "note": "One row represents a single employee travel expense claim identified by claim_id."
+    }
+   ],
+   "notes": [
+    {
+     "id": "c_8c6c932871",
+     "type": "caveat",
+     "text": "The table does not state whether hotel_cost is for the whole stay or per night, or whether meal_allowance is for the whole trip or per day.",
+     "evidence": [
+      {
+       "segment": "s_bc1d3b7483be49",
+       "role": "data"
+      }
+     ]
+    },
+    {
+     "id": "c_51bff3ef20",
+     "type": "caveat",
+     "text": "department has a different value in every row, so each department appears in only one claim in this table.",
+     "evidence": [
+      {
+       "segment": "s_bc1d3b7483be49",
+       "role": "data"
+      }
+     ]
+    },
+    {
+     "id": "c_e36ad1415e",
+     "type": "caveat",
+     "text": "The currency for hotel_cost and meal_allowance is not stated.",
+     "evidence": [
+      {
+       "segment": "s_bc1d3b7483be49",
+       "role": "data"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "policies/Travel Expense Standard.md",
+     "role": "rule"
+    },
+    {
+     "path": "finance/travel_claims_2025Q3.csv",
+     "role": "data"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_835b55c21dc885",
+     "quote": "Claims must be submitted within 10 working days after the trip ends."
+    },
+    {
+     "segment": "s_bc1d3b7483be49",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "n_b7a422e3c9",
+   "name": "Hotel limit",
+   "kind": "metric",
+   "domain": "D_41038a0030",
+   "summary": "The hotel limit is the maximum reimbursable hotel cost per night under the Travel Expense Standard.",
+   "relevance": "support",
+   "status": "verified",
+   "files": [
+    {
+     "path": "policies/Travel Expense Standard.md",
+     "role": "rule"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_835b55c21dc885",
+     "quote": "Hotel limit (yuan per night)"
+    }
+   ]
+  },
+  {
+   "id": "n_1af3494b34",
+   "name": "Meal allowance",
+   "kind": "metric",
+   "domain": "D_41038a0030",
+   "summary": "The meal allowance is the daily meal amount payable under the Travel Expense Standard.",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_18ce541210",
+     "type": "rule",
+     "text": "Travel Expense Standard meal allowance: no meal allowance is paid for days on which the host provides meals.",
+     "condition": "days on which the host provides meals",
+     "value": "no meal allowance",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_835b55c21dc885",
+       "role": "rule",
+       "quote": "No meal allowance is paid for days on which the host provides meals."
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "policies/Travel Expense Standard.md",
+     "role": "rule"
+    },
+    {
+     "path": "finance/travel_claims_2025Q3.csv",
+     "role": "data"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_835b55c21dc885",
+     "quote": "Meal allowance (yuan per day)"
+    }
+   ]
+  },
+  {
+   "id": "n_284291edd2",
+   "name": "Department manager",
+   "kind": "role",
+   "domain": "D_41038a0030",
+   "summary": "The department manager is the role that approves single purchases below 50,000 yuan under the Purchasing Policy.",
+   "relevance": "support",
+   "status": "verified",
+   "files": [
+    {
+     "path": "policies/Purchasing Policy 2024.docx",
+     "role": "rule"
+    },
+    {
+     "path": "finance/Finance Report August 2025.docx"
+    },
+    {
+     "path": "policies/Purchasing Policy 2025 (in force).docx",
+     "role": "rule"
+    },
+    {
+     "path": "policies/Travel Expense Standard.md",
+     "role": "rule"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_08f1aaaf06fbf4",
+     "role": "defines",
+     "quote": "A single purchase below 50,000 yuan is approved by the department manager."
+    },
+    {
+     "segment": "s_7d7368a687eb97",
+     "quote": "Below 10,000 yuan | Department manager | 1 working day"
+    }
+   ]
+  },
+  {
+   "id": "n_9f31df6407",
+   "name": "Purchasing Policy (2024 edition)",
+   "kind": "document",
+   "domain": "D_96f3ae9b0b",
+   "aliases": [
+    "XY-CG-2024",
+    "Purchasing Policy 2024"
+   ],
+   "summary": "The 2024 edition of the official purchasing policy document, numbered XY-CG-2024.",
+   "relevance": "support",
+   "status": "verified",
+   "attributes": [
+    {
+     "name": "Document number",
+     "type": "id",
+     "values": [
+      "XY-CG-2024"
+     ],
+     "description": "Official document number of the purchasing policy."
+    },
+    {
+     "name": "In force since",
+     "type": "date",
+     "values": [
+      "1 January 2024"
+     ],
+     "description": "Date from which the purchasing policy is in force."
+    }
+   ],
+   "notes": [
+    {
+     "id": "r_ab81a49c9e",
+     "type": "rule",
+     "text": "Purchasing Policy 2024 purchase approval: a single purchase of 50,000 yuan or more is approved by the General manager.",
+     "condition": "single purchase of 50,000 yuan or more",
+     "value": "General manager",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_08f1aaaf06fbf4",
+       "role": "rule",
+       "quote": "A single purchase of 50,000 yuan or more is approved by the general manager."
+      }
+     ]
+    },
+    {
+     "id": "r_f15838bdbe",
+     "type": "rule",
+     "text": "Purchasing Policy 2024 purchase approval: a single purchase below 50,000 yuan is approved by the Department manager.",
+     "condition": "single purchase below 50,000 yuan",
+     "value": "Department manager",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_08f1aaaf06fbf4",
+       "role": "rule",
+       "quote": "A single purchase below 50,000 yuan is approved by the department manager."
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "finance/Finance Report August 2025.docx"
+    },
+    {
+     "path": "policies/Purchasing Policy 2024.docx",
+     "role": "rule"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_9c5e104aaead35",
+     "quote": "Purchasing Policy (2024 edition)"
+    },
+    {
+     "segment": "s_9c5e104aaead35",
+     "role": "data",
+     "quote": "Document number: XY-CG-2024. In force since 1 January 2024."
+    },
+    {
+     "segment": "s_08f1aaaf06fbf4",
+     "quote": "Chapter 1 Approval limits"
+    }
+   ]
+  },
+  {
+   "id": "n_c4dfe350e0",
+   "name": "Definitions of Operating Metrics",
+   "kind": "document",
+   "domain": "D_5713545c13",
+   "summary": "The Operations document that defines the budget execution rate, the on-time resolution rate and inventory turnover days.",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "d_5d28deff0f",
+     "type": "definition",
+     "text": "The Definitions of Operating Metrics were issued by Operations and have been used since 1 January 2025.",
+     "value": "1 January 2025",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_e4771460269fc1",
+       "role": "defines",
+       "quote": "Issued by Operations. Used since 1 January 2025."
+      }
+     ]
+    },
+    {
+     "id": "r_c89c86df35",
+     "type": "rule",
+     "text": "Definitions of Operating Metrics policy: issued by Operations and used since 1 January 2025.",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_e4771460269fc1",
+       "role": "rule",
+       "quote": "Issued by Operations. Used since 1 January 2025."
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "policies/Definitions of Operating Metrics.md",
+     "role": "rule"
+    },
+    {
+     "path": "support/tickets_2025-08.csv",
+     "role": "data"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_e4771460269fc1",
+     "quote": "Definitions of Operating Metrics"
+    },
+    {
+     "segment": "s_e4771460269fc1",
+     "quote": "Issued by Operations. Used since 1 January 2025."
+    }
+   ]
+  },
+  {
+   "id": "n_ab22da2721",
+   "name": "Budget execution rate",
+   "kind": "metric",
+   "domain": "D_5713545c13",
+   "aliases": [
+    "budget execution rates"
+   ],
+   "summary": "Metric used in the August 2025 Finance Report to measure budget execution as (paid + signed but unpaid contracts) divided by the annual budget.",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "c_625fcc0107",
+     "type": "caveat",
+     "text": "File A's 'Definitions of Operating Metrics' defines budget execution rate as amount paid ÷ annual budget and counts only amounts already paid, excluding signed but unpaid contracts, while File B's 'Minutes of the operations meeting, 10 September 2025' requires the Finance definition, including signed but unpaid contracts marked as such, for internal warnings and the Operations definition, counting only amounts already paid, for external reports.",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_e4771460269fc1",
+       "role": "defines",
+       "quote": "Budget execution rate = amount paid ÷ annual budget. Only amounts already paid are counted. Contracts that are signed but not yet paid are not included."
+      },
+      {
+       "segment": "s_8e46a90c4554e6",
+       "role": "rule",
+       "quote": "The definition of Finance is used only for internal warnings and must be marked \"including signed but unpaid contracts\"."
+      },
+      {
+       "segment": "s_e4771460269fc1",
+       "role": "rule",
+       "quote": "Only amounts already paid are counted. Contracts that are signed but not yet paid are not included."
+      },
+      {
+       "segment": "s_8e46a90c4554e6",
+       "role": "rule",
+       "quote": "external reports use the definition of Operations (only amounts already paid)."
+      },
+      {
+       "segment": "s_e4771460269fc1",
+       "role": "defines",
+       "quote": "Budget execution rate = amount paid ÷ annual budget."
+      }
+     ]
+    },
+    {
+     "id": "c_43b2d3f0da",
+     "type": "caveat",
+     "text": "In the Finance Report August 2025 the budget execution rate is calculated as (paid + signed but unpaid contracts) ÷ annual budget, which differs from the definition behind the figures published by Operations; please say so when quoting it.",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_109da217a01d8b",
+       "role": "rule",
+       "quote": "In this report the budget execution rate is calculated as \"(paid + signed but unpaid contracts) ÷ annual budget\", in order to notice overspending early. It differs from the definition behind the figures published by Operations; please say so when quoting it."
+      }
+     ]
+    },
+    {
+     "id": "m_78c360e603",
+     "type": "metric",
+     "text": "Budget execution rate under the Operations definition: amount paid ÷ annual budget; only amounts already paid are counted, and contracts that are signed but not yet paid are not included.",
+     "value": "amount paid ÷ annual budget",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_e4771460269fc1",
+       "role": "defines",
+       "quote": "Budget execution rate = amount paid ÷ annual budget. Only amounts already paid are counted. Contracts that are signed but not yet paid are not included."
+      }
+     ]
+    },
+    {
+     "id": "c_a6db395d5a",
+     "type": "caveat",
+     "text": "Finance Report August 2025 budget execution rate differs from the definition behind the figures published by Operations; readers are asked to say so when quoting it.",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_109da217a01d8b",
+       "role": "rule",
+       "quote": "It differs from the definition behind the figures published by Operations; please say so when quoting it."
+      }
+     ]
+    },
+    {
+     "id": "m_19f91cec49",
+     "type": "metric",
+     "text": "Finance Report August 2025 budget execution rate is calculated as \"(paid + signed but unpaid contracts) ÷ annual budget\" in order to notice overspending early.",
+     "value": "(paid + signed but unpaid contracts) ÷ annual budget",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_109da217a01d8b",
+       "role": "defines",
+       "quote": "the budget execution rate is calculated as \"(paid + signed but unpaid contracts) ÷ annual budget\", in order to notice overspending early"
+      }
+     ]
+    },
+    {
+     "id": "r_d5eaa9edd3",
+     "type": "rule",
+     "text": "For budget execution rate, the Finance definition is used only for internal warnings and must be marked \"including signed but unpaid contracts\".",
+     "condition": "Internal warnings",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_8e46a90c4554e6",
+       "role": "rule",
+       "quote": "The definition of Finance is used only for internal warnings and must be marked \"including signed but unpaid contracts\"."
+      }
+     ]
+    },
+    {
+     "id": "r_c92673b0d5",
+     "type": "rule",
+     "text": "Budget execution rate counts only amounts already paid; contracts that are signed but not yet paid are not included.",
+     "condition": "Only amounts already paid are counted",
+     "exceptions": [
+      "Contracts that are signed but not yet paid are not included"
+     ],
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_e4771460269fc1",
+       "role": "rule",
+       "quote": "Only amounts already paid are counted. Contracts that are signed but not yet paid are not included."
+      }
+     ]
+    },
+    {
+     "id": "r_571c58b0ab",
+     "type": "rule",
+     "text": "In external reports, budget execution rate uses the Operations definition, counting only amounts already paid.",
+     "condition": "In external reports",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_8e46a90c4554e6",
+       "role": "rule",
+       "quote": "external reports use the definition of Operations (only amounts already paid)."
+      }
+     ]
+    },
+    {
+     "id": "m_0473fb8005",
+     "type": "metric",
+     "text": "Budget execution rate operating metric = amount paid ÷ annual budget.",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_e4771460269fc1",
+       "role": "defines",
+       "quote": "Budget execution rate = amount paid ÷ annual budget."
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "finance/Finance Report August 2025.docx"
+    },
+    {
+     "path": "policies/Definitions of Operating Metrics.md",
+     "role": "rule"
+    },
+    {
+     "path": "meetings/2025-09-10 Operations Meeting.md"
+    },
+    {
+     "path": "support/tickets_2025-08.csv",
+     "role": "data"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_e4771460269fc1",
+     "role": "defines",
+     "quote": "Budget execution rate = amount paid ÷ annual budget."
+    },
+    {
+     "segment": "s_8e46a90c4554e6",
+     "quote": "The budget execution rates in the monthly finance report and in the weekly operations report differ by more than ten percentage points."
+    },
+    {
+     "segment": "s_109da217a01d8b",
+     "role": "defines",
+     "quote": "the budget execution rate is calculated as \"(paid + signed but unpaid contracts) ÷ annual budget\", in order to notice overspending early"
+    }
+   ]
+  },
+  {
+   "id": "n_1d130dad6f",
+   "name": "On-time resolution rate",
+   "kind": "metric",
+   "domain": "D_5713545c13",
+   "summary": "An operating metric defined by Operations as the share of tickets resolved within 48 hours among tickets received in the month.",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "m_e1f329bcf1",
+     "type": "metric",
+     "text": "On-time resolution rate: tickets resolved within 48 hours ÷ tickets received in the month; tickets with the status \"withdrawn\" are not counted in the denominator.",
+     "condition": "tickets received in the month",
+     "value": "tickets resolved within 48 hours ÷ tickets received in the month",
+     "exceptions": [
+      "tickets with the status \"withdrawn\" are not counted in the denominator"
+     ],
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_e4771460269fc1",
+       "role": "defines",
+       "quote": "On-time resolution rate = tickets resolved within 48 hours ÷ tickets received in the month. Tickets with the status \"withdrawn\" are not counted in the denominator."
+      },
+      {
+       "segment": "s_e4771460269fc1",
+       "role": "defines",
+       "quote": "On-time resolution rate = tickets resolved within 48 hours ÷ tickets received in the month."
+      },
+      {
+       "segment": "s_e4771460269fc1",
+       "role": "rule",
+       "quote": "Tickets with the status \"withdrawn\" are not counted in the denominator."
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "policies/Definitions of Operating Metrics.md",
+     "role": "rule"
+    },
+    {
+     "path": "support/tickets_2025-08.csv",
+     "role": "data"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_e4771460269fc1",
+     "role": "defines",
+     "quote": "On-time resolution rate = tickets resolved within 48 hours ÷ tickets received in the month."
+    }
+   ]
+  },
+  {
+   "id": "n_bff919bdf5",
+   "name": "Inventory turnover days",
+   "kind": "metric",
+   "domain": "D_5713545c13",
+   "summary": "An operating metric defined by Operations as the average inventory value divided by the average daily outbound cost of the last 90 days.",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "m_27da8a42a7",
+     "type": "metric",
+     "text": "Inventory turnover days operating metric = average inventory value ÷ average daily outbound cost of the last 90 days.",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_e4771460269fc1",
+       "role": "defines",
+       "quote": "Inventory turnover days = average inventory value ÷ average daily outbound cost of the last 90 days."
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "policies/Definitions of Operating Metrics.md",
+     "role": "rule"
+    },
+    {
+     "path": "support/tickets_2025-08.csv",
+     "role": "data"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_e4771460269fc1",
+     "role": "defines",
+     "quote": "Inventory turnover days = average inventory value ÷ average daily outbound cost of the last 90 days."
+    }
+   ]
+  },
+  {
+   "id": "n_d35586ef1b",
+   "name": "Non-lighting lamp handling",
+   "kind": "process",
+   "domain": "D_7969ba615d",
+   "summary": "The process for advising customers and agents on handling a lamp that does not light up.",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_b575ee2f35",
+     "type": "rule",
+     "text": "Non-lighting lamp handling: for the 12 W model produced between May and June 2025, which has a higher failure rate, send a replacement at once without asking the customer to return it for testing.",
+     "condition": "lamp does not light up and model is 12 W produced between May and June 2025",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_7c52f2e18feed3",
+       "role": "rule",
+       "quote": "The 12 W model produced between May and June 2025 has a higher failure rate: send a replacement at once, without asking the customer to return it for testing."
+      }
+     ]
+    },
+    {
+     "id": "p_aead1c2ec4",
+     "type": "procedure",
+     "text": "Non-lighting lamp handling: first ask the customer to check the power supply and the switch, then replace the LED driver.",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_7c52f2e18feed3",
+       "role": "rule",
+       "quote": "First ask the customer to check the power supply and the switch, then replace the LED driver."
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "support/FAQ and Scripts.md"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_7c52f2e18feed3",
+     "quote": "The lamp does not light up. What should the customer do?"
+    }
+   ]
+  },
+  {
+   "id": "n_e69e60954b",
+   "name": "Formal policy",
+   "kind": "document",
+   "domain": "D_5713545c13",
+   "aliases": [
+    "policies"
+   ],
+   "summary": "A formal policy document kept in the shared Operations drive, of which the newest version marked \"in force\" applies.",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_bdcee8c839",
+     "type": "rule",
+     "text": "Formal policies in the shared Operations drive: the newest version, marked \"in force\", applies.",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_ff39aecab12c02",
+       "role": "rule",
+       "quote": "policies: formal policies; the newest version, marked \"in force\", applies"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "README.md"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_ff39aecab12c02",
+     "role": "defines",
+     "quote": "policies: formal policies; the newest version, marked \"in force\", applies"
+    }
+   ]
+  },
+  {
+   "id": "n_4143bc91dc",
+   "name": "Operations meeting minutes",
+   "kind": "document",
+   "domain": "D_5713545c13",
+   "aliases": [
+    "meetings",
+    "minutes of the operations meeting"
+   ],
+   "summary": "Minutes of the operations meeting kept in the shared Operations drive, whose decisions apply from the date they state.",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_50dbc0f4ae",
+     "type": "rule",
+     "text": "Operations meeting minutes: the decisions recorded in the minutes apply from the date they state.",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_ff39aecab12c02",
+       "role": "rule",
+       "quote": "meetings: minutes of the operations meeting; its decisions apply from the date they state"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "README.md"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_ff39aecab12c02",
+     "role": "defines",
+     "quote": "meetings: minutes of the operations meeting; its decisions apply from the date they state"
+    }
+   ]
+  },
+  {
+   "id": "n_8be0e11801",
+   "name": "Payment reminder",
+   "kind": "process",
+   "domain": "D_41038a0030",
+   "summary": "Process in the August 2025 Finance Report reminding Purchasing to submit acceptance reports early for contracts reaching the 30-day payment deadline.",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "p_29560c45fb",
+     "type": "procedure",
+     "text": "Finance Report August 2025 payment reminder: in September, 4 contracts reach the 30-day payment deadline, and Purchasing is asked to hand in the acceptance reports early.",
+     "condition": "in September, for contracts reaching the 30-day payment deadline",
+     "value": "4",
+     "unit": "contracts",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_c7d81d2ebcd1fc",
+       "role": "rule",
+       "quote": "In September, 4 contracts reach the 30-day payment deadline. Purchasing is asked to hand in the acceptance reports early."
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "finance/Finance Report August 2025.docx"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_c7d81d2ebcd1fc",
+     "quote": "In September, 4 contracts reach the 30-day payment deadline. Purchasing is asked to hand in the acceptance reports early."
+    }
+   ]
+  },
+  {
+   "id": "n_06b1844099",
+   "name": "Returns and Exchanges Procedure",
+   "kind": "document",
+   "domain": "D_7969ba615d",
+   "summary": "The formal procedure that governs how customer support opens return tickets, checks orders, and how returned goods are inspected and refunded.",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "c_dc60bd16cf",
+     "type": "caveat",
+     "text": "Returns and Exchanges Procedure for customer returns: the FAQ and scripts state that goods can be returned without a reason within 10 days of delivery, whereas the procedure states within 7 days of delivery.",
+     "condition": "return without a reason",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_5cbd2fcdb27dae",
+       "role": "rule",
+       "quote": "Goods can be returned without a reason within 7 days of delivery if they can still be sold."
+      },
+      {
+       "segment": "s_7c52f2e18feed3",
+       "role": "rule",
+       "quote": "Goods can be returned without a reason within 10 days of delivery, as long as they can still be sold."
+      }
+     ]
+    },
+    {
+     "id": "r_b86d4bdcb9",
+     "type": "rule",
+     "text": "Returns and Exchanges Procedure for returned goods: the warehouse inspects returned goods within 2 working days of receiving them and records the result in the ticket.",
+     "value": "2",
+     "unit": "working days",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_5cbd2fcdb27dae",
+       "role": "rule",
+       "quote": "The warehouse inspects returned goods within 2 working days of receiving them and records the result in the ticket."
+      }
+     ]
+    },
+    {
+     "id": "r_4d442e2a07",
+     "type": "rule",
+     "text": "Returns and Exchanges Procedure for customer returns: lamps that have been installed cannot be returned without a reason; this does not apply to quality problems.",
+     "condition": "lamp has been installed; return without a reason",
+     "exceptions": [
+      "quality problems"
+     ],
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_5cbd2fcdb27dae",
+       "role": "rule",
+       "quote": "Lamps that have been installed cannot be returned without a reason. This does not apply to quality problems."
+      }
+     ]
+    },
+    {
+     "id": "r_c99f63671b",
+     "type": "rule",
+     "text": "Returns and Exchanges Procedure for customer returns: goods can be returned without a reason within 7 days of delivery if they can still be sold.",
+     "condition": "return without a reason; goods can still be sold",
+     "value": "7",
+     "unit": "days",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_5cbd2fcdb27dae",
+       "role": "rule",
+       "quote": "Goods can be returned without a reason within 7 days of delivery if they can still be sold."
+      }
+     ]
+    },
+    {
+     "id": "p_8c66ab381c",
+     "type": "procedure",
+     "text": "Returns and Exchanges Procedure for customer returns: customer support opens a ticket and checks the order number and the purchase date.",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_5cbd2fcdb27dae",
+       "role": "rule",
+       "quote": "Customer support opens a ticket and checks the order number and the purchase date."
+      }
+     ]
+    },
+    {
+     "id": "r_664ae18fcc",
+     "type": "rule",
+     "text": "Returns and Exchanges Procedure for customer returns: goods with a quality problem can be exchanged within 15 days of delivery.",
+     "condition": "goods with a quality problem",
+     "value": "15",
+     "unit": "days",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_5cbd2fcdb27dae",
+       "role": "rule",
+       "quote": "Goods with a quality problem can be exchanged within 15 days of delivery."
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "support/tickets_2025-08.csv",
+     "role": "data"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_5cbd2fcdb27dae",
+     "role": "defines",
+     "quote": "Returns and Exchanges Procedure"
+    }
+   ]
+  },
+  {
+   "id": "n_d2b210a287",
+   "name": "Payment",
+   "domain": "D_41038a0030",
+   "summary": "One row represents one individual payment made against a contract.",
+   "relevance": "support",
+   "attributes": [
+    {
+     "name": "Payment identifier",
+     "type": "id",
+     "column": "payment_id",
+     "key": true,
+     "description": "Unique identifier of the individual payment."
+    },
+    {
+     "name": "Contract identifier",
+     "type": "ref",
+     "column": "contract_id",
+     "description": "Identifier of the contract against which the payment is made."
+    },
+    {
+     "name": "Payment date",
+     "type": "date",
+     "column": "paid_on",
+     "description": "Date on which the payment was made."
+    },
+    {
+     "name": "Payment kind",
+     "type": "enum",
+     "column": "kind",
+     "description": "Type of payment, such as advance payment or payment on acceptance."
+    },
+    {
+     "name": "Payment amount",
+     "type": "money",
+     "column": "amount",
+     "description": "Amount of the payment; the currency is not stated."
+    }
+   ],
+   "data": [
+    {
+     "files": [
+      "finance/payments.csv"
+     ],
+     "table": "payments",
+     "header_row": 1,
+     "rows": 48,
+     "note": "One row represents one individual payment made against a contract."
+    }
+   ],
+   "notes": [
+    {
+     "id": "c_ce0070070d",
+     "type": "caveat",
+     "text": "One contract_id appears in several rows, one per payment.",
+     "evidence": [
+      {
+       "segment": "s_0ed2c1c7689c40",
+       "role": "data"
+      }
+     ]
+    },
+    {
+     "id": "c_a64ffe2e73",
+     "type": "caveat",
+     "text": "The currency of amount is not stated.",
+     "evidence": [
+      {
+       "segment": "s_0ed2c1c7689c40",
+       "role": "data"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "finance/payments.csv",
+     "role": "data"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_0ed2c1c7689c40",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "n_3efb1ab7f4",
+   "name": "Contract",
+   "domain": "D_41038a0030",
+   "relevance": "support",
+   "files": [
+    {
+     "path": "finance/payments.csv",
+     "role": "data"
+    },
+    {
+     "path": "purchasing/contracts.csv",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "n_fc978d0a2c",
+   "name": "Travel claim",
+   "domain": "D_96f3ae9b0b",
+   "relevance": "support",
+   "files": [
+    {
+     "path": "finance/travel_claims_2025Q3.csv",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "n_a8612cfdcf",
+   "name": "Purchase contract",
+   "domain": "D_96f3ae9b0b",
+   "summary": "One row represents a single purchase contract.",
+   "relevance": "support",
+   "attributes": [
+    {
+     "name": "Contract identifier",
+     "type": "id",
+     "column": "contract_id",
+     "key": true,
+     "description": "Unique identifier of the purchase contract."
+    },
+    {
+     "name": "Originating purchase request",
+     "type": "ref",
+     "column": "request_id",
+     "description": "Identifier of the purchase request from which the contract originates."
+    },
+    {
+     "name": "Supplier",
+     "type": "ref",
+     "column": "supplier_id",
+     "description": "Identifier of the supplier for the contract."
+    },
+    {
+     "name": "Contract amount",
+     "type": "money",
+     "column": "amount",
+     "description": "Monetary amount of the purchase contract."
+    },
+    {
+     "name": "Signing date",
+     "type": "date",
+     "column": "signed_on",
+     "description": "Date on which the contract was signed."
+    },
+    {
+     "name": "Contract status",
+     "type": "enum",
+     "column": "status",
+     "description": "Current status of the contract, such as completed or in progress."
+    }
+   ],
+   "data": [
+    {
+     "files": [
+      "purchasing/contracts.csv"
+     ],
+     "table": "contracts",
+     "header_row": 1,
+     "rows": 28,
+     "note": "One row represents a single purchase contract."
+    }
+   ],
+   "files": [
+    {
+     "path": "purchasing/contracts.csv",
+     "role": "data"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_81e48aac55d0cd",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "n_b5a30d8b79",
+   "name": "Department",
+   "domain": "D_41038a0030",
+   "relevance": "support"
+  }
+ ],
+ "edges": [
+  {
+   "id": "e_2de0ac3f93",
+   "source": "n_fc9c68a7d4",
+   "target": "n_f8ce29d4a8",
+   "name": "opens",
+   "inverse_name": "is opened by",
+   "category": "participates",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_5cbd2fcdb27dae",
+     "role": "rule",
+     "quote": "1. Customer support opens a ticket and checks the order number and the purchase date."
+    }
+   ]
+  },
+  {
+   "id": "e_53a67ae5f8",
+   "source": "n_89982394bc",
+   "target": "n_da8fc3f582",
+   "name": "requires",
+   "inverse_name": "is required for",
+   "category": "depends_on",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_5cbd2fcdb27dae",
+     "role": "rule",
+     "quote": "3. A refund below 500 yuan is approved by the support supervisor. A refund of 500 yuan or more is approved by the operations director."
+    }
+   ]
+  },
+  {
+   "id": "e_d396267bf8",
+   "source": "n_89982394bc",
+   "target": "n_b0dd4341de",
+   "name": "is paid to",
+   "inverse_name": "receives",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_5cbd2fcdb27dae",
+     "role": "rule",
+     "quote": "the refund is paid to the original payment method within 3 working days"
+    },
+    {
+     "segment": "s_7c52f2e18feed3",
+     "role": "rule",
+     "quote": "It is paid to the original payment method within 3 working days after the goods pass inspection."
+    }
+   ]
+  },
+  {
+   "id": "e_54e0862a83",
+   "source": "n_916caed857",
+   "target": "n_b7dc1b8b43",
+   "name": "performs",
+   "inverse_name": "is performed by",
+   "category": "participates",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_5cbd2fcdb27dae",
+     "role": "rule",
+     "quote": "4. The warehouse inspects returned goods within 2 working days of receiving them and records the result in the ticket."
+    }
+   ]
+  },
+  {
+   "id": "e_12f36b9cf4",
+   "source": "n_b7dc1b8b43",
+   "target": "n_f8ce29d4a8",
+   "name": "is recorded in",
+   "inverse_name": "records",
+   "category": "participates",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_5cbd2fcdb27dae",
+     "role": "rule",
+     "quote": "records the result in the ticket"
+    }
+   ]
+  },
+  {
+   "id": "e_2701dd51c7",
+   "source": "n_916caed857",
+   "target": "n_696b9e19ec",
+   "name": "submits",
+   "inverse_name": "is submitted by",
+   "category": "participates",
+   "cardinality": "1:N",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_709b9733246cec",
+     "role": "rule",
+     "quote": "the warehouse submits a replenishment request on the same day"
+    }
+   ]
+  },
+  {
+   "id": "e_c8dd450ebe",
+   "source": "n_cc15e18981",
+   "target": "n_335fca2abf",
+   "name": "explains reason for",
+   "inverse_name": "is explained by",
+   "category": "participates",
+   "cardinality": "1:N",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_709b9733246cec",
+     "role": "rule",
+     "quote": "For materials whose variance exceeds 1%, the warehouse supervisor must explain the reason in writing within 3 working days."
+    }
+   ]
+  },
+  {
+   "id": "e_8e6df7d40b",
+   "source": "n_ac0244917e",
+   "target": "n_888cc2287b",
+   "name": "is reviewed by",
+   "inverse_name": "reviews",
+   "category": "participates",
+   "cardinality": "N:1",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_0fca98dd0178cf",
+     "role": "rule",
+     "quote": "After review by Legal, the contract is signed"
+    }
+   ]
+  },
+  {
+   "id": "e_514dc682df",
+   "source": "n_ac0244917e",
+   "target": "n_a3f9997e46",
+   "name": "is signed by",
+   "inverse_name": "signs",
+   "category": "participates",
+   "cardinality": "N:1",
+   "evidence": [
+    {
+     "segment": "s_0fca98dd0178cf",
+     "role": "rule",
+     "quote": "the contract is signed by the general manager or by a person the general manager has authorised in writing"
+    }
+   ]
+  },
+  {
+   "id": "e_6f029b2b0d",
+   "source": "n_0e34db4968",
+   "target": "n_6577125977",
+   "name": "checks",
+   "inverse_name": "is checked by",
+   "category": "part_of",
+   "cardinality": "1:N",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_0fca98dd0178cf",
+     "role": "rule",
+     "quote": "Finance checks three documents: the purchase request, the acceptance report and the invoice"
+    }
+   ]
+  },
+  {
+   "id": "e_098484e671",
+   "source": "n_0e34db4968",
+   "target": "n_dbee740256",
+   "name": "verifies agreement of supplier details with",
+   "inverse_name": "has supplier details verified by",
+   "category": "depends_on",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_0fca98dd0178cf",
+     "role": "rule",
+     "quote": "Payment is made only if the supplier, quantity and amount agree in all three."
+    }
+   ]
+  },
+  {
+   "id": "e_ee6f4ede61",
+   "source": "n_dab9c51c81",
+   "target": "n_6577125977",
+   "name": "requires",
+   "inverse_name": "is required by",
+   "category": "depends_on",
+   "cardinality": "N:1",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_743123b7f35439",
+     "role": "rule",
+     "quote": "The purchase request and approval must be completed within 5 working days."
+    }
+   ]
+  },
+  {
+   "id": "e_70668d60bc",
+   "source": "n_dbee740256",
+   "target": "n_6ea4d10bdd",
+   "name": "has",
+   "inverse_name": "is status of",
+   "category": "part_of",
+   "cardinality": "N:1",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_effc0087efcc0f",
+     "role": "rule",
+     "quote": "suppliers whose status in the supplier list is \"approved"
+    }
+   ]
+  },
+  {
+   "id": "e_720a743891",
+   "source": "n_6577125977",
+   "target": "n_7621bad492",
+   "name": "has amount",
+   "inverse_name": "is amount of",
+   "category": "part_of",
+   "cardinality": "1:1",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_7d7368a687eb97",
+     "role": "rule",
+     "quote": "Approval depends on the amount of the purchase request including tax"
+    }
+   ]
+  },
+  {
+   "id": "e_82ee9aa728",
+   "source": "n_6578b424a2",
+   "target": "n_7621bad492",
+   "name": "depend on",
+   "inverse_name": "determine",
+   "category": "depends_on",
+   "cardinality": "N:1",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_7d7368a687eb97",
+     "role": "rule",
+     "quote": "Approval depends on the amount of the purchase request including tax"
+    }
+   ]
+  },
+  {
+   "id": "e_c5c0bcd26e",
+   "source": "n_9054f71a20",
+   "target": "n_6577125977",
+   "name": "requires for payment",
+   "inverse_name": "is required by Finance for payment",
+   "category": "depends_on",
+   "cardinality": "1:N",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_7cae941d58a907",
+     "role": "rule",
+     "quote": "Finance does not pay for purchases without a purchase request."
+    }
+   ]
+  },
+  {
+   "id": "e_2536857def",
+   "source": "n_1db87840fb",
+   "target": "n_b7a422e3c9",
+   "name": "sets",
+   "inverse_name": "is set by",
+   "cardinality": "1:N",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_835b55c21dc885",
+     "quote": "Hotel limit (yuan per night)"
+    }
+   ]
+  },
+  {
+   "id": "e_d5365a04d9",
+   "source": "n_1db87840fb",
+   "target": "n_1af3494b34",
+   "name": "sets",
+   "inverse_name": "is set by",
+   "cardinality": "1:N",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_835b55c21dc885",
+     "quote": "Meal allowance (yuan per day)"
+    }
+   ]
+  },
+  {
+   "id": "e_0cf3dd5db9",
+   "source": "n_1db87840fb",
+   "target": "n_1ad2dff9c5",
+   "name": "governs",
+   "inverse_name": "is governed by",
+   "category": "references",
+   "cardinality": "1:N",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_835b55c21dc885",
+     "quote": "Claims must be submitted within 10 working days after the trip ends."
+    }
+   ]
+  },
+  {
+   "id": "e_b64c85b791",
+   "source": "n_284291edd2",
+   "target": "n_96047019a0",
+   "name": "approves",
+   "inverse_name": "is approved by",
+   "category": "participates",
+   "cardinality": "1:N",
+   "evidence": [
+    {
+     "segment": "s_08f1aaaf06fbf4",
+     "role": "rule",
+     "quote": "A single purchase below 50,000 yuan is approved by the department manager."
+    }
+   ]
+  },
+  {
+   "id": "e_25f6dd2d96",
+   "source": "n_a3f9997e46",
+   "target": "n_96047019a0",
+   "name": "approves",
+   "inverse_name": "is approved by",
+   "category": "participates",
+   "cardinality": "1:N",
+   "evidence": [
+    {
+     "segment": "s_08f1aaaf06fbf4",
+     "role": "rule",
+     "quote": "A single purchase of 50,000 yuan or more is approved by the general manager."
+    }
+   ]
+  },
+  {
+   "id": "e_5745e92db1",
+   "source": "n_96047019a0",
+   "target": "n_bbe6785e52",
+   "name": "requires",
+   "inverse_name": "is required by",
+   "category": "depends_on",
+   "cardinality": "N:M",
+   "evidence": [
+    {
+     "segment": "s_654c0e410162c3",
+     "role": "rule",
+     "quote": "A single purchase over 20,000 yuan requires quotations from at least two suppliers."
+    }
+   ]
+  },
+  {
+   "id": "e_8ee40db83e",
+   "source": "n_c487f5b075",
+   "target": "n_6577125977",
+   "name": "is filed together with",
+   "inverse_name": "is accompanied by",
+   "category": "participates",
+   "cardinality": "1:1",
+   "evidence": [
+    {
+     "segment": "s_c6ad12bd8fb780",
+     "role": "rule",
+     "quote": "File the comparison sheet together with the purchase request."
+    }
+   ]
+  },
+  {
+   "id": "e_5b1e58b7fc",
+   "source": "n_ab22da2721",
+   "target": "n_089609c78f",
+   "name": "uses",
+   "inverse_name": "is used by",
+   "category": "depends_on",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_e4771460269fc1",
+     "role": "defines",
+     "quote": "Budget execution rate = amount paid ÷ annual budget."
+    }
+   ]
+  },
+  {
+   "id": "e_9b913a7be0",
+   "source": "n_a6bf8a2bff",
+   "target": "n_dccd46f5cf",
+   "name": "is calculated using",
+   "inverse_name": "is used in calculating",
+   "category": "depends_on",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_8e46a90c4554e6",
+     "quote": "recalculates it with the safety stock formula, using the lead time of 15 days of Lihe Drivers."
+    }
+   ]
+  },
+  {
+   "id": "e_d61aca0a33",
+   "source": "n_a6bf8a2bff",
+   "target": "n_696b9e19ec",
+   "name": "triggers",
+   "inverse_name": "is triggered by",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_709b9733246cec",
+     "role": "rule",
+     "quote": "When available stock falls below the safety stock, the warehouse submits a replenishment request on the same day."
+    }
+   ]
+  },
+  {
+   "id": "e_980c955a60",
+   "source": "n_594c1778da",
+   "target": "n_4209c45680",
+   "name": "requires",
+   "inverse_name": "is required for",
+   "category": "depends_on",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_1bbde4a73a31ab",
+     "role": "rule",
+     "quote": "the supplier must pass a re-inspection by Ruian Testing (S006)"
+    }
+   ]
+  },
+  {
+   "id": "e_162f96b753",
+   "source": "n_594c1778da",
+   "target": "n_21473210ff",
+   "name": "requires approval by",
+   "inverse_name": "approves resumption after",
+   "category": "depends_on",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_1bbde4a73a31ab",
+     "role": "rule",
+     "quote": "be approved by the operations director"
+    }
+   ]
+  },
+  {
+   "id": "e_6e8974d7ff",
+   "source": "n_a3f9997e46",
+   "target": "n_b2c35536fd",
+   "name": "approves",
+   "inverse_name": "is approved by",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_210ec9a248",
+     "type": "rule",
+     "text": "Budget adjustments must be approved by the general manager.",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_ad4fc05f11ec02",
+       "role": "rule",
+       "quote": "Budget adjustments must be approved by the general manager."
+      }
+     ]
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_ad4fc05f11ec02",
+     "role": "rule",
+     "quote": "Budget adjustments must be approved by the general manager."
+    }
+   ]
+  },
+  {
+   "id": "e_8ff2396f45",
+   "source": "n_ab22da2721",
+   "target": "n_089609c78f",
+   "name": "is calculated using",
+   "inverse_name": "is used to calculate",
+   "category": "depends_on",
+   "cardinality": "N:1",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_109da217a01d8b",
+     "role": "rule",
+     "quote": "the budget execution rate is calculated as \"(paid + signed but unpaid contracts) ÷ annual budget"
+    }
+   ]
+  },
+  {
+   "id": "e_2fd8565674",
+   "source": "n_21473210ff",
+   "target": "n_6577125977",
+   "name": "approves",
+   "inverse_name": "is approved by",
+   "category": "participates",
+   "cardinality": "1:N",
+   "evidence": [
+    {
+     "segment": "s_ae28a45e9fad54",
+     "role": "data",
+     "quote": "two purchase requests above 30,000 yuan that were approved by the operations director"
+    }
+   ]
+  },
+  {
+   "id": "e_e809310a01",
+   "source": "n_284291edd2",
+   "target": "n_6577125977",
+   "name": "approves",
+   "inverse_name": "is approved by",
+   "cardinality": "1:N",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_7d7368a687eb97",
+     "role": "rule",
+     "quote": "Below 10,000 yuan | Department manager | 1 working day"
+    }
+   ]
+  },
+  {
+   "id": "e_1fa8951018",
+   "source": "n_a3f9997e46",
+   "target": "n_6577125977",
+   "name": "approves",
+   "inverse_name": "is approved by",
+   "cardinality": "1:N",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_7d7368a687eb97",
+     "role": "rule",
+     "quote": "30,000 yuan or more | General manager | 3 working days"
+    }
+   ]
+  },
+  {
+   "id": "e_482013d484",
+   "source": "n_6577125977",
+   "target": "n_bbe6785e52",
+   "name": "requires",
+   "inverse_name": "is required by",
+   "category": "depends_on",
+   "cardinality": "N:M",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_f2a8c5008cbd32",
+     "role": "rule",
+     "quote": "Purchases expected to exceed 20,000 yuan require quotations from at least three suppliers, and the comparison sheet must be kept."
+    }
+   ]
+  },
+  {
+   "id": "e_408a068d4e",
+   "source": "n_11326022fb",
+   "target": "n_3b92498505",
+   "name": "Stock movements reference the material they concern.",
+   "category": "references",
+   "cardinality": "N:1",
+   "join": "stock_movements_2025Q3.material_id = warehouse/stock_2025-09.csv.material_id",
+   "evidence": [
+    {
+     "segment": "s_54b18509ab338d",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "e_11d4258f3e",
+   "source": "n_f8ce29d4a8",
+   "target": "n_3b92498505",
+   "name": "Ticket references a material recorded in stock movements.",
+   "category": "references",
+   "cardinality": "N:1",
+   "join": "tickets_2025-08.material_id = warehouse/stock_movements_2025Q3.csv / stock_movements_2025Q3.material_id",
+   "evidence": [
+    {
+     "segment": "s_9c82490056e3ab",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "e_f7495e44ff",
+   "source": "n_d2b210a287",
+   "target": "n_3efb1ab7f4",
+   "name": "Payment is made against a contract",
+   "category": "references",
+   "cardinality": "N:1",
+   "join": "payments.contract_id = purchasing/contracts.csv.contract_id",
+   "evidence": [
+    {
+     "segment": "s_0ed2c1c7689c40",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "e_043a21a2e0",
+   "source": "n_6577125977",
+   "target": "n_3efb1ab7f4",
+   "name": "contract linked to the purchase request",
+   "category": "references",
+   "cardinality": "1:1",
+   "join": "purchase_requests.request_id = contracts.request_id",
+   "evidence": [
+    {
+     "segment": "s_856ae5eb709b76",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "e_5934244a04",
+   "source": "n_6577125977",
+   "target": "n_dbee740256",
+   "name": "supplier named on the purchase request",
+   "category": "references",
+   "cardinality": "N:1",
+   "join": "purchase_requests.supplier_id = suppliers.supplier_id",
+   "evidence": [
+    {
+     "segment": "s_856ae5eb709b76",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "e_7bd71277db",
+   "source": "n_6577125977",
+   "target": "n_3efb1ab7f4",
+   "name": "contracts with the supplier named on the purchase request",
+   "category": "references",
+   "cardinality": "N:M",
+   "join": "purchase_requests.supplier_id = contracts.supplier_id",
+   "evidence": [
+    {
+     "segment": "s_856ae5eb709b76",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "e_f68555d405",
+   "source": "n_6577125977",
+   "target": "n_089609c78f",
+   "name": "department budget for the requesting department",
+   "category": "references",
+   "cardinality": "N:1",
+   "join": "purchase_requests.department = Budget by department.Department",
+   "evidence": [
+    {
+     "segment": "s_856ae5eb709b76",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "e_7ee1defa2f",
+   "source": "n_6577125977",
+   "target": "n_fc978d0a2c",
+   "name": "travel claims for the requesting department",
+   "category": "references",
+   "cardinality": "N:1",
+   "join": "purchase_requests.department = travel_claims_2025Q3.department",
+   "evidence": [
+    {
+     "segment": "s_856ae5eb709b76",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "e_bf357ea0cc",
+   "source": "n_6577125977",
+   "target": "n_dbee740256",
+   "name": "supplier category matching the purchase category",
+   "category": "references",
+   "cardinality": "N:M",
+   "join": "purchase_requests.category = suppliers.category",
+   "evidence": [
+    {
+     "segment": "s_856ae5eb709b76",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "e_cb3adbdc6a",
+   "source": "n_a8612cfdcf",
+   "target": "n_6577125977",
+   "name": "contract originates from purchase request",
+   "category": "references",
+   "cardinality": "1:1",
+   "join": "contracts.request_id = purchasing/purchase_requests.csv.request_id",
+   "evidence": [
+    {
+     "segment": "s_81e48aac55d0cd",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "e_f240c1932e",
+   "source": "n_a8612cfdcf",
+   "target": "n_dbee740256",
+   "name": "contract is with supplier",
+   "category": "references",
+   "cardinality": "N:1",
+   "join": "contracts.supplier_id = purchasing/suppliers.csv.supplier_id",
+   "evidence": [
+    {
+     "segment": "s_81e48aac55d0cd",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "e_0794088f44",
+   "source": "n_dbee740256",
+   "target": "n_6577125977",
+   "name": "Supplier category matches purchase-request category.",
+   "category": "references",
+   "cardinality": "N:M",
+   "join": "suppliers.category = purchasing/purchase_requests.csv.category",
+   "evidence": [
+    {
+     "segment": "s_a6f81a151ee9fe",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "e_3e2b0feadd",
+   "source": "n_1ad2dff9c5",
+   "target": "n_b5a30d8b79",
+   "name": "The claim department is matched to the department name in the annual budget by d",
+   "category": "references",
+   "cardinality": "N:1",
+   "join": "travel_claims_2025Q3.department = finance/Annual Budget 2025.xlsx / Budget by department.Department",
+   "evidence": [
+    {
+     "segment": "s_bc1d3b7483be49",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "e_93cd1d3c42",
+   "source": "n_089609c78f",
+   "target": "n_fc978d0a2c",
+   "name": "The department in the budget table matches the department recorded for travel cl",
+   "category": "references",
+   "cardinality": "1:1",
+   "join": "Budget by department.Department = travel_claims_2025Q3.department",
+   "evidence": [
+    {
+     "segment": "s_1fbf6ffb1d969f",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "e_f61701f3b2",
+   "source": "n_b2c35536fd",
+   "target": "n_089609c78f",
+   "name": "Matches the department of the annual budget being adjusted.",
+   "category": "references",
+   "cardinality": "1:1",
+   "join": "Adjustments.Department = finance/Annual Budget 2025.xlsx / Budget by department.Department",
+   "evidence": [
+    {
+     "segment": "s_dd7384c71c4225",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "e_5c30938273",
+   "source": "n_b2c35536fd",
+   "target": "n_fc978d0a2c",
+   "name": "Matches the department recorded on travel claims.",
+   "category": "references",
+   "cardinality": "1:1",
+   "join": "Adjustments.Department = finance/travel_claims_2025Q3.csv / travel_claims_2025Q3.department",
+   "evidence": [
+    {
+     "segment": "s_dd7384c71c4225",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "e_0b52943e8a",
+   "source": "n_ac0244917e",
+   "target": "n_3efb1ab7f4",
+   "name": "is a kind of",
+   "category": "subtype_of"
+  },
+  {
+   "id": "e_d735a240a4",
+   "source": "n_a8612cfdcf",
+   "target": "n_3efb1ab7f4",
+   "name": "is a kind of",
+   "category": "subtype_of"
+  }
+ ],
+ "sources": [
+  {
+   "path": "README.md",
+   "domain": "D_6ea3e332e8",
+   "summary": "Orientation to the shared Operations drive, listing the folders and how policies, purchasing, finance, warehouse, support and meeting records are kept.",
+   "title": "Xingyu Lighting: shared drive of Operations",
+   "applies": "参考资料",
+   "sha256": "09c22e77489cf829827cea3896d905be678b2be17c045586a2e8b8384b42ae5d"
+  },
+  {
+   "path": "finance/Annual Budget 2025.xlsx",
+   "role": "data",
+   "domain": "D_41038a0030",
+   "summary": "To set the annual budget by department and record approved budget adjustments for 2025.",
+   "title": "Annual Budget 2025",
+   "applies": "内部制度；适用：Departments within the organisation (Product, Operations, Warehouse and Support).",
+   "sha256": "2b5d1d2b17f77e755d883b7515c630cdb55a70953eea2f2a66d3ad56292bee22"
+  },
+  {
+   "path": "finance/Finance Report August 2025.docx",
+   "role": "report",
+   "domain": "D_41038a0030",
+   "summary": "To report August 2025 budget execution, payment deadlines and policy compliance issues to management.",
+   "title": "Finance report, August 2025",
+   "applies": "发布：Finance",
+   "sha256": "addc0a5c073b26c790b2c1e7bf662d4da628b668e958208a0f8dc2d7e7898fc8"
+  },
+  {
+   "path": "finance/payments.csv",
+   "role": "data",
+   "domain": "D_41038a0030",
+   "summary": "To record individual payments made against contracts, with dates, kind and amount.",
+   "sha256": "4caff32fd811898831ee3a4d8c9c8d821dcc9ad98de4f28aebbe0695c31a0bf9"
+  },
+  {
+   "path": "finance/travel_claims_2025Q3.csv",
+   "role": "data",
+   "domain": "D_41038a0030",
+   "summary": "To record employee travel expense claims with trip costs and submission dates for reimbursement.",
+   "sha256": "f958d2d4d6a7a4dac1ae62d7a29ae973d276ca0b7a2c702874614701ab82f33f"
+  },
+  {
+   "path": "meetings/2025-06-18 Operations Meeting.md",
+   "role": "minutes",
+   "domain": "D_6ea3e332e8",
+   "summary": "To record decisions of the operations meeting, including a budget increase and a shortened emergency purchase deadline.",
+   "sha256": "63bf61fc40cd47e1e69e112e08dcba67ffb654bf2466cb9f97dcc38b4ecac3bd"
+  },
+  {
+   "path": "meetings/2025-09-10 Operations Meeting.md",
+   "role": "minutes",
+   "domain": "D_6ea3e332e8",
+   "summary": "Records the decisions and temporary duty arrangements taken at the monthly operations meeting.",
+   "title": "Minutes of the operations meeting, 10 September 2025",
+   "applies": "内部制度；适用：External reports use the definition of Operations (only amounts already paid), while the …；时间：10 September 2025",
+   "sha256": "820d973261d20015f5132c8d72d2acc914c23e57732ae241ad1b568d52dd5791"
+  },
+  {
+   "path": "meetings/Positions and Deputies.md",
+   "role": "record",
+   "domain": "D_5713545c13",
+   "summary": "Shows which position is covered by which deputy when the holder is absent.",
+   "sha256": "0d880d7f3817a0afb54fa7c0c7c355d7b7b5e3be25d857161698deae8d79bbf7"
+  },
+  {
+   "path": "policies/Contract and Payment Policy.md",
+   "role": "policy",
+   "domain": "D_e0face8f67",
+   "summary": "Sets contract, payment checking and payment schedule rules Finance and purchasing staff must follow.",
+   "title": "Contract and Payment Policy",
+   "applies": "内部制度；时间：In force since 1 January 2025.",
+   "sha256": "0e2bdc4c68bbe30e9d6bac9383150f1a3bda79110e52991a9bfa8bbefdffdc04"
+  },
+  {
+   "path": "policies/Definitions of Operating Metrics.md",
+   "role": "policy",
+   "domain": "D_6ea3e332e8",
+   "summary": "Defines how Operations calculates the operating metrics used in its reports.",
+   "title": "Definitions of Operating Metrics",
+   "applies": "内部制度；发布：Operations；时间：Used since 1 January 2025",
+   "sha256": "a44806f36b18303c48f3f715171327b949c84ec039405c218c09114c1563e14a"
+  },
+  {
+   "path": "policies/Inventory Rules.md",
+   "role": "policy",
+   "domain": "D_6ea3e332e8",
+   "summary": "Gives the warehouse rules for setting safety stock, triggering replenishment and counting stock.",
+   "title": "Inventory Rules",
+   "applies": "内部制度；适用：The warehouse, covering safety stock replenishment and monthly stocktaking.",
+   "sha256": "681aa17b77e6e89f51b1d5131b9d711c7056c95f3139f056a0836570320cf2af"
+  },
+  {
+   "path": "policies/Purchasing Policy 2024.docx",
+   "role": "policy",
+   "domain": "D_e0face8f67",
+   "summary": "Sets purchasing approval limits and quotation requirements by purchase amount.",
+   "title": "Purchasing Policy (2024 edition)",
+   "applies": "内部制度；时间：In force since 1 January 2024",
+   "sha256": "775aea5c94d873d9b2a366ba0575c2d4cd525d32b3fbcf971004f8f8fd634e08"
+  },
+  {
+   "path": "policies/Purchasing Policy 2025 (in force).docx",
+   "role": "policy",
+   "domain": "D_96f3ae9b0b",
+   "summary": "Sets the rules the business follows when requesting, approving and purchasing goods, including quotation, emergency purchase and supplier conditions.",
+   "title": "Purchasing Policy (2025 edition)",
+   "applies": "内部制度；适用：Departments making purchases, which must submit purchase requests reviewed by the applica…；时间：In force since 1 March 2025; the Purchasing Polic…",
+   "sha256": "a9cb844c7dd8c7c4cf55a4ffe2e43ce3fb363098b7971b762a4b2def978fa50b"
+  },
+  {
+   "path": "policies/Returns and Exchanges Procedure.md",
+   "role": "policy",
+   "domain": "D_7969ba615d",
+   "summary": "Guides customer support and warehouse staff step by step through handling a return or exchange ticket, approval of refunds and payment timing.",
+   "title": "Returns and Exchanges Procedure",
+   "applies": "内部制度",
+   "sha256": "9abcdf48645fed6d63dfdc3186a5ca7b60c4ccd53e846919bb1d37afd3e693c1"
+  },
+  {
+   "path": "policies/Travel Expense Standard.md",
+   "role": "policy",
+   "domain": "D_41038a0030",
+   "summary": "Defines the reimbursement limits and allowed ticket classes for travel expenses so that staff can submit conforming claims.",
+   "title": "Travel Expense Standard",
+   "applies": "内部制度；时间：In force since 1 January 2025",
+   "sha256": "65856c3446bd813ca00ea2ef4c494d0c5d906aed1bb34aa757884fdca24abb71"
+  },
+  {
+   "path": "purchasing/How to Fill In the Comparison Sheet.md",
+   "role": "policy",
+   "domain": "D_96f3ae9b0b",
+   "summary": "Instructs purchasing staff on how to complete and file the quotation comparison sheet that accompanies a purchase request.",
+   "title": "How to fill in the comparison sheet",
+   "applies": "参考资料",
+   "sha256": "d7312893c1745abb8049095dcf9c27f969293e060647192edf38b4edc88f508e"
+  },
+  {
+   "path": "purchasing/Suspension Notice Beichen Drivers.md",
+   "domain": "D_96f3ae9b0b",
+   "summary": "Announces the suspension of purchases from a supplier after failed sampling inspections and states the conditions for resuming cooperation.",
+   "title": "Notice: purchases from Beichen Drivers are suspended",
+   "applies": "内部制度；发布：Purchasing；适用：To all departments；时间：Cooperation is suspended from 15 July 2025",
+   "sha256": "625dbe36707b1c0a9bca1cd881e88f4f33c8fd694d3422768db0a70601a64173"
+  },
+  {
+   "path": "purchasing/contracts.csv",
+   "role": "data",
+   "domain": "D_96f3ae9b0b",
+   "summary": "Lists purchase contracts with the originating purchase request, supplier, amount, signing date and status for tracking contract records.",
+   "sha256": "155ceebec688a015ceece74c17fdafe86a6c00c7eb47a5c543e400df359dd6e5"
+  },
+  {
+   "path": "purchasing/purchase_requests.csv",
+   "role": "data",
+   "domain": "D_96f3ae9b0b",
+   "summary": "Records of purchase requests with department, supplier, amount, approver and status, used to review procurement demand and approval routing.",
+   "sha256": "918192d042bf57e27b2ab6a0e5b14b07202557028ae915db0ec911deedac7d3c"
+  },
+  {
+   "path": "purchasing/suppliers.csv",
+   "role": "data",
+   "domain": "D_96f3ae9b0b",
+   "summary": "Master list of approved suppliers by category with status, approval date and lead time, used for supplier selection and lead-time checks.",
+   "sha256": "010e3f559c8dc52ffb5c3dd110186dda7c8abe6bfe6c32260ba047de88e9965b"
+  },
+  {
+   "path": "support/FAQ and Scripts.md",
+   "domain": "D_7969ba615d",
+   "summary": "Customer service FAQ and scripts guiding agents on handling non-lighting lamps, returns, installed lamps and refund timing.",
+   "title": "FAQ and scripts",
+   "applies": "参考资料",
+   "sha256": "c7b1e6f5cf359eb40ea5c53ff4e3eda04312071c32174f1603acb1ece4ec07f1"
+  },
+  {
+   "path": "support/tickets_2025-08.csv",
+   "role": "data",
+   "domain": "D_7969ba615d",
+   "summary": "Monthly log of customer service tickets with type, linked order, resolution status and refund amount, used to analyse complaint patterns and processing time.",
+   "title": "Support tickets 2025-08",
+   "sha256": "01183550d609c9ac78a1922b641074db710797f16e49f3faabc27f92bd002938"
+  },
+  {
+   "path": "warehouse/August Stocktaking Variances.md",
+   "role": "report",
+   "domain": "D_6ea3e332e8",
+   "summary": "Report of stocktaking quantity variances against book stock with reasons and follow-up action, used to correct inventory records.",
+   "sha256": "0903f3078f64d0b046481b2361e735175f46835826786a982af41145c327f522"
+  },
+  {
+   "path": "warehouse/stock_2025-09.csv",
+   "role": "data",
+   "domain": "D_6ea3e332e8",
+   "summary": "Monthly stock snapshot per material with main supplier, book stock, reserved and awaiting inspection quantities, used for inventory availability checks.",
+   "sha256": "85e14be317892899becb524b6219363d2c3b74c46fa981527b9d7762a8d1b0f7"
+  },
+  {
+   "path": "warehouse/stock_movements_2025Q3.csv",
+   "role": "data",
+   "domain": "D_6ea3e332e8",
+   "summary": "Provides the log of stock movements, recording for each material whether units came in or went out and how many.",
+   "sha256": "3c79e12660b1920b291f07c395932686e8b3347d560ee79e290fc6a749dfbd7a"
+  }
+ ],
+ "segments": [
+  {
+   "id": "s_ff39aecab12c02",
+   "source": "README.md",
+   "locator": "lines:1-10",
+   "title": "Xingyu Lighting: shared drive of Operations",
+   "text": "Xingyu Lighting: shared drive of Operations\n\nThis is example material of the fictional company Xingyu Lighting. All people, suppliers and numbers are made up.\n\n- policies: formal policies; the newest version, marked \"in force\", applies\n- purchasing: purchase requests, contracts, suppliers\n- finance: budget, payments, monthly reports\n- warehouse: stock and stock movements\n- support: tickets, returns and refunds\n- meetings: minutes of the operations meeting; its decisions apply from the date they state"
+  },
+  {
+   "id": "s_1fbf6ffb1d969f",
+   "source": "finance/Annual Budget 2025.xlsx",
+   "locator": "sheet:Budget by department!A1:D5",
+   "title": "Budget by department",
+   "text": "| Department | Budget item | Annual budget (10,000 yuan) | Responsible |\n| --- | --- | --- | --- |\n| Product | Samples and testing | 36 | Shen Yizhou |\n| Operations | Marketing materials | 42 | Gu Nian |\n| Warehouse | Equipment and packaging | 58 | Luo Chuan |\n| Support | After-sales spare parts | 24 | Wen Lan |"
+  },
+  {
+   "id": "s_ad4fc05f11ec02",
+   "source": "finance/Annual Budget 2025.xlsx",
+   "locator": "sheet:Notes!A1:A2",
+   "title": "Notes",
+   "text": "| Amounts in this file are in units of 10,000 yuan. Purchase requests, contracts and payments are in yuan. |\n| --- |\n| Budget adjustments must be approved by the general manager. They are recorded in the sheet \"Adjustments\". |"
+  },
+  {
+   "id": "s_dd7384c71c4225",
+   "source": "finance/Annual Budget 2025.xlsx",
+   "locator": "sheet:Adjustments!A1:E3",
+   "title": "Adjustments",
+   "text": "| Date | Department | Adjustment (10,000 yuan) | Reason | Approved by |\n| --- | --- | --- | --- | --- |\n| 2025-06-20 | Warehouse | 8 | New automatic packing machine | Lin Zhiyuan |\n| 2025-08-05 | Operations | -5 | Trade fair cancelled | Lin Zhiyuan |"
+  },
+  {
+   "id": "s_37a2fa75103f15",
+   "source": "finance/Finance Report August 2025.docx",
+   "locator": "paragraphs:1-2",
+   "title": "Finance report, August 2025",
+   "text": "Finance report, August 2025\n\nPrepared by Finance, Fang Xiao."
+  },
+  {
+   "id": "s_109da217a01d8b",
+   "source": "finance/Finance Report August 2025.docx",
+   "locator": "paragraphs:3-5",
+   "title": "1. Budget execution",
+   "text": "1. Budget execution\n\nIn this report the budget execution rate is calculated as \"(paid + signed but unpaid contracts) ÷ annual budget\", in order to notice overspending early. It differs from the definition behind the figures published by Operations; please say so when quoting it.\n\nThe rate of the Warehouse department rose quickly, mainly because the contract for the automatic packing machine has been signed while the balance has not been paid yet."
+  },
+  {
+   "id": "s_c7d81d2ebcd1fc",
+   "source": "finance/Finance Report August 2025.docx",
+   "locator": "paragraphs:6-7",
+   "title": "2. Payment reminder",
+   "text": "2. Payment reminder\n\nIn September, 4 contracts reach the 30-day payment deadline. Purchasing is asked to hand in the acceptance reports early."
+  },
+  {
+   "id": "s_ae28a45e9fad54",
+   "source": "finance/Finance Report August 2025.docx",
+   "locator": "paragraphs:8-9",
+   "title": "3. Issues",
+   "text": "3. Issues\n\nA spot check found two purchase requests above 30,000 yuan that were approved by the operations director. This does not comply with the policy in force. Purchasing has been asked to explain."
+  },
+  {
+   "id": "s_0ed2c1c7689c40",
+   "source": "finance/payments.csv",
+   "title": "payments",
+   "text": "| payment_id | contract_id | paid_on | kind | amount |\n| --- | --- | --- | --- | --- |\n| PY2025001 | CT2025001 | 2025-03-14 | advance payment | 8880.0 |\n| PY2025002 | CT2025001 | 2025-04-15 | payment on acceptance | 19240.0 |\n| PY2025003 | CT2025002 | 2025-03-21 | advance payment | 7440.0 |\n| PY2025004 | CT2025002 | 2025-04-22 | payment on acceptance | 16120.0 |\n| PY2025005 | CT2025003 | 2025-03-25 | advance payment | 14040.0 |\n| PY2025006 | CT2025003 | 2025-04-26 | payment on acceptance | 30420.0 |\n| PY2025007 | CT2025004 | 2025-04-05 | advance payment | 14040.0 |\n| PY2025008 | CT2025004 | 2025-05-07 | payment on acceptance | 30420.0 |\n| PY2025009 | CT2025005 | 2025-04-08 | advance payment | 21600.0 |\n| PY2025010 | CT2025005 | 2025-05-10 | payment on acceptance | 46800.0 |\n| PY2025011 | CT2025006 | 2025-04-12 | advance payment | 9450.0 |\n| PY2025012 | CT2025006 | 2025-05-14 | payment on acceptance | 20475.0 |\n| PY2025013 | CT2025007 | 2025-04-16 | advance payment | 21600.0 |\n| PY2025014 | CT2025007 | 2025-05-18 | payment on acceptance | 46800.0 |\n| PY2025015 | CT2025008 | 2025-04-23 | advance payment | 14040.0 |\n| PY2025016 | CT2025008 | 2025-05-25 | payment on acceptance | 30420.0 |\n| PY2025017 | CT2025009 | 2025-04-26 | advance payment | 5550.0 |\n| PY2025018 | CT2025009 | 2025-05-28 | payment on acceptance | 12025.0 |\n| PY2025019 | CT2025010 | 2025-04-30 | advance payment | 14040.0 |\n| PY2025020 | CT2025010 | 2025-06-01 | payment on acceptance | 30420.0 |\n| PY2025021 | CT2025011 | 2025-05-04 | advance payment | 14040.0 |\n| PY2025022 | CT2025011 | 2025-06-05 | payment on acceptance | 30420.0 |\n| PY2025023 | CT2025012 | 2025-05-11 | advance payment | 7440.0 |\n| PY2025024 | CT2025012 | 2025-06-12 | payment on acceptance | 16120.0 |\n| PY2025025 | CT2025013 | 2025-05-14 | advance payment | 21600.0 |\n| PY2025026 | CT2025013 | 2025-06-15 | payment on acceptance | 46800.0 |\n| PY2025027 | CT2025014 | 2025-05-18 | advance payment | 9450.0 |\n| PY2025028 | CT2025014 | 2025-06-19 | payment on acceptance | 20475.0 |\n| PY2025029 | CT2025015 | 2025-05-22 | advance payment | 7440.0 |\n| PY2025030 | CT2025015 | 2025-06-23 | payment on acceptance | 16120.0 |\n| PY2025031 | CT2025016 | 2025-05-25 | advance payment | 7440.0 |\n| PY2025032 | CT2025016 | 2025-06-26 | payment on acceptance | 16120.0 |\n| PY2025033 | CT2025017 | 2025-06-05 | advance payment | 14040.0 |\n| PY2025034 | CT2025017 | 2025-07-07 | payment on acceptance | 30420.0 |\n| PY2025035 | CT2025018 | 2025-06-09 | advance payment | 9450.0 |\n| PY2025036 | CT2025018 | 2025-07-11 | payment on acceptance | 20475.0 |\n| PY2025037 | CT2025019 | 2025-06-16 | advance payment | 9450.0 |\n| PY2025038 | CT2025019 | 2025-07-18 | payment on acceptance | 20475.0 |\n| PY2025039 | CT2025020 | 2025-06-27 | advance payment | 14040.0 |\n| PY2025040 | CT2025020 | 2025-07-29 | payment on acceptance | 30420.0 |\n| PY2025041 | CT2025021 | 2025-06-30 | advance payment | 7440.0 |\n| PY2025042 | CT2025022 | 2025-07-04 | advance payment | 21600.0 |\n| PY2025043 | CT2025023 | 2025-07-11 | advance payment | 5550.0 |\n| PY2025044 | CT2025024 | 2025-07-18 | advance payment | 35400.0 |\n| PY2025045 | CT2025025 | 2025-07-22 | advance payment | 5550.0 |\n| PY2025046 | CT2025026 | 2025-07-25 | advance payment | 35400.0 |\n| PY2025047 | CT2025027 | 2025-07-29 | advance payment | 9450.0 |\n| PY2025048 | CT2025028 | 2025-08-02 | advance payment | 21600.0 |"
+  },
+  {
+   "id": "s_bc1d3b7483be49",
+   "source": "finance/travel_claims_2025Q3.csv",
+   "title": "travel_claims_2025Q3",
+   "text": "| claim_id | name | department | city | nights | hotel_cost | meal_allowance | trip_ended_on | submitted_on |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| TE001 | Wen Lan | Support | Shanghai | 2 | 960 | 300 | 2025-07-11 | 2025-07-18 |\n| TE002 | Luo Chuan | Warehouse | Hefei | 1 | 420 | 160 | 2025-07-24 | 2025-07-30 |\n| TE003 | Gu Nian | Operations | Shenzhen | 3 | 1470 | 400 | 2025-08-15 | 2025-09-20 |\n| TE004 | Shen Yizhou | Product | Foshan | 2 | 560 | 240 | 2025-08-28 | 2025-09-03 |\n| TE005 | Fang Xiao | Finance | Beijing | 1 | 480 | 200 | 2025-09-05 | 2025-09-12 |"
+  },
+  {
+   "id": "s_f6d12d1c40afd9",
+   "source": "meetings/2025-06-18 Operations Meeting.md",
+   "locator": "lines:1-7",
+   "title": "Minutes of the operations meeting, 18 June 2025",
+   "text": "Minutes of the operations meeting, 18 June 2025\n\nPresent: Lin Zhiyuan (general manager), Gu Nian, Shen Yizhou, Luo Chuan, Wen Lan, Fang Xiao\n\n1. The warehouse asked for an automatic packing machine. The budget is increased by 80,000 yuan. Lin Zhiyuan agreed.\n2. The paperwork for emergency purchases takes too long. **From 1 July 2025, the deadline for completing it is shortened from 5 working days to 3 working days.** This will be written into the policy at its next revision.\n3. Purchasing follows up on the inspection results of Beichen Drivers. The next meeting decides whether to suspend cooperation."
+  },
+  {
+   "id": "s_8e46a90c4554e6",
+   "source": "meetings/2025-09-10 Operations Meeting.md",
+   "locator": "lines:1-7",
+   "title": "Minutes of the operations meeting, 10 September 2025",
+   "text": "Minutes of the operations meeting, 10 September 2025\n\nPresent: Lin Zhiyuan, Gu Nian, Luo Chuan, Wen Lan, Fang Xiao\n\n1. The budget execution rates in the monthly finance report and in the weekly operations report differ by more than ten percentage points. **Decision: external reports use the definition of Operations (only amounts already paid). The definition of Finance is used only for internal warnings and must be marked \"including signed but unpaid contracts\".**\n2. Gu Nian is on leave from 8 to 17 October. During this time Lin Zhiyuan takes over the approvals of the operations director.\n3. Stock of the 12 W LED driver is short. Luo Chuan recalculates it with the safety stock formula, using the lead time of 15 days of Lihe Drivers."
+  },
+  {
+   "id": "s_30fd64de55c5e7",
+   "source": "meetings/Positions and Deputies.md",
+   "locator": "lines:1-9",
+   "title": "Positions and deputies",
+   "text": "Positions and deputies\n\n| Position | Name | Deputy |\n| --- | --- | --- |\n| General manager | Lin Zhiyuan | Gu Nian (only for matters below 30,000 yuan) |\n| Operations director | Gu Nian | Lin Zhiyuan |\n| Warehouse supervisor | Luo Chuan | None |\n| Support supervisor | Wen Lan | Gu Nian |\n| Finance | Fang Xiao | None |"
+  },
+  {
+   "id": "s_0fca98dd0178cf",
+   "source": "policies/Contract and Payment Policy.md",
+   "locator": "lines:1-21",
+   "title": "Contract and Payment Policy",
+   "text": "Contract and Payment Policy\n\nIn force since 1 January 2025.\n\n1. Contracts\n\nPurchases of 10,000 yuan or more require a written contract. After review by Legal, the contract is signed by the general manager or by a person the general manager has authorised in writing.\n\n2. Conditions for payment\n\nBefore paying, Finance checks three documents: the purchase request, the acceptance report and the invoice. Payment is made only if the supplier, quantity and amount agree in all three.\n\n3. Payment schedule\n\n1. The advance payment must not exceed 30% of the contract amount.\n2. Up to 95% is paid within 30 days after acceptance and receipt of the invoice.\n3. The remaining 5% is a quality deposit and is paid when the warranty period ends.\n\n4. Late payment\n\nIf a payment is late for reasons on our side, the responsible department must explain it at the monthly meeting."
+  },
+  {
+   "id": "s_e4771460269fc1",
+   "source": "policies/Definitions of Operating Metrics.md",
+   "locator": "lines:1-15",
+   "title": "Definitions of Operating Metrics",
+   "text": "Definitions of Operating Metrics\n\nIssued by Operations. Used since 1 January 2025.\n\nBudget execution rate\n\nBudget execution rate = amount paid ÷ annual budget. Only amounts already paid are counted. Contracts that are signed but not yet paid are not included.\n\nOn-time resolution rate\n\nOn-time resolution rate = tickets resolved within 48 hours ÷ tickets received in the month. Tickets with the status \"withdrawn\" are not counted in the denominator.\n\nInventory turnover days\n\nInventory turnover days = average inventory value ÷ average daily outbound cost of the last 90 days."
+  },
+  {
+   "id": "s_709b9733246cec",
+   "source": "policies/Inventory Rules.md",
+   "locator": "lines:1-13",
+   "title": "Inventory Rules",
+   "text": "Inventory Rules\n\nSafety stock\n\nSafety stock = average daily outbound quantity of the last 90 days × purchasing lead time (days) × 1.2.\n\nWhen available stock falls below the safety stock, the warehouse submits a replenishment request on the same day. Available stock = book stock − reserved quantity. It does not include goods awaiting inspection or defective goods.\n\nStocktaking\n\nStock is counted on the last working day of every month. For materials whose variance exceeds 1%, the warehouse supervisor must explain the reason in writing within 3 working days.\n\nVariance = |counted quantity − book quantity| ÷ book quantity."
+  },
+  {
+   "id": "s_9c5e104aaead35",
+   "source": "policies/Purchasing Policy 2024.docx",
+   "locator": "paragraphs:1-2",
+   "title": "Purchasing Policy (2024 edition)",
+   "text": "Purchasing Policy (2024 edition)\n\nDocument number: XY-CG-2024. In force since 1 January 2024."
+  },
+  {
+   "id": "s_08f1aaaf06fbf4",
+   "source": "policies/Purchasing Policy 2024.docx",
+   "locator": "paragraphs:3-5",
+   "title": "Chapter 1 Approval limits",
+   "text": "Chapter 1 Approval limits\n\nA single purchase below 50,000 yuan is approved by the department manager.\n\nA single purchase of 50,000 yuan or more is approved by the general manager."
+  },
+  {
+   "id": "s_654c0e410162c3",
+   "source": "policies/Purchasing Policy 2024.docx",
+   "locator": "paragraphs:6-7",
+   "title": "Chapter 2 Quotations",
+   "text": "Chapter 2 Quotations\n\nA single purchase over 20,000 yuan requires quotations from at least two suppliers."
+  },
+  {
+   "id": "s_b9db70bb59bb7c",
+   "source": "policies/Purchasing Policy 2025 (in force).docx",
+   "locator": "paragraphs:1-2",
+   "title": "Purchasing Policy (2025 edition)",
+   "text": "Purchasing Policy (2025 edition)\n\nDocument number: XY-CG-2025. In force since 1 March 2025. The Purchasing Policy (2024 edition) is repealed on the same date."
+  },
+  {
+   "id": "s_7cae941d58a907",
+   "source": "policies/Purchasing Policy 2025 (in force).docx",
+   "locator": "paragraphs:3-5",
+   "title": "Chapter 1 Purchase requests",
+   "text": "Chapter 1 Purchase requests\n\nBefore any purchase, the department must fill in a purchase request stating the purpose, the budget item and the expected amount. Finance does not pay for purchases without a purchase request.\n\nThe purchase request is first reviewed by the manager of the applicant's department. Purchasing handles it within 2 working days."
+  },
+  {
+   "id": "s_7d7368a687eb97",
+   "source": "policies/Purchasing Policy 2025 (in force).docx",
+   "locator": "paragraphs:6-7;table:1;paragraphs:8",
+   "title": "Chapter 2 Approval limits",
+   "text": "Chapter 2 Approval limits\n\nApproval depends on the amount of the purchase request including tax:\n\n| Amount including tax | Approver | Time limit |\n| --- | --- | --- |\n| Below 10,000 yuan | Department manager | 1 working day |\n| 10,000 yuan to below 30,000 yuan | Operations director | 2 working days |\n| 30,000 yuan or more | General manager | 3 working days |\n\nSeveral requests to the same supplier within 30 days are added up. They must not be split to avoid approval."
+  },
+  {
+   "id": "s_f2a8c5008cbd32",
+   "source": "policies/Purchasing Policy 2025 (in force).docx",
+   "locator": "paragraphs:9-10",
+   "title": "Chapter 3 Quotations",
+   "text": "Chapter 3 Quotations\n\nPurchases expected to exceed 20,000 yuan require quotations from at least three suppliers, and the comparison sheet must be kept. For a sole supplier, the operations director must explain the reason in writing."
+  },
+  {
+   "id": "s_743123b7f35439",
+   "source": "policies/Purchasing Policy 2025 (in force).docx",
+   "locator": "paragraphs:11-12",
+   "title": "Chapter 4 Emergency purchases",
+   "text": "Chapter 4 Emergency purchases\n\nGoods needed because of a production stop or a safety incident may be bought first and documented later. The purchase request and approval must be completed within 5 working days."
+  },
+  {
+   "id": "s_effc0087efcc0f",
+   "source": "policies/Purchasing Policy 2025 (in force).docx",
+   "locator": "paragraphs:13-14",
+   "title": "Chapter 5 Suppliers",
+   "text": "Chapter 5 Suppliers\n\nPurchases may only be made from suppliers whose status in the supplier list is \"approved\". No new orders may be placed with a supplier whose status is \"suspended\" until it is reinstated."
+  },
+  {
+   "id": "s_5cbd2fcdb27dae",
+   "source": "policies/Returns and Exchanges Procedure.md",
+   "locator": "lines:1-9",
+   "title": "Returns and Exchanges Procedure",
+   "text": "Returns and Exchanges Procedure\n\n1. Customer support opens a ticket and checks the order number and the purchase date.\n2. Goods can be returned without a reason within 7 days of delivery if they can still be sold. Goods with a quality problem can be exchanged within 15 days of delivery.\n3. A refund below 500 yuan is approved by the support supervisor. A refund of 500 yuan or more is approved by the operations director.\n4. The warehouse inspects returned goods within 2 working days of receiving them and records the result in the ticket.\n5. Once the goods pass inspection, the refund is paid to the original payment method within 3 working days.\n\nLamps that have been installed cannot be returned without a reason. This does not apply to quality problems."
+  },
+  {
+   "id": "s_835b55c21dc885",
+   "source": "policies/Travel Expense Standard.md",
+   "locator": "lines:1-13",
+   "title": "Travel Expense Standard",
+   "text": "Travel Expense Standard\n\nIn force since 1 January 2025.\n\n| City | Hotel limit (yuan per night) | Meal allowance (yuan per day) |\n| --- | --- | --- |\n| Beijing, Shanghai, Guangzhou, Shenzhen | 500 | 100 |\n| Provincial capitals | 380 | 80 |\n| Other cities | 300 | 80 |\n\n- Second class on high-speed trains and economy class on flights can be reimbursed. A full-fare ticket bought less than 3 days in advance must be explained by the department manager.\n- Claims must be submitted within 10 working days after the trip ends. Claims are no longer accepted after 30 days.\n- No meal allowance is paid for days on which the host provides meals."
+  },
+  {
+   "id": "s_c6ad12bd8fb780",
+   "source": "purchasing/How to Fill In the Comparison Sheet.md",
+   "locator": "lines:1-6",
+   "title": "How to fill in the comparison sheet",
+   "text": "How to fill in the comparison sheet\n\n- Convert all three quotations to unit prices including tax before comparing them. Show freight in a separate row.\n- If a quotation is valid for less than 15 days, say so in the remarks.\n- If the chosen quotation is not the lowest, the reason must be stated.\n- File the comparison sheet together with the purchase request. The file name starts with the request number."
+  },
+  {
+   "id": "s_1bbde4a73a31ab",
+   "source": "purchasing/Suspension Notice Beichen Drivers.md",
+   "locator": "lines:1-11",
+   "title": "Notice: purchases from Beichen Drivers are suspended",
+   "text": "Notice: purchases from Beichen Drivers are suspended\n\nTo all departments:\n\nIn May and June, two consecutive batches of LED drivers from Beichen Drivers (S004) had a defect rate above 3% in the sampling inspection. Cooperation is suspended from 15 July 2025.\n\n- No new orders may be placed during the suspension. Signed contracts are carried out under their original terms, and all deliveries are fully inspected.\n- LED drivers are supplied by Lihe Drivers (S007) instead.\n- To resume cooperation, the supplier must pass a re-inspection by Ruian Testing (S006) and be approved by the operations director.\n\nPurchasing, 14 July 2025"
+  },
+  {
+   "id": "s_81e48aac55d0cd",
+   "source": "purchasing/contracts.csv",
+   "title": "contracts",
+   "text": "| contract_id | request_id | supplier_id | amount | signed_on | status |\n| --- | --- | --- | --- | --- | --- |\n| CT2025001 | PR2025001 | S003 | 29600 | 2025-03-12 | completed |\n| CT2025002 | PR2025003 | S007 | 24800 | 2025-03-19 | completed |\n| CT2025003 | PR2025004 | S005 | 46800 | 2025-03-23 | completed |\n| CT2025004 | PR2025007 | S002 | 46800 | 2025-04-03 | completed |\n| CT2025005 | PR2025008 | S004 | 72000 | 2025-04-06 | completed |\n| CT2025006 | PR2025009 | S001 | 31500 | 2025-04-10 | completed |\n| CT2025007 | PR2025010 | S006 | 72000 | 2025-04-14 | completed |\n| CT2025008 | PR2025012 | S002 | 46800 | 2025-04-21 | completed |\n| CT2025009 | PR2025013 | S007 | 18500 | 2025-04-24 | completed |\n| CT2025010 | PR2025014 | S004 | 46800 | 2025-04-28 | completed |\n| CT2025011 | PR2025015 | S001 | 46800 | 2025-05-02 | completed |\n| CT2025012 | PR2025017 | S005 | 24800 | 2025-05-09 | completed |\n| CT2025013 | PR2025018 | S001 | 72000 | 2025-05-12 | completed |\n| CT2025014 | PR2025019 | S001 | 31500 | 2025-05-16 | completed |\n| CT2025015 | PR2025020 | S006 | 24800 | 2025-05-20 | completed |\n| CT2025016 | PR2025021 | S004 | 24800 | 2025-05-23 | completed |\n| CT2025017 | PR2025024 | S005 | 46800 | 2025-06-03 | completed |\n| CT2025018 | PR2025025 | S004 | 31500 | 2025-06-07 | completed |\n| CT2025019 | PR2025027 | S005 | 31500 | 2025-06-14 | completed |\n| CT2025020 | PR2025030 | S006 | 46800 | 2025-06-25 | completed |\n| CT2025021 | PR2025031 | S005 | 24800 | 2025-06-28 | in progress |\n| CT2025022 | PR2025032 | S006 | 72000 | 2025-07-02 | in progress |\n| CT2025023 | PR2025034 | S007 | 18500 | 2025-07-09 | in progress |\n| CT2025024 | PR2025036 | S006 | 118000 | 2025-07-16 | in progress |\n| CT2025025 | PR2025037 | S005 | 18500 | 2025-07-20 | in progress |\n| CT2025026 | PR2025038 | S006 | 118000 | 2025-07-23 | in progress |\n| CT2025027 | PR2025039 | S003 | 31500 | 2025-07-27 | in progress |\n| CT2025028 | PR2025040 | S003 | 72000 | 2025-07-31 | in progress |"
+  },
+  {
+   "id": "s_856ae5eb709b76",
+   "source": "purchasing/purchase_requests.csv",
+   "title": "purchase_requests",
+   "text": "| request_id | requested_on | department | department_manager | supplier_id | category | amount_including_tax | approved_by | status | emergency |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| PR2025001 | 2025-03-06 | Operations | Gu Nian | S003 | packaging | 29600 | operations director | approved | no |\n| PR2025002 | 2025-03-10 | Product | Shen Yizhou | S006 | testing | 6400 | department manager | approved | no |\n| PR2025003 | 2025-03-13 | Product | Shen Yizhou | S007 | LED drivers | 24800 | operations director | approved | no |\n| PR2025004 | 2025-03-17 | Product | Shen Yizhou | S005 | logistics | 46800 | general manager | approved | no |\n| PR2025005 | 2025-03-21 | Product | Shen Yizhou | S002 | structural parts | 6400 | department manager | approved | no |\n| PR2025006 | 2025-03-24 | Support | Wen Lan | S004 | LED drivers | 6400 | department manager | approved | no |\n| PR2025007 | 2025-03-28 | Product | Shen Yizhou | S002 | structural parts | 46800 | general manager | approved | no |\n| PR2025008 | 2025-03-31 | Product | Shen Yizhou | S004 | LED drivers | 72000 | general manager | approved | no |\n| PR2025009 | 2025-04-04 | Operations | Gu Nian | S001 | light sources | 31500 | operations director | approved | no |\n| PR2025010 | 2025-04-08 | Product | Shen Yizhou | S006 | testing | 72000 | general manager | approved | no |\n| PR2025011 | 2025-04-11 | Support | Wen Lan | S005 | logistics | 2800 | department manager | approved | no |\n| PR2025012 | 2025-04-15 | Product | Shen Yizhou | S002 | structural parts | 46800 | general manager | approved | no |\n| PR2025013 | 2025-04-18 | Operations | Gu Nian | S007 | LED drivers | 18500 | operations director | approved | no |\n| PR2025014 | 2025-04-22 | Operations | Gu Nian | S004 | LED drivers | 46800 | general manager | approved | yes |\n| PR2025015 | 2025-04-26 | Warehouse | Luo Chuan | S001 | light sources | 46800 | general manager | approved | no |\n| PR2025016 | 2025-04-29 | Operations | Gu Nian | S007 | LED drivers | 6400 | department manager | approved | no |\n| PR2025017 | 2025-05-03 | Operations | Gu Nian | S005 | logistics | 24800 | operations director | approved | no |\n| PR2025018 | 2025-05-06 | Product | Shen Yizhou | S001 | light sources | 72000 | general manager | approved | no |\n| PR2025019 | 2025-05-10 | Operations | Gu Nian | S001 | light sources | 31500 | general manager | approved | no |\n| PR2025020 | 2025-05-14 | Support | Wen Lan | S006 | testing | 24800 | operations director | approved | no |\n| PR2025021 | 2025-05-17 | Support | Wen Lan | S004 | LED drivers | 24800 | operations director | approved | no |\n| PR2025022 | 2025-05-21 | Operations | Gu Nian | S003 | packaging | 9800 | department manager | approved | no |\n| PR2025023 | 2025-05-24 | Operations | Gu Nian | S006 | testing | 6400 | department manager | approved | no |\n| PR2025024 | 2025-05-28 | Warehouse | Luo Chuan | S005 | logistics | 46800 | general manager | approved | no |\n| PR2025025 | 2025-06-01 | Warehouse | Luo Chuan | S004 | LED drivers | 31500 | general manager | approved | no |\n| PR2025026 | 2025-06-04 | Product | Shen Yizhou | S003 | packaging | 6400 | department manager | approved | no |\n| PR2025027 | 2025-06-08 | Support | Wen Lan | S005 | logistics | 31500 | operations director | approved | no |\n| PR2025028 | 2025-06-11 | Warehouse | Luo Chuan | S007 | LED drivers | 9800 | department manager | approved | no |\n| PR2025029 | 2025-06-15 | Support | Wen Lan | S004 | LED drivers | 2800 | department manager | approved | no |\n| PR2025030 | 2025-06-19 | Product | Shen Yizhou | S006 | testing | 46800 | general manager | approved | no |\n| PR2025031 | 2025-06-22 | Warehouse | Luo Chuan | S005 | logistics | 24800 | operations director | approved | no |\n| PR2025032 | 2025-06-26 | Warehouse | Luo Chuan | S006 | testing | 72000 | general manager | approved | no |\n| PR2025033 | 2025-06-29 | Support | Wen Lan | S004 | LED drivers | 6400 | department manager | approved | yes |\n| PR2025034 | 2025-07-03 | Product | Shen Yizhou | S007 | LED drivers | 18500 | operations director | approved | no |\n| PR2025035 | 2025-07-07 | Product | Shen Yizhou | S004 | LED drivers | 2800 | department manager | approved | no |\n| PR2025036 | 2025-07-10 | Warehouse | Luo Chuan | S006 | testing | 118000 | general manager | approved | no |\n| PR2025037 | 2025-07-14 | Support | Wen Lan | S005 | logistics | 18500 | operations director | approved | no |\n| PR2025038 | 2025-07-17 | Support | Wen Lan | S006 | testing | 118000 | general manager | approved | no |\n| PR2025039 | 2025-07-21 | Product | Shen Yizhou | S003 | packaging | 31500 | general manager | approved | no |\n| PR2025040 | 2025-07-25 | Operations | Gu Nian | S003 | packaging | 72000 | general manager | approved | no |\n| PR2025041 | 2025-07-28 | Support | Wen Lan | S001 | light sources | 2800 | department manager | approved | no |\n| PR2025042 | 2025-08-01 | Warehouse | Luo Chuan | S002 | structural parts | 9800 | department manager | pending | no |\n| PR2025043 | 2025-08-04 | Operations | Gu Nian | S006 | testing | 29600 | operations director | pending | no |\n| PR2025044 | 2025-08-08 | Support | Wen Lan | S004 | LED drivers | 6400 | department manager | pending | no |\n| PR2025045 | 2025-08-12 | Support | Wen Lan | S002 | structural parts | 29600 | operations director | pending | no |\n| PR2025046 | 2025-08-15 | Warehouse | Luo Chuan | S005 | logistics | 9800 | department manager | pending | no |\n| PR2025047 | 2025-08-19 | Support | Wen Lan | S007 | LED drivers | 46800 | general manager | pending | no |\n| PR2025048 | 2025-08-22 | Support | Wen Lan | S003 | packaging | 24800 | operations director | pending | no |"
+  },
+  {
+   "id": "s_a6f81a151ee9fe",
+   "source": "purchasing/suppliers.csv",
+   "title": "suppliers",
+   "text": "| supplier_id | name | category | status | approved_on | lead_time_days |\n| --- | --- | --- | --- | --- | --- |\n| S001 | Mingche Optics | light sources | approved | 2023-05-10 | 12 |\n| S002 | Haitang Hardware | structural parts | approved | 2022-11-03 | 9 |\n| S003 | Yuanfan Packaging | packaging | approved | 2024-02-18 | 5 |\n| S004 | Beichen Drivers | LED drivers | suspended | 2023-08-22 | 18 |\n| S005 | Qingmu Logistics | logistics | approved | 2024-06-01 | 2 |\n| S006 | Ruian Testing | testing | approved | 2024-09-12 | 7 |\n| S007 | Lihe Drivers | LED drivers | approved | 2025-04-08 | 15 |"
+  },
+  {
+   "id": "s_7c52f2e18feed3",
+   "source": "support/FAQ and Scripts.md",
+   "locator": "lines:1-9",
+   "title": "FAQ and scripts",
+   "text": "FAQ and scripts\n\n**The lamp does not light up. What should the customer do?** First ask the customer to check the power supply and the switch, then replace the LED driver. The 12 W model produced between May and June 2025 has a higher failure rate: send a replacement at once, without asking the customer to return it for testing.\n\n**How long can goods be returned?** Goods can be returned without a reason within 10 days of delivery, as long as they can still be sold.\n\n**Can a lamp be returned after it has been installed?** Not without a reason. With a quality problem, yes.\n\n**How long does a refund take?** It is paid to the original payment method within 3 working days after the goods pass inspection. Do not promise that it arrives on the same day."
+  },
+  {
+   "id": "s_9c82490056e3ab",
+   "source": "support/tickets_2025-08.csv",
+   "title": "tickets_2025-08",
+   "text": "60 rows of data, 8 columns.\n- ticket_id: text, different in every row\n- received_at: Date, different in every row, 2025-08-01 20:00:00 to 2025-08-28 21:00:00\n- order_id: text, different in every row\n- type: text, values: installation question, return without reason, quality problem, damaged in transit\n- material_id: text, 25% filled, values: M04, M02, M03\n- status: text, values: resolved, withdrawn, open\n- resolved_at: Date, 78% filled, 2025-08-04 00:00:00 to 2025-08-29 11:00:00\n- refund_amount: number, 0 to 899\n\nFirst 5 rows:\n\n| ticket_id | received_at | order_id | type | material_id | status | resolved_at | refund_amount |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| TK0001 | 2025-08-01 20:00:00 | SO25082601 | damaged in transit |  | resolved | 2025-08-04 00:00:00 | 0 |\n| TK0002 | 2025-08-02 07:00:00 | SO25082038 | installation question |  | resolved | 2025-08-04 05:00:00 | 0 |\n| TK0003 | 2025-08-02 18:00:00 | SO25085541 | damaged in transit |  | resolved | 2025-08-04 16:00:00 | 0 |\n| TK0004 | 2025-08-03 05:00:00 | SO25089572 | installation question |  | resolved | 2025-08-04 11:00:00 | 0 |\n| TK0005 | 2025-08-03 16:00:00 | SO25083246 | return without reason |  | withdrawn |  | 399 |"
+  },
+  {
+   "id": "s_c410983b373313",
+   "source": "warehouse/August Stocktaking Variances.md",
+   "locator": "lines:1-11",
+   "title": "Stocktaking variances in August",
+   "text": "Stocktaking variances in August\n\nDate of the count: 29 August 2025. Filled in by: Luo Chuan.\n\n| Material ID | Book quantity | Counted quantity | Reason |\n| --- | --- | --- | --- |\n| M02 | 412 | 398 | 14 defective pieces were returned, but not deducted in the system in time |\n| M05 | 655 | 655 | No variance |\n| M06 | 1,020 | 1,004 | Packing losses were not recorded |\n\nAction: from September, packing losses are recorded every day."
+  },
+  {
+   "id": "s_c9f72873382f6c",
+   "source": "warehouse/stock_2025-09.csv",
+   "title": "stock_2025-09",
+   "text": "| material_id | material | main_supplier | book_stock | reserved | awaiting_inspection |\n| --- | --- | --- | --- | --- | --- |\n| M01 | LED board | S001 | 569 | 29 | 4 |\n| M02 | LED driver 12 W | S004 | 393 | 56 | 5 |\n| M03 | LED driver 24 W | S007 | 327 | 13 | 23 |\n| M04 | aluminium lamp arm | S002 | 209 | 3 | 25 |\n| M05 | lamp shade | S002 | 831 | 42 | 2 |\n| M06 | outer carton | S003 | 780 | 41 | 8 |"
+  },
+  {
+   "id": "s_54b18509ab338d",
+   "source": "warehouse/stock_movements_2025Q3.csv",
+   "title": "stock_movements_2025Q3",
+   "text": "| movement_id | date | material_id | direction | quantity |\n| --- | --- | --- | --- | --- |\n| L0001 | 2025-07-02 | M01 | in | 192 |\n| L0071 | 2025-07-02 | M06 | in | 364 |\n| L0015 | 2025-07-03 | M02 | in | 206 |\n| L0029 | 2025-07-03 | M03 | in | 325 |\n| L0043 | 2025-07-04 | M04 | in | 293 |\n| L0057 | 2025-07-04 | M05 | in | 352 |\n| L0016 | 2025-07-07 | M02 | out | 98 |\n| L0058 | 2025-07-07 | M05 | out | 150 |\n| L0002 | 2025-07-08 | M01 | out | 132 |\n| L0030 | 2025-07-08 | M03 | out | 84 |\n| L0044 | 2025-07-08 | M04 | out | 115 |\n| L0072 | 2025-07-09 | M06 | out | 108 |\n| L0003 | 2025-07-13 | M01 | out | 132 |\n| L0017 | 2025-07-13 | M02 | out | 42 |\n| L0031 | 2025-07-13 | M03 | out | 98 |\n| L0059 | 2025-07-14 | M05 | out | 100 |\n| L0045 | 2025-07-15 | M04 | out | 161 |\n| L0073 | 2025-07-16 | M06 | out | 216 |\n| L0060 | 2025-07-19 | M05 | out | 100 |\n| L0004 | 2025-07-20 | M01 | out | 198 |\n| L0018 | 2025-07-20 | M02 | out | 98 |\n| L0074 | 2025-07-20 | M06 | out | 252 |\n| L0032 | 2025-07-21 | M03 | out | 56 |\n| L0046 | 2025-07-21 | M04 | out | 138 |\n| L0019 | 2025-07-25 | M02 | out | 98 |\n| L0033 | 2025-07-25 | M03 | out | 56 |\n| L0047 | 2025-07-25 | M04 | out | 115 |\n| L0075 | 2025-07-26 | M06 | out | 252 |\n| L0005 | 2025-07-27 | M01 | out | 165 |\n| L0061 | 2025-07-28 | M05 | out | 100 |\n| L0020 | 2025-07-31 | M02 | in | 336 |\n| L0048 | 2025-07-31 | M04 | in | 262 |\n| L0076 | 2025-07-31 | M06 | in | 418 |\n| L0006 | 2025-08-01 | M01 | in | 152 |\n| L0034 | 2025-08-02 | M03 | in | 420 |\n| L0062 | 2025-08-03 | M05 | in | 224 |\n| L0021 | 2025-08-07 | M02 | out | 42 |\n| L0063 | 2025-08-07 | M05 | out | 125 |\n| L0077 | 2025-08-07 | M06 | out | 216 |\n| L0007 | 2025-08-08 | M01 | out | 198 |\n| L0035 | 2025-08-08 | M03 | out | 42 |\n| L0049 | 2025-08-09 | M04 | out | 92 |\n| L0078 | 2025-08-12 | M06 | out | 252 |\n| L0064 | 2025-08-13 | M05 | out | 175 |\n| L0008 | 2025-08-14 | M01 | out | 231 |\n| L0036 | 2025-08-14 | M03 | out | 98 |\n| L0050 | 2025-08-14 | M04 | out | 92 |\n| L0022 | 2025-08-15 | M02 | out | 98 |\n| L0009 | 2025-08-18 | M01 | out | 132 |\n| L0065 | 2025-08-18 | M05 | out | 75 |\n| L0079 | 2025-08-19 | M06 | out | 144 |\n| L0023 | 2025-08-20 | M02 | out | 56 |\n| L0037 | 2025-08-20 | M03 | out | 56 |\n| L0051 | 2025-08-21 | M04 | out | 92 |\n| L0052 | 2025-08-24 | M04 | out | 161 |\n| L0066 | 2025-08-25 | M05 | out | 75 |\n| L0024 | 2025-08-26 | M02 | out | 70 |\n| L0038 | 2025-08-26 | M03 | out | 56 |\n| L0010 | 2025-08-27 | M01 | out | 198 |\n| L0080 | 2025-08-27 | M06 | out | 144 |\n| L0025 | 2025-08-30 | M02 | in | 392 |\n| L0081 | 2025-08-30 | M06 | in | 211 |\n| L0039 | 2025-08-31 | M03 | in | 264 |\n| L0067 | 2025-08-31 | M05 | in | 372 |\n| L0053 | 2025-09-01 | M04 | in | 395 |\n| L0011 | 2025-09-02 | M01 | in | 353 |\n| L0012 | 2025-09-05 | M01 | out | 198 |\n| L0054 | 2025-09-05 | M04 | out | 69 |\n| L0068 | 2025-09-05 | M05 | out | 100 |\n| L0026 | 2025-09-08 | M02 | out | 42 |\n| L0040 | 2025-09-08 | M03 | out | 56 |\n| L0082 | 2025-09-08 | M06 | out | 180 |\n| L0083 | 2025-09-11 | M06 | out | 108 |\n| L0041 | 2025-09-12 | M03 | out | 56 |\n| L0055 | 2025-09-12 | M04 | out | 138 |\n| L0069 | 2025-09-12 | M05 | out | 125 |\n| L0013 | 2025-09-14 | M01 | out | 198 |\n| L0027 | 2025-09-14 | M02 | out | 84 |\n| L0014 | 2025-09-18 | M01 | out | 99 |\n| L0056 | 2025-09-18 | M04 | out | 138 |\n| L0070 | 2025-09-18 | M05 | out | 125 |\n| L0084 | 2025-09-18 | M06 | out | 144 |\n| L0028 | 2025-09-19 | M02 | out | 84 |\n| L0042 | 2025-09-20 | M03 | out | 98 |"
+  }
+ ],
+ "disputes": [
+  {
+   "id": "x_695e75d227",
+   "topic": "Return without a reason deadline",
+   "text": "'Returns and Exchanges Procedure' allows goods that can still be sold to be returned without a reason within 7 days of delivery, while 'FAQ and scripts' allows goods that can still be sold to be returned without a reason within 10 days of delivery.",
+   "sides": [
+    [
+     "r_85768fe0be"
+    ],
+    [
+     "r_6cb75e31f3"
+    ]
+   ]
+  }
+ ]
+}

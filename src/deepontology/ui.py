@@ -26,24 +26,29 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import parse_qs, urlsplit
 
 from .corrections import CorrectionError, Corrections, Entry
+from .i18n import answer_in, t, w, workspace_language
 from .model import Edge, EvidenceRef, Node, Note, normalize
+from .search import search
 from .store import Map
-from .text import estimate_tokens
+from .text import estimate_tokens, pairs
 from .views import (
     CATEGORY_LABELS,
     KIND_LABELS,
-    NOTE_ORDER,
     ROLE_LABELS,
     SOURCE_LABELS,
     STATUS_LABELS,
+    conflict_rows,
     find_material,
     overview,
+    run_search,
 )
 
 if TYPE_CHECKING:
     from .embed import VectorIndex
 
 MAX_HITS = 40
+#: Share of the shorter text's character pairs that two notes have in common.
+LIKE = 0.5
 MAX_BODY = 20_000
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 POLICY = (
@@ -128,6 +133,9 @@ def index(m: Map) -> dict[str, Any]:
         "links": [list(x) for x in _links(m)],
         "notes": dict(Counter(note.type for _, note in g.notes())),
         "segments": len(g.segments),
+        "disputes": conflict_rows(m),
+        "lang": g.workspace.language,
+        "uncompared": g.uncompared,
     }
 
 
@@ -144,16 +152,51 @@ def _refs(m: Map, refs: list[EvidenceRef]) -> list[dict[str, str]]:
     ]
 
 
+#: People look for what holds first and for remarks later.
+_READING = {"rule": 0, "metric": 1, "procedure": 2, "definition": 3, "caveat": 4}
+_TRUST = {"disputed": 0, "verified": 1, "proposed": 2}
+
+
 def _notes(m: Map, notes: list[Note]) -> list[dict[str, Any]]:
-    ranked = sorted(notes, key=lambda x: NOTE_ORDER.index(x.type))
-    return [
-        {
-            **note.model_dump(exclude_defaults=True, exclude={"evidence"}),
-            "status": note.status,
-            "evidence": _refs(m, note.evidence),
-        }
-        for note in ranked
-    ]
+    """Return notes by kind, the ones that matter most first.
+
+    A note that says much the same as an earlier one of its kind names it in ``like``.
+    """
+
+    def rank(note: Note) -> tuple[int, int, float, int]:
+        trust = 0 if note.id in m.disputed else _TRUST[note.status]
+        return _READING[note.type], trust, -m.note_weight(note), -len(note.evidence)
+
+    out: list[dict[str, Any]] = []
+    leads: list[tuple[Note, set[str]]] = []
+    for note in sorted(notes, key=rank):
+        said = pairs(note.text)
+        like = next(
+            (
+                lead.id
+                for lead, words in leads
+                if lead.type == note.type
+                and len(said & words) >= LIKE * max(1, min(len(said), len(words)))
+            ),
+            "",
+        )
+        if not like or note.id in m.disputed:
+            leads.append((note, said))
+            like = ""
+        out.append(
+            {
+                **note.model_dump(exclude_defaults=True, exclude={"evidence"}),
+                "status": note.status,
+                "evidence": _refs(m, note.evidence),
+                **({"like": like} if like else {}),
+                **(
+                    {"disputes": [d.id for d in found]}
+                    if (found := m.disputed.get(note.id))
+                    else {}
+                ),
+            }
+        )
+    return out
 
 
 def _node(m: Map, n: Node) -> dict[str, Any]:
@@ -243,14 +286,26 @@ def note_hits(m: Map, query: str) -> list[dict[str, str]]:
     return out
 
 
+#: Longer texts are taken for a whole task.
+QUESTION_TOKENS = 40
+
+
 def ask(m: Map, task: str, vector: VectorIndex | None = None) -> dict[str, Any] | None:
-    """Return exactly what an agent gets for a task, and what to highlight."""
+    """Return exactly what an agent gets for a question or a task, and what to highlight."""
     if not task.strip():
         return None
-    text = overview(m, task, vector=vector)
+    # An agent asks one question with search and passes a whole task to overview.
+    single = "\n" not in task.strip() and estimate_tokens(task) <= QUESTION_TOKENS
+    text = (run_search if single else overview)(m, task, vector=vector)
     found = find_material(m, task, vector)
+    leads = []
+    for ident in search(m, task, vector=vector).leads:
+        owner, note = m.notes[ident]
+        leads.append({**_notes(m, [note])[0], "owner": owner})
     return {
         "text": text,
+        "tool": "search" if single else "overview",
+        "leads": leads,
         "tokens": estimate_tokens(text),
         "nodes": found.nodes,
         "files": [p for f in found.files for p in f.paths],
@@ -263,8 +318,18 @@ def fixes(m: Map) -> list[dict[str, Any]]:
     from .manage import describe, pending
 
     waiting = pending(m.path.parent)
+    said = {
+        frozenset(normalize(m.notes[i][1].text) for s in d.sides for i in s): d.id
+        for d in m.graph.disputes
+    }
     return [
-        {"kind": e.kind, "args": e.args, "text": describe(e), "pending": e in waiting}
+        {
+            "kind": e.kind,
+            "args": e.args,
+            "text": describe(e),
+            "pending": e in waiting,
+            "dispute": said.get(frozenset(normalize(a) for a in e.args if a), ""),
+        }
         for e in Corrections.load(m.path.parent).entries()
     ]
 
@@ -277,7 +342,7 @@ def change(m: Map, action: str, kind: str, args: list[str]) -> list[dict[str, An
     if action == "undo":
         found = Corrections.load(folder)
         if not found.remove(Entry(kind, tuple(args))):  # type: ignore[arg-type]
-            raise CorrectionError("这条修正已经不在了")
+            raise CorrectionError(t("这条修正已经不在了"))
         found.save(folder)
     else:
         correct(folder, m, kind, args)
@@ -289,18 +354,41 @@ def _script(value: object) -> str:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
 
 
+def examples(m: Map) -> list[str]:
+    """Make questions from the most important processes and metrics."""
+
+    def top(kind: str, count: int) -> list[str]:
+        found = [n for n in m.graph.nodes if n.kind == kind]
+        return [n.name for n in sorted(found, key=lambda n: -m.importance[n.id])[:count]]
+
+    return [w("办理{0}要走哪些步骤，由谁批准", x) for x in top("process", 2)] + [
+        w("{0}怎么计算，数据在哪里", x) for x in top("metric", 1)
+    ]
+
+
 def page(
-    m: Map, *, offline: bool = False, tasks: dict[str, Any] | None = None, key: str = ""
+    m: Map,
+    *,
+    offline: bool = False,
+    tasks: dict[str, Any] | None = None,
+    key: str = "",
+    questions: list[str] | None = None,
+    vector: VectorIndex | None = None,
 ) -> str:
-    """Return the page; *offline* puts all details in, *key* allows it to record corrections."""
+    """Return the page; *offline* puts all details in, *key* allows it to record corrections.
+
+    *questions* are offered on the first page. An offline page holds their answers.
+    """
     data = index(m)
     data["key"] = key
+    data["examples"] = questions or examples(m)
     if tasks:
         data["groups"] = tasks["groups"]
         data["tasksNote"] = tasks.get("note", "")
         data["tasks"] = [_task_line(t, len(tasks["groups"])) for t in tasks["tasks"]]
     if offline:
         data["items"] = {i: item(m, i) for i in (*m.nodes, *m.edges, *m.sources)}
+        data["asks"] = {q: ask(m, q, vector) for q in data["examples"]}
         data["texts"] = {i: segment(m, i) for i in m.segments}
         data["details"] = {t["id"]: t for t in tasks["tasks"]} if tasks else {}
     html = files("deepontology").joinpath("ui.html").read_text(encoding="utf-8")
@@ -313,11 +401,12 @@ def server(
     port: int = 8790,
     tasks: dict[str, Any] | None = None,
     vector: VectorIndex | None = None,
+    questions: list[str] | None = None,
 ) -> ThreadingHTTPServer:
     """Return a server that is bound but not started."""
     editable = host in LOCAL_HOSTS and (m.path.parent / "state.sqlite").is_file()
     key = secrets.token_urlsafe(24) if editable else ""
-    html = page(m, tasks=tasks, key=key).encode()
+    html = page(m, tasks=tasks, key=key, questions=questions).encode()
     details = {t["id"]: t for t in tasks["tasks"]} if tasks else {}
     lock = threading.Lock()
     routes: dict[str, Callable[[str], object]] = {
@@ -359,14 +448,15 @@ def server(
         def do_POST(self) -> None:  # noqa: N802
             if not self._known_host():
                 return
+            answer_in(self.headers.get("X-Lang", workspace_language()))
             # Another site can send requests here, but cannot read the key out of the page.
             given = self.headers.get("X-Key", "")
             if not key or not secrets.compare_digest(given.encode(), key.encode()):
-                self._json(403, {"error": "页面已过期，请刷新"})
+                self._json(403, {"error": t("页面已过期，请刷新")})
                 return
             size = self.headers.get("Content-Length", "")
             if self.path not in {"/fix", "/undo"} or not size.isdigit() or int(size) > MAX_BODY:
-                self._json(400, {"error": "请求有误"})
+                self._json(400, {"error": t("请求有误")})
                 return
             try:
                 body = json.loads(self.rfile.read(int(size)))
@@ -376,7 +466,7 @@ def server(
             except CorrectionError as error:
                 self._json(400, {"error": str(error)})
             except (ValueError, KeyError, TypeError):
-                self._json(400, {"error": "请求有误"})
+                self._json(400, {"error": t("请求有误")})
             else:
                 self._json(200, answer)
 

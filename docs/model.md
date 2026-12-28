@@ -16,7 +16,8 @@ Graph
 │   └── evidence[]   Cited passages
 ├── edges[]          Directed relations between nodes (can also have notes and evidence)
 ├── sources[]        Files in the workspace  ┐
-└── segments[]       Passages in the files   ┘ Evidence layer
+├── segments[]       Passages in the files   ┘ Evidence layer
+└── disputes[]       Statements that contradict each other and wait for a decision
 ```
 
 All IDs must be unique across the map. Nodes, relations, statements, passages and business domains share one namespace. IDs can contain only letters, digits and `_ . : -`. Recommended prefixes are `n_` for nodes, `e_` for relations, `r_` for rules, `s_` for passages and `D_` for business domains. Unknown fields raise an error so typos cannot pass unnoticed.
@@ -113,6 +114,10 @@ Table output is limited to 500 rows. Read paths must stay under the workspace ro
 ## Business domain (Domain)
 
 `{id, name, summary, shared}`. Business domains are used only for the overview and navigation and play no part in reasoning. `shared: true` marks a common domain such as organizations or people that several domains reference.
+
+## Contradiction (Dispute)
+
+`{id, topic, kind, text, sides}`. `sides` holds two or more lists of statement IDs; statements on one side agree. `kind` is `conflict` when they cannot both hold and `unclear` when the files do not say why they differ. The build writes this list, and `deepontology conflicts` and the web page read it. The version to use for now is not stored. It is worked out when the map is read, see [mcp.md](mcp.md).
 
 ## Validation
 

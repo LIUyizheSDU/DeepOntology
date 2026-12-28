@@ -1,0 +1,7 @@
+material_id,material,main_supplier,book_stock,reserved,awaiting_inspection
+M01,LED board,S001,569,29,4
+M02,LED driver 12 W,S004,393,56,5
+M03,LED driver 24 W,S007,327,13,23
+M04,aluminium lamp arm,S002,209,3,25
+M05,lamp shade,S002,831,42,2
+M06,outer carton,S003,780,41,8

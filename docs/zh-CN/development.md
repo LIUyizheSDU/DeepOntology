@@ -28,6 +28,20 @@ SCORE=score.wav node render.mjs film zh ../film-zh.mp4
 
 需要的 Node 包写在 `render.mjs` 开头，不属于本项目的依赖。`social-preview.png` 要在 GitHub 的仓库设置里手动上传。
 
+## 两种语言的文字
+
+代码里的中文句子就是 `src/deepontology/locale/en.json` 的键。`t()` 按界面语言取文字，`w()` 按图谱语言取文字，`pick()` 在中文和英文的匹配规则之间选。有文字缺译文，或占位符对不上，测试会失败。网页上的文字在 `ui.html` 里另有一份对照表。
+
+要重建自带示例，把 `src/deepontology/example/<语言>/workspace` 复制到别处建图，再把得到的 `graph.json` 放回 `workspace` 旁边。
+
+## 发布新版本
+
+1. 在 `pyproject.toml` 改版本号，更新 `CHANGELOG.md`，合并。
+2. 推送标签，例如 `v0.1.0`。`.github/workflows/release.yml` 会打包、用打好的包试运行示例，再上传到 PyPI。
+3. `main` 有更新时，`.github/workflows/pages.yml` 会发布在线示例。
+
+上传需要先在 PyPI 上为这个仓库登记[可信发布者](https://docs.pypi.org/trusted-publishers/)，工作流填 `release.yml`，环境填 `pypi`。在线示例需要开启 GitHub Pages，来源选“GitHub Actions”。
+
 ## 手写图谱
 
 图谱也可以不经过模型，直接按 [model.md](model.md) 的格式手写。`examples/procurement/` 是一个例子：
@@ -53,20 +67,22 @@ uv run deepontology search "请购单超过5万谁审批" --map .local/example.s
 │   ├── search.py           多通道检索和排序
 │   ├── embed.py            可选向量：模型管理、建索引、近邻查询
 │   ├── views.py            四个接口的文本输出
+│   ├── disputes.py         未处理的冲突暂按哪一种
 │   ├── files.py            按路径读工作区文件
 │   ├── tabular.py          把表格文件装进 SQLite，供 SQL 查询
 │   ├── mcp_server.py       MCP 服务
-│   ├── ui.py, ui.html      网页界面：双层图谱、任务试问、修正入口
+│   ├── ui.py, ui.html      网页：处理冲突、试查、浏览地图、修正
+│   ├── i18n.py, locale/    界面和图谱的语言，英文译文
 │   ├── cli.py              命令行：参数和查询命令
 │   ├── manage.py           init、build、status、doctor、fix 命令
 │   ├── settings.py         auth、config、rule、files 命令
 │   ├── credentials.py      保存在用户目录里的密钥
 │   ├── jobs.py             构建锁、进度、后台运行和停止
-│   ├── skill/              教 agent 使用命令行的技能
+│   ├── skill/              教 agent 使用命令行的技能，中英文各一份
 │   ├── project.py          .deepontology 目录的查找、退出码
 │   ├── clients.py          各客户端的 MCP 配置，安装技能
 │   ├── corrections.py      人工修正的读写
-│   ├── demo.py, example/   自带示例：虚构工作区和建好的图谱
+│   ├── demo.py, example/   自带示例：虚构工作区和建好的图谱，中英文各一份
 │   └── build/              建图流程
 │       ├── inventory.py    盘点和排除规则
 │       ├── parsers.py      各种格式的解析
@@ -96,9 +112,9 @@ uv run deepontology search "请购单超过5万谁审批" --map .local/example.s
 │       ├── config.py       模型和任务配置
 │       ├── llm.py          模型调用层
 │       ├── schemas.py      14 个任务的输出格式
-│       └── prompts/        14 个任务的提示词
+│       └── prompts/        14 个任务的提示词，英文版在 en/
 ├── examples/procurement/   虚构示例：图谱 JSON + 工作区文件
-├── examples/build.toml     建图配置示例
+├── examples/build.zh-CN.toml  建图配置示例
 ├── bench/                  Workspace-Bench 评测脚本和两轮结果（见 bench/README.md）
 └── tests/                  pytest
 ```

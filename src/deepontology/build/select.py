@@ -14,8 +14,10 @@ from collections import Counter, defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from ..i18n import w
 from ..model import normalize
-from .cards import KEYWORDS, keyword_score
+from ..text import sentences
+from .cards import keyword_score, keywords
 from .guidance import Wishes
 from .inventory import kind_of
 from .schemas import Card, Skeleton
@@ -26,7 +28,6 @@ BATCH_TOKENS = 2500
 #: Share of the budget that is split evenly between domains before ranking.
 FLOOR = 0.4
 MIN_CHARS = 24
-_SENTENCE = re.compile(r"\n+|(?<=[。！？；])")
 _DIGITS = re.compile(r"\d+")
 MUST, POINTED, KEYWORD, AUDIT = 1, 2, 3, 9
 MEMBER = "成套文件的其他成员"
@@ -71,7 +72,7 @@ class Plan:
 
 def _rule_lines(text: str) -> set[str]:
     """Return the sentences with rule words, digits masked."""
-    return {_DIGITS.sub("#", normalize(s)) for s in _SENTENCE.split(text) if KEYWORDS.search(s)}
+    return {_DIGITS.sub("#", normalize(s)) for s in sentences(text) if keywords().search(s)}
 
 
 def file_roles(work: Work) -> dict[str, str]:
@@ -273,5 +274,5 @@ def by_domain(batches: list[Batch]) -> dict[str, int]:
     """Return the tokens planned per domain."""
     out: dict[str, int] = defaultdict(int)
     for b in batches:
-        out[b.domain or "（未归类）"] += b.tokens
+        out[b.domain or w("（未归类）")] += b.tokens
     return dict(sorted(out.items(), key=lambda kv: -kv[1]))

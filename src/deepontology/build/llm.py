@@ -19,6 +19,7 @@ from typing import Any, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
+from ..i18n import w, workspace_language
 from ..text import estimate_tokens
 from .config import Config, Model, Role, Task
 from .state import State
@@ -125,12 +126,15 @@ def _broken(error: Exception) -> bool:
 
 def load_prompt(name: str) -> tuple[str, list[str]]:
     """Return a prompt and the names of the material sections it expects."""
-    text = (resources.files(__package__) / "prompts" / f"{name}.md").read_text(encoding="utf-8")
+    folder = resources.files(__package__) / "prompts"
+    file = folder / "en" / f"{name}.md" if workspace_language() == "en" else folder / f"{name}.md"
+    text = file.read_text(encoding="utf-8")
     first, _, rest = text.partition("\n")
-    if not first.startswith("材料："):
-        return text.strip(), []
-    names = [n.strip() for n in first.removeprefix("材料：").split("、") if n.strip()]
-    return rest.strip(), names
+    for label, comma in (("材料：", "、"), ("Material: ", ", ")):
+        if first.startswith(label):
+            names = [n.strip() for n in first.removeprefix(label).split(comma) if n.strip()]
+            return rest.strip(), names
+    return text.strip(), []
 
 
 class NotAsked(LLMError):
@@ -146,7 +150,7 @@ WISHES = """\
 """
 
 
-def system_prompt(task: Task, language: str, output: type[BaseModel]) -> str:
+def system_prompt(task: Task, output: type[BaseModel]) -> str:
     """Join the shared rules, the task prompt and the output schema.
 
     Nothing here depends on the material, so providers can cache the prefix.
@@ -154,8 +158,10 @@ def system_prompt(task: Task, language: str, output: type[BaseModel]) -> str:
     common, _ = load_prompt("common")
     body, _ = load_prompt(task)
     schema = json.dumps(output.model_json_schema(), ensure_ascii=False, sort_keys=True)
-    rules = common.replace("{工作区语言}", language)
-    return f"{rules}\n\n{body}\n\n输出必须是一个 JSON 对象，并符合这个 JSON Schema：\n{schema}"
+    rules = common.replace("{工作区语言}", "中文")
+    return w(
+        "{0}\n\n{1}\n\n输出必须是一个 JSON 对象，并符合这个 JSON Schema：\n{2}", rules, body, schema
+    )
 
 
 class LLM:
@@ -166,13 +172,11 @@ class LLM:
         config: Config,
         state: State | None = None,
         *,
-        language: str = "中文",
         dry: bool = False,
         clients: Mapping[Role, Any] | None = None,
     ) -> None:
         self.config = config
         self.state = state
-        self.language = language
         #: Use stored answers only; anything else raises :class:`NotAsked`.
         self.dry = dry
         self.usage: dict[str, Counter[str]] = {}
@@ -198,7 +202,7 @@ class LLM:
         parts = [
             self.config.model(task).model,
             self.config.setting(task).thinking,
-            system_prompt(task, self.language, output),
+            system_prompt(task, output),
         ]
         return hashlib.sha256("\0".join(parts).encode()).hexdigest()
 
@@ -228,15 +232,15 @@ class LLM:
         setting = self.config.setting(task)
         role = self.config.role(task)
         model = self.config.model(task)
-        system = system_prompt(task, self.language, output)
+        system = system_prompt(task, output)
         if wishes:
-            system += f"\n\n{WISHES}\n{wishes}"
-        user = "\n\n".join(f"## {name}\n{material[name] or '（无）'}" for name in expected)
+            system += f"\n\n{w(WISHES)}\n{wishes}"
+        user = "\n\n".join(f"## {name}\n{material[name] or w('（无）')}" for name in expected)
         # Long material makes models forget the format, so it is repeated at the end.
-        user += f"\n\n## 输出\n{_reminder(output)}"
+        user += w("\n\n## 输出\n{0}", _reminder(output))
         if setting.thinking != "high":
             # Some servers think even when told not to, and draft the whole answer.
-            user += "\n" + BRIEF
+            user += "\n" + w(BRIEF)
         images = list(images)
         parts = [model.model, setting.thinking, system, user]
         parts += [hashlib.sha256(data).hexdigest() for _, data in images]
@@ -284,10 +288,12 @@ class LLM:
             self._count(task, {"requests": 1, **usage})
             text = reply.text.strip()
             if reply.finish == "length":
-                raise LLMError(f"{task}: 输出超过 {model.max_output_tokens} token，请减小每批材料")
+                raise LLMError(
+                    w("{0}: 输出超过 {1} token，请减小每批材料", task, model.max_output_tokens)
+                )
             if not text:
                 # JSON mode may return blanks; asking again usually helps.
-                problem = "返回了空内容"
+                problem = w("返回了空内容")
                 continue
             try:
                 answer, dropped = _parse(output, text, last=attempt == REPAIRS)
@@ -302,14 +308,17 @@ class LLM:
                 messages = [
                     *messages[:2],
                     {"role": "assistant", "content": text},
-                    {"role": "user", "content": f"输出不符合要求：\n{problem}\n请重新输出 JSON。"},
+                    {
+                        "role": "user",
+                        "content": w("输出不符合要求：\n{0}\n请重新输出 JSON。", problem),
+                    },
                 ]
                 continue
             if self.state is not None:
                 body = answer.model_dump_json()
                 self.state.save_answer(key, task, model.model, body, json.dumps(usage))
             return answer
-        raise LLMError(f"{task}: 连续 {REPAIRS + 1} 次没有得到合格的输出：{problem}")
+        raise LLMError(w("{0}: 连续 {1} 次没有得到合格的输出：{2}", task, REPAIRS + 1, problem))
 
     async def _patiently(self, gate: Gate, client: Any, task: str, **request: Any) -> Reply:
         """Ask with a place in the queue, and wait when the service is overloaded."""
@@ -365,7 +374,9 @@ class LLM:
                 self._count(task, {"stalled": 1})
                 slow += time.monotonic() - started > SLOW
                 if attempt == STALLS:
-                    raise LLMError(f"{task}: 连接中断或长时间没有响应：{error!r}") from error
+                    raise LLMError(
+                        w("{0}: 连接中断或长时间没有响应：{1!r}", task, error)
+                    ) from error
                 await asyncio.sleep(RESEND * attempt)
                 continue
             if not finish:
@@ -387,8 +398,8 @@ class LLM:
                     continue
             return Reply("".join(text), finish, counts)
         if slow > 1:
-            raise LLMError(f"{task}: 回答太长，两次都在 {SLOW} 秒后被服务中断")
-        raise LLMError(f"{task}: 回答多次中途断开，或输入多次没有完整送达")
+            raise LLMError(w("{0}: 回答太长，两次都在 {1} 秒后被服务中断", task, SLOW))
+        raise LLMError(w("{0}: 回答多次中途断开，或输入多次没有完整送达", task))
 
     def tokens(self) -> int:
         """Return the tokens used so far, input and output."""
@@ -399,11 +410,11 @@ class LLM:
         total: Counter[str] = Counter()
         for counts in self.usage.values():
             total.update(counts)
-        parts = [f"无响应重发 {total['stalled']}"] if total["stalled"] else []
-        parts += [f"被限流 {total['refused']}"] if total["refused"] else []
-        parts += [f"输入丢失重发 {total['lost']}"] if total["lost"] else []
-        parts += [f"修正格式 {total['trimmed']} 处"] if total["trimmed"] else []
-        return f"（{'，'.join(parts)}）" if parts else ""
+        parts = [w("无响应重发 {0}", total["stalled"])] if total["stalled"] else []
+        parts += [w("被限流 {0}", total["refused"])] if total["refused"] else []
+        parts += [w("输入丢失重发 {0}", total["lost"])] if total["lost"] else []
+        parts += [w("修正格式 {0} 处", total["trimmed"])] if total["trimmed"] else []
+        return w("（{0}）", w("，").join(parts)) if parts else ""
 
     def _count(self, task: str, values: Mapping[str, int]) -> None:
         self.usage.setdefault(task, Counter()).update(values)
@@ -435,8 +446,8 @@ def _reminder(output: type[BaseModel]) -> str:
     for name, field in schema.get("properties", {}).items():
         reference = field.get("items", {}).get("$ref", "").rsplit("/", 1)[-1]
         inner = schema.get("$defs", {}).get(reference, {}).get("properties", {})
-        names.append(f"{name}（每项含 {'、'.join(inner)}）" if inner else name)
-    return f"只输出一个 JSON 对象，不要加说明或代码块标记。顶层字段：{'；'.join(names)}。"
+        names.append(w("{0}（每项含 {1}）", name, w("、").join(inner)) if inner else name)
+    return w("只输出一个 JSON 对象，不要加说明或代码块标记。顶层字段：{0}。", w("；").join(names))
 
 
 def _parse(output: type[T], text: str, *, last: bool) -> tuple[T, int]:
@@ -522,5 +533,8 @@ def _repair(data: Any, problem: Any, last: bool) -> tuple[Any, ...] | None:
 
 
 def _explain(error: ValidationError) -> str:
-    lines = [f"- {'.'.join(map(str, e['loc'])) or '整体'}：{e['msg']}" for e in error.errors()[:10]]
+    lines = [
+        w("- {0}：{1}", ".".join(map(str, e["loc"])) or w("整体"), e["msg"])
+        for e in error.errors()[:10]
+    ]
     return "\n".join(lines)

@@ -7,7 +7,7 @@ Issues and pull requests are welcome, in English or Chinese. 欢迎用中文提 
 ## Good first contributions
 
 - **Incorrectly parsed files.** Create a small file with fictional data that reproduces the problem and add it as a test.
-- **Another language.** Prompts and tool output are Chinese only. Please open an issue first, so we can agree on the approach.
+- **Another language.** The interface and prompts exist in English and Chinese. Interface text is translated in `src/deepontology/locale/`, prompts live in `src/deepontology/build/prompts/`. Please open an issue first, so we can agree on the approach.
 - **Results from another workspace or model.** The main benchmark covers only the operations workspace. Small earlier experiments used a logistics workspace. So far we have tested one model. Negative results are just as useful.
 
 ## Set up

@@ -1,0 +1,45 @@
+# Publishes a version to PyPI when a tag such as v0.2.0 is pushed.
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: The tag must be the version of the package
+        run: test "v$(uv version --short)" = "$GITHUB_REF_NAME"
+      - name: PyPI shows the README without the repository, so its links must be complete
+        run: |
+          raw="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_REF_NAME"
+          page="https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME"
+          sed -i -E \
+            -e "s#(src|srcset)=\"docs/#\1=\"$raw/docs/#g" \
+            -e "s#href=\"([A-Za-z][A-Za-z0-9._/-]*)\"#href=\"$page/\1\"#g" \
+            -e "s#\]\(([A-Za-z][A-Za-z0-9._/-]*)(\#[^)]*)?\)#]($page/\1\2)#g" README.md
+      - run: uv build
+      - name: The package must work on its own
+        run: |
+          for lang in en zh; do
+            uv run --isolated --no-project --with dist/*.whl deepontology demo --lang "$lang" --no-ui
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

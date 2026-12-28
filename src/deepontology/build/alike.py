@@ -1,16 +1,16 @@
-"""Compare short statements by their characters and numbers."""
+"""Compare short statements by their characters or words, and by their numbers."""
 
 from __future__ import annotations
 
 from ..model import normalize
+from ..text import pairs
 from .extract import Claim
 from .quotes import numbers
 
 
 def bigrams(text: str) -> set[str]:
-    """Return the character pairs of a text, or the text itself if it is one character."""
-    flat = normalize(text)
-    return {flat[i : i + 2] for i in range(max(1, len(flat) - 1))}
+    """Return the pairs of a text, or the text itself if it is one character."""
+    return pairs(text) or {normalize(text)}
 
 
 def similarity(a: str, b: str) -> float:

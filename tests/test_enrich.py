@@ -195,11 +195,18 @@ def state(tmp_path: Path) -> Iterator[State]:
 
 
 def run(
-    root: Path, state: State, llm: LLM, until: Stage = "graph", config: Config = CONFIG
+    root: Path,
+    state: State,
+    llm: LLM,
+    until: Stage = "graph",
+    config: Config = CONFIG,
+    approve: Callable[[int, bool], bool] = lambda _, __: True,
 ) -> Enriched:
     result = build(root, state, config, workers=1)
     llm.config = config
-    return asyncio.run(enrich(root, state, config, llm, result, "示例", until=until))
+    return asyncio.run(
+        enrich(root, state, config, llm, result, "示例", until=until, approve=approve)
+    )
 
 
 def wanting(**extra: Any) -> Config:

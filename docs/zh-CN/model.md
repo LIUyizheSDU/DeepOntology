@@ -16,7 +16,8 @@ Graph
 │   └── evidence[]   引用的段落
 ├── edges[]          节点之间的有向关系（也可以带 notes 和 evidence）
 ├── sources[]        工作区里的文件  ┐
-└── segments[]       文件中的段落    ┘ 证据层
+├── segments[]       文件中的段落    ┘ 证据层
+└── disputes[]       互相矛盾、等人决定的说法
 ```
 
 所有 ID 在整张图里唯一（节点、边、知识条目（note）、段落、业务域共用一个命名空间），只能用字母、数字和 `_ . : -`。建议的前缀：节点 `n_`、边 `e_`、规则 `r_`、段落 `s_`、业务域 `D_`。未知字段会直接报错，以免拼错的字段被悄悄忽略。
@@ -113,6 +114,10 @@ Graph
 ## 业务域 Domain
 
 `{id, name, summary, shared}`。业务域只用于总览和导航，不参与推理。`shared: true` 表示组织、人员这类被多个域引用的公共域。
+
+## 冲突 Dispute
+
+`{id, topic, kind, text, sides}`。`sides` 是两组或更多组条目 ID，同一组的说法一致。`kind` 为 `conflict` 表示不可能都成立，`unclear` 表示文件没有说明为什么不同。由建图流程写入，`deepontology conflicts` 和网页从这里读取。暂按哪一种不存进图谱，读取时现算，见 [mcp.md](mcp.md)。
 
 ## 校验
 

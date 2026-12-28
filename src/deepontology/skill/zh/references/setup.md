@@ -17,6 +17,7 @@ deepontology init 工作区路径 --base-url https://api.deepseek.com --model de
 
 - `--vision` 只在模型能读图片时写。没有它，扫描件和图片不会被识别。
 - `--api-key-env` 是密钥的名称，默认 `DEEPSEEK_API_KEY`。
+- `--lang zh` 或 `--lang en` 指定图谱用哪种语言，默认按文件内容判断。
 - 已有配置时会拒绝覆盖。改用 `deepontology config set`，不要轻易加 `--force`。
 
 ## 3 请用户保存密钥
@@ -91,5 +92,6 @@ deepontology -C 工作区路径 install claude-code
 ```
 
 - 用一两个真实任务试一下，重要文件没出现时，用规则把它们设为细读再更新。
+- `deepontology conflicts` 列出互相矛盾的说法时，拿给用户看，见 [maintain.md](maintain.md)。
 - `install` 支持 `claude-code`、`cursor`、`vscode`、`gemini`、`codex`，会写入工作区里对应的配置文件，保留已有内容。客户端要重新启动才会读到。
 - `deepontology ui` 在浏览器里查看，请用户自己运行。

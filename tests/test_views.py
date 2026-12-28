@@ -6,10 +6,22 @@ import re
 from pathlib import Path
 from typing import Any
 
-from deepontology.model import Graph
+import pytest
+
+from deepontology.disputes import reading
+from deepontology.model import Dispute, Graph, Note
 from deepontology.store import Map, compile_graph
 from deepontology.text import estimate_tokens
-from deepontology.views import _source_tag, _version_notes, get_view, overview, read_view
+from deepontology.views import (
+    _source_tag,
+    _version_notes,
+    conflict_rows,
+    get_view,
+    overview,
+    read_view,
+    run_search,
+    unit_of,
+)
 
 
 def test_unconfirmed_versions_are_not_called_outdated(
@@ -236,3 +248,146 @@ def test_unchecked_caveats_are_marked(m: Map) -> None:
     for line in lines:
         note = next(x for _, x in m.graph.notes() if x.text[:30] in line)
         assert ("[待确认]" in line) == (note.status == "proposed")
+
+
+def test_a_contradiction_shows_the_passage_about_it_first(
+    graph_data: dict[str, Any], workspace: Path, tmp_path: Path
+) -> None:
+    graph = Graph.model_validate(graph_data)
+    note = next(n for _, n in graph.notes() if n.evidence and n.evidence[0].quote)
+    other = next(n for _, n in graph.notes() if n is not note)
+    # The passage in question comes last in the note.
+    about = note.evidence[0].quote
+    first = note.evidence[0].model_copy(update={"quote": "办法"})
+    note.evidence = [first, note.evidence[0]]
+    graph.disputes = [Dispute(id="x_1", text=about, sides=[[note.id], [other.id]])]
+    compile_graph(graph, workspace, tmp_path / "d.sqlite")
+    opened = Map(tmp_path / "d.sqlite")
+    try:
+        (row,) = conflict_rows(opened)
+    finally:
+        opened.close()
+    assert [q["quote"] for q in row["sides"][0]["notes"][0]["quotes"]] == [about, "办法"]
+
+
+def _opposed(
+    graph_data: dict[str, Any], workspace: Path, path: Path, kind: Any, *applies: str
+) -> tuple[Map, Note, Note]:
+    """Compile a map in which statements of two files contradict each other."""
+    graph = Graph.model_validate(graph_data)
+    place = {s.id: s.source for s in graph.segments}
+    notes = [n for _, n in graph.notes() if n.type != "caveat" and n.evidence]
+    one = notes[0]
+    other = next(n for n in notes if place[n.evidence[0].segment] != place[one.evidence[0].segment])
+    for note, text in zip((one, other), applies, strict=True):
+        note.evidence = note.evidence[:1]
+        note.status = "disputed"
+        source = next(s for s in graph.sources if s.path == place[note.evidence[0].segment])
+        source.applies = text
+    owner = next(n for n in graph.nodes if one in n.notes)
+    owner.notes.append(Note(id="c_x", type="caveat", text="两份文件的规定不同"))
+    graph.disputes = [
+        Dispute(
+            id="x_1",
+            topic="限额",
+            kind=kind,
+            text="两份文件的规定不同",
+            sides=[[one.id], [other.id]],
+        )
+    ]
+    compile_graph(graph, workspace, path)
+    return Map(path), one, other
+
+
+@pytest.mark.parametrize(
+    ("kind", "left", "right", "side", "why"),
+    [
+        ("conflict", "内部制度", "参考资料", 0, "参考资料"),
+        ("conflict", "模板", "内部制度", 1, "参考资料"),
+        (
+            "conflict",
+            "内部制度；时间：2024-01-01 起",
+            "内部制度；时间：2025年3月1日起",
+            1,
+            "2025-03-01",
+        ),
+        (
+            "conflict",
+            "内部制度；时间：In force since 1 March 2025",
+            "会议纪要；时间：2024-05",
+            0,
+            "2025-03-01",
+        ),
+        ("conflict", "内部制度；时间：2024-01-01", "内部制度；时间：2999-01-01", None, "没有写明"),
+        (
+            "conflict",
+            "内部制度；发布：甲；时间：2024-01",
+            "内部制度；发布：乙；时间：2025-01",
+            None,
+            "没有写明",
+        ),
+        (
+            "conflict",
+            "合同或协议；时间：2024-01-01",
+            "合同或协议；时间：2025-01-01",
+            None,
+            "没有写明",
+        ),
+        ("conflict", "外部法规或政府文件", "模板", None, "没有写明"),
+        ("conflict", "内部制度", "适用：运营部", 0, "内部制度"),
+        ("unclear", "内部制度", "参考资料", None, "适用情形"),
+    ],
+)
+def test_an_open_contradiction_has_a_default_where_the_files_give_one(
+    graph_data: dict[str, Any],
+    workspace: Path,
+    tmp_path: Path,
+    kind: str,
+    left: str,
+    right: str,
+    side: int | None,
+    why: str,
+) -> None:
+    opened, *_ = _opposed(graph_data, workspace, tmp_path / "d.sqlite", kind, left, right)
+    try:
+        found = reading(opened, opened.graph.disputes[0])
+        (row,) = conflict_rows(opened)
+    finally:
+        opened.close()
+    assert found.side == side == row["default"]
+    assert why in found.why and row["why"] == found.why
+
+
+def test_agents_get_every_side_and_the_one_to_work_with(
+    graph_data: dict[str, Any], workspace: Path, tmp_path: Path
+) -> None:
+    opened, one, other = _opposed(
+        graph_data, workspace, tmp_path / "d.sqlite", "conflict", "内部制度", "参考资料"
+    )
+    try:
+        owner = opened.notes[one.id][0]
+        for text in (
+            get_view(opened, owner),
+            get_view(opened, one.id),
+            get_view(opened, other.id),
+            get_view(opened, "x_1"),
+            run_search(opened, one.text),
+            run_search(opened, other.text),
+        ):
+            assert one.text[:20] in text and other.text[:20] in text
+            assert "暂按" in text and "先问用户" in text
+        # The caveat only repeats the contradiction, so its sides stand in its place.
+        assert "两份文件的规定不同" not in get_view(opened, owner)
+        assert "暂按本条" in get_view(opened, one.id)
+        assert "暂按本条" not in get_view(opened, other.id)
+    finally:
+        opened.close()
+
+
+def test_a_unit_is_not_said_twice() -> None:
+    def note(value: str, unit: str) -> Note:
+        return Note(id="r_1", type="rule", text="x", value=value, unit=unit)
+
+    assert unit_of(note("30", "天")) == "天"
+    assert unit_of(note("Operations director, 2 working days", "working days")) == ""
+    assert unit_of(note("10 个工作日内提交；超过 30 天不再受理", "工作日；天")) == ""

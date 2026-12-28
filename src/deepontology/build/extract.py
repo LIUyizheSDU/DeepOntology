@@ -7,6 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from ..i18n import w
 from ..model import EdgeCategory, NoteType, normalize
 from ..text import clip, estimate_tokens
 from .guidance import Wishes, repeats_the_user
@@ -74,15 +75,17 @@ class Claim(BaseModel):
         """Return the claim as text for verification."""
         relation = f"{self.source} —{self.name}→ {self.target}" if self.target else self.source
         if self.type is None:
-            return f"关系：{relation}" + (f"（{self.cardinality}）" if self.cardinality else "")
-        parts = [f"关于「{relation}」：{self.text}"]
+            return w("关系：{0}", relation) + (
+                w("（{0}）", self.cardinality) if self.cardinality else ""
+            )
+        parts = [w("关于「{0}」：{1}", relation, self.text)]
         if self.condition:
-            parts.append(f"条件：{self.condition}")
+            parts.append(w("条件：{0}", self.condition))
         if self.value:
-            parts.append(f"数值：{self.value}{self.unit}")
+            parts.append(w("数值：{0}{1}", self.value, self.unit))
         if self.exceptions:
-            parts.append(f"例外：{'；'.join(self.exceptions)}")
-        return "｜".join(parts)
+            parts.append(w("例外：{0}", w("；").join(self.exceptions)))
+        return w("｜").join(parts)
 
 
 class Found(BaseModel):
@@ -113,38 +116,42 @@ def known_entities(skeleton: Skeleton, card: Card | None, text: str) -> str:
         hits = sum(flat.count(x) for x in labels)
         if hits or mine & set(labels):
             scored.append((-hits - 5 * bool(mine & set(labels)), n, e))
-    lines = ["业务域：" + "、".join(d.name for d in skeleton.domains)]
+    lines = [w("业务域：") + w("、").join(d.name for d in skeleton.domains)]
     for _, _, e in sorted(scored, key=lambda x: x[:2])[:KNOWN]:
-        also = f"，又称 {'、'.join(e.aliases[:4])}" if e.aliases else ""
-        lines.append(f"- {e.name}（{e.kind}，{e.domain}{also}）：{clip(e.definition, 70)}")
+        also = w("，又称 {0}", w("、").join(e.aliases[:4])) if e.aliases else ""
+        lines.append(
+            w("- {0}（{1}，{2}{3}）：{4}", e.name, e.kind, e.domain, also, clip(e.definition, 70))
+        )
     terms = [t for t in skeleton.ambiguous_terms if normalize(t.term) in flat]
-    lines += [f"注意：「{t.term}」有不同含义：{'；'.join(t.meanings)}" for t in terms]
+    lines += [w("注意：「{0}」有不同含义：{1}", t.term, w("；").join(t.meanings)) for t in terms]
     return "\n".join(lines)
 
 
 def _file_info(work: Work, uid: str, card: Card | None) -> str:
     doc = work.docs[uid]
-    lines = [f"路径：{doc.path}"]
+    lines = [w("路径：{0}", doc.path)]
     if card:
-        lines.append(f"用途：{card.purpose}｜类型：{card.doc_type}｜效力：{card.authority}")
+        lines.append(
+            w("用途：{0}｜类型：{1}｜效力：{2}", card.purpose, card.doc_type, card.authority)
+        )
     for g in work.groups:
         if uid in g.members and g.kind == "series":
-            lines.append(f"这是 {len(g.members)} 份成套文件之一。请写适用于全套的结论")
+            lines.append(w("这是 {0} 份成套文件之一。请写适用于全套的结论", len(g.members)))
         if uid in g.members and g.kind == "versions" and not g.current:
-            lines.append("这份文件有多个版本，现行版未确认")
+            lines.append(w("这份文件有多个版本，现行版未确认"))
     return "\n".join(lines)
 
 
 def _context(work: Work, batch: Batch, card: Card | None) -> str:
     row = work.of_doc[batch.uid]
     inside = {s.id for s in batch.segs}
-    lines = ["章节：" + "；".join(dict.fromkeys(clip(s.label, 80) for s in batch.segs[:8]))]
+    lines = [w("章节：") + w("；").join(dict.fromkeys(clip(s.label, 80) for s in batch.segs[:8]))]
     first = batch.segs[0].index
     if first and row[first - 1].id not in inside:
-        lines.append(f"前文末尾：{row[first - 1].piece.text[-200:]}")
+        lines.append(w("前文末尾：{0}", row[first - 1].piece.text[-200:]))
     terms = [s.segment for s in card.signals if s.kind == "definition"] if card else []
     for ident in [t for t in terms if t not in inside and t in work.segs][:2]:
-        lines.append(f"本文件的定义：{clip(work.segs[ident].piece.text, 400)}")
+        lines.append(w("本文件的定义：{0}", clip(work.segs[ident].piece.text, 400)))
     return "\n".join(lines)
 
 
@@ -287,11 +294,11 @@ class Extractor:
             names[name] = seg
             extra.append(f"[{name}] {self.lookup.line(seg)}")
         sections = {
-            "文件信息": _file_info(work, batch.uid, card),
-            "已知实体": known_entities(self.skeleton, card, text),
-            "上下文": _context(work, batch, card),
-            "待抽取段落": passages,
-            "补充材料": "\n\n".join(extra),
+            w("文件信息"): _file_info(work, batch.uid, card),
+            w("已知实体"): known_entities(self.skeleton, card, text),
+            w("上下文"): _context(work, batch, card),
+            w("待抽取段落"): passages,
+            w("补充材料"): "\n\n".join(extra),
         }
         found = Found(uid=batch.uid, tier=batch.tier, tokens=batch.tokens)
         told_by_user = self.told(batch)
@@ -311,29 +318,33 @@ class Extractor:
                     found.unanswered.append(clip(need.query, 100))
                     continue
                 if facts:
-                    fresh.append(f"查询“{need.query}”：\n{facts}")
+                    fresh.append(w("查询“{0}”：\n{1}", need.query, facts))
                 for seg in segs:
                     name = f"R{len(names) + 1}"
                     names[name] = seg
                     fresh.append(f"[{name}] {self.lookup.line(seg)}")
             if not fresh and not left:
                 break
-            done = "\n".join(f"- {c.sentence()}" for c in found.claims) or "（无）"
-            asked = "\n".join(f"- {n.query}（{n.reason}）" for n in answer.needs)
+            done = "\n".join(f"- {c.sentence()}" for c in found.claims) or w("（无）")
+            asked = "\n".join(w("- {0}（{1}）", n.query, n.reason) for n in answer.needs)
             body = "\n\n".join(fresh)
             while estimate_tokens(body) > EXTRA_TOKENS and len(fresh) > 1:
                 fresh.pop()
                 body = "\n\n".join(fresh)
             told = ["\n\n".join(extra)] if extra else []
-            told.append(f"你上一轮已经输出：\n{done}")
+            told.append(w("你上一轮已经输出：\n{0}", done))
             if fresh:
-                told.append(f"你请求了：\n{asked}\n\n查到：\n{body}")
+                told.append(w("你请求了：\n{0}\n\n查到：\n{1}", asked, body))
             if left:
                 lines = "\n".join(f"- {s}" for s in left)
                 told.append(
-                    f"待抽取段落中，以下句子或表格行还没有写进结论（包括其中的数字），请逐条检查：\n{lines}"
+                    w(
+                        "待抽取段落中，以下句子或表格行还没有写进结论（包括其中的数字），请逐条检查："
+                        "\n{0}",
+                        lines,
+                    )
                 )
-            sections = {**sections, "补充材料": "\n\n".join(told)}
+            sections = {**sections, w("补充材料"): "\n\n".join(told)}
         work.keep(key, "extract", found)
         return found
 
@@ -348,8 +359,9 @@ class Extractor:
         claims = [" ".join([c.sentence(), *c.exceptions]) for c in found.claims]
         return uncited("\n".join(texts), quotes, claims, strict=official)
 
-    async def run(self, batches: list[Batch], step: str = "深抽取") -> list[Found]:
+    async def run(self, batches: list[Batch], step: str = "") -> list[Found]:
         """Extract batches; keyword passages stop where they give nothing new."""
+        step = step or w("深抽取")
         first = [b for b in batches if b.tier != KEYWORD]
         later: dict[str, list[Batch]] = defaultdict(list)
         for b in batches:
@@ -359,7 +371,7 @@ class Extractor:
         size = 12
         while later:
             wave = [b for rest in later.values() for b in rest[:size]]
-            answers = await self.work.each(f"{step}（关键词段落）", wave, self.batch)
+            answers = await self.work.each(w("{0}（关键词段落）", step), wave, self.batch)
             gained: dict[str, list[int]] = defaultdict(list)
             for b, f in zip(wave, answers, strict=True):
                 if f is not None:
@@ -369,8 +381,10 @@ class Extractor:
                 rest = later[domain][size:]
                 counts = gained[domain]
                 if rest and counts and sum(counts) / len(counts) < MIN_YIELD:
-                    name = domain or "（未归类）"
-                    self.work.problem("深抽取", f"{name}：收获很少，其余 {len(rest)} 批没有读")
+                    name = domain or w("（未归类）")
+                    self.work.problem(
+                        w("深抽取"), w("{0}：收获很少，其余 {1} 批没有读", name, len(rest))
+                    )
                     rest = []
                 if rest:
                     later[domain] = rest
@@ -383,24 +397,24 @@ class Extractor:
 
 
 def _item(ident: str, claim: Claim, work: Work, wide: bool) -> str:
-    lines = [f"编号 {ident}", f"结论：{claim.sentence()}"]
+    lines = [w("编号 {0}", ident), w("结论：{0}", claim.sentence())]
     for ref in claim.evidence[:4]:
         seg = work.segs.get(ref.segment)
-        lines.append(f"引句：{ref.quote}")
+        lines.append(w("引句：{0}", ref.quote))
         if seg is None:
             continue
         text = seg.piece.text
         around = 1500 if wide else 300
         at = max(0, text.find(ref.quote))
         shown = text[max(0, at - around) : at + len(ref.quote) + around]
-        lines.append(f"所在段落（{seg.path}，{clip(seg.label, 60)}）：{shown}")
+        lines.append(w("所在段落（{0}，{1}）：{2}", seg.path, clip(seg.label, 60), shown))
     return "\n".join(lines)
 
 
 async def verify(work: Work, found: list[Found]) -> dict[str, int]:
     """Judge every claim against its quotes; doubtful ones get a second look."""
     claims = [c for f in found for c in f.claims if c.evidence]
-    work.say(f"核验：{len(claims)} 条结论")
+    work.say(w("核验：{0} 条结论", len(claims)))
     await _judge(work, claims, wide=False)
     again: list[Claim] = []
     for c in claims:
@@ -410,9 +424,28 @@ async def verify(work: Work, found: list[Found]) -> dict[str, int]:
         await _judge(work, again, wide=True)
     counts: dict[str, int] = defaultdict(int)
     for c in claims:
-        counts[c.verdict or "未核验"] += 1
-        counts["数字不在引句中"] += not c.numbers_ok
+        counts[c.verdict or w("未核验")] += 1
+        counts[w("数字不在引句中")] += not c.numbers_ok
     return dict(counts)
+
+
+def _reword(claim: Claim, wording: str) -> None:
+    """Replace a claim by the wording of the check, which may repeat the labels of `sentence`."""
+    claim.condition = claim.value = claim.unit = ""
+    claim.exceptions = []
+    text, *parts = wording.split(w("｜").strip())
+    about = w("关于「{0}」：{1}", claim.source, "")
+    claim.text = text.strip().removeprefix(about.strip()).strip()
+    for part in map(str.strip, parts):
+        if part.startswith(label := w("条件：{0}", "").strip()):
+            claim.condition = part.removeprefix(label).strip()
+        elif part.startswith(label := w("数值：{0}{1}", "", "").strip()):
+            claim.value = part.removeprefix(label).strip()
+        elif part.startswith(label := w("例外：{0}", "").strip()):
+            said = part.removeprefix(label).split(w("；").strip())
+            claim.exceptions = [x.strip() for x in said if x.strip()]
+        else:
+            claim.text += w("｜") + part
 
 
 async def _judge(work: Work, claims: list[Claim], *, wide: bool) -> None:
@@ -427,13 +460,13 @@ async def _judge(work: Work, claims: list[Claim], *, wide: bool) -> None:
     async def one(batch: list[tuple[str, Claim]]) -> None:
         names = {f"c{n}": pair for n, pair in enumerate(batch, 1)}
         body = "\n\n".join(_item(n, c, work, wide) for n, (_, c) in names.items())
-        answer = await work.llm.run("verify", {"待核验": body}, Verdicts)
+        answer = await work.llm.run("verify", {w("待核验"): body}, Verdicts)
         for v in answer.results:
             if v.id in names:
                 work.keep(names[v.id][0], "verify", v)
 
     parts = [todo[i : i + VERIFY_ITEMS] for i in range(0, len(todo), VERIFY_ITEMS)]
-    await work.each("复核" if wide else "核验", parts, one)
+    await work.each(w("复核") if wide else w("核验"), parts, one)
     for key, c in keyed:
         verdict = work.recall(key, Verdict)
         if verdict is None:
@@ -442,7 +475,7 @@ async def _judge(work: Work, claims: list[Claim], *, wide: bool) -> None:
         fix = verdict.suggested_text.strip()
         if not wide and c.verdict == "partial" and fix and c.type is not None:
             # The corrected wording replaces the claim and is judged once more.
-            c.text, c.condition, c.value, c.unit, c.exceptions = fix, "", "", "", []
+            _reword(c, fix)
             _check_numbers(c, work.segs)
 
 

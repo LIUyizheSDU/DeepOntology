@@ -1,0 +1,5813 @@
+{
+ "workspace": {
+  "name": "星屿灯具运营部（虚构示例）",
+  "summary": "该工作区汇集企业运营管理相关制度、记录与模板，覆盖采购与供应商、财务预算与报销、仓储库存、合同付款、客户服务、运营指标与会议以及组织权限等主题。材料以制度文件、台账记录、会议纪要和说明文档为主，可用于查询业务规则与定位原文。"
+ },
+ "domains": [
+  {
+   "id": "D_e8b1338fbd",
+   "name": "采购与供应商管理",
+   "summary": "规定采购请购、审批权限、询价比价、紧急采购与供应商选择要求，并管理合格供应商名录、请购单、询价模板及供应商暂停合作通知。"
+  },
+  {
+   "id": "D_878c99523c",
+   "name": "财务预算与费用报销",
+   "summary": "管理年度预算额度与调整、预算执行率汇报，以及差旅费用标准和差旅报销单据的时效与金额汇总。"
+  },
+  {
+   "id": "D_0a5b96cb30",
+   "name": "仓储与库存管理",
+   "summary": "定义安全库存、可用库存口径与补货触发、盘点周期及差异处理，并记录库存台账、出入库流水与盘点差异说明。"
+  },
+  {
+   "id": "D_b313da4eb6",
+   "name": "合同与付款管理",
+   "summary": "规定采购合同签订门槛与签署审批、付款单据核对条件及预付款、验收款、质保金的付款节奏，并登记合同台账与付款流水。"
+  },
+  {
+   "id": "D_a26eca6829",
+   "name": "客户服务与退换货",
+   "summary": "规定退换货受理时限与条件、退款审批与质检要求，提供客服常见问题标准话术，并汇总工单处理情况。"
+  },
+  {
+   "id": "D_d43da99f12",
+   "name": "运营指标与例会",
+   "summary": "统一预算执行率、工单及时解决率与库存周转天数的统计口径，并记录运营例会关于采购、补货、供应商抽检与审批代理等决议。"
+  },
+  {
+   "id": "D_c033df789a",
+   "name": "组织与权限",
+   "summary": "列明各岗位任职人与代理人安排，明确代理审批权限范围，涉及总经理、运营总监、仓库主管、客服主管等共用组织信息。",
+   "shared": true
+  },
+  {
+   "id": "D_82d1abbc02",
+   "name": "制度与文档管理",
+   "summary": "说明共享盘目录结构、各目录内容范围及版本与生效规则，作为全工作区资料导航。",
+   "shared": true
+  }
+ ],
+ "nodes": [
+  {
+   "id": "n_3fa4f9392c",
+   "name": "请购单",
+   "kind": "document",
+   "domain": "D_e8b1338fbd",
+   "aliases": [
+    "采购请购单",
+    "补货请购单"
+   ],
+   "summary": "各部门提出的采购申请单据，记录申请部门、金额、审批人与紧急采购标记，并关联合同。",
+   "status": "verified",
+   "attributes": [
+    {
+     "name": "请购单号",
+     "type": "id",
+     "column": "请购单号",
+     "key": true,
+     "description": "请购单的唯一编号，格式如 QG2025001。"
+    },
+    {
+     "name": "申请日期",
+     "type": "date",
+     "column": "申请日期",
+     "description": "提出请购申请的日期，范围 2025-03-06 至 2025-08-22。"
+    },
+    {
+     "name": "申请部门",
+     "type": "enum",
+     "column": "申请部门",
+     "description": "提交请购申请的组织部门：产品部、客服部、运营部、仓储部。"
+    },
+    {
+     "name": "部门经理",
+     "column": "部门经理",
+     "description": "申请部门对应的部门经理人名（沈一舟、温岚、顾念、罗川）。"
+    },
+    {
+     "name": "供应商编号",
+     "type": "ref",
+     "column": "供应商编号",
+     "description": "该请购单对应的供应商编号，如 S003，需关联合格供应商名录。"
+    },
+    {
+     "name": "品类",
+     "type": "enum",
+     "column": "品类",
+     "description": "请购物资或服务的品类：驱动电源、检测服务、物流、包材、结构件、光源。"
+    },
+    {
+     "name": "含税金额",
+     "type": "money",
+     "unit": "元",
+     "column": "含税金额_元",
+     "description": "请购单的含税金额，单位为元。"
+    },
+    {
+     "name": "审批人",
+     "type": "enum",
+     "column": "审批人",
+     "description": "该请购单的审批角色：总经理、部门经理、运营总监，取值为角色名称而非具体人名。"
+    },
+    {
+     "name": "状态",
+     "type": "enum",
+     "column": "状态",
+     "description": "请购单的审批状态：已批准、审批中。"
+    },
+    {
+     "name": "紧急采购",
+     "type": "enum",
+     "column": "紧急采购",
+     "description": "该请购是否标记为紧急采购：是或否，以文本表示。"
+    }
+   ],
+   "data": [
+    {
+     "files": [
+      "02_采购/请购单_2025.csv"
+     ],
+     "table": "请购单_2025",
+     "header_row": 1,
+     "rows": 48,
+     "note": "一行代表一张请购单（一次采购申请）。"
+    }
+   ],
+   "notes": [
+    {
+     "id": "p_3e652168e5",
+     "type": "procedure",
+     "text": "请购单由申请人所在部门经理初审，采购部在 2 个工作日内受理。",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_a689efcb421162",
+       "role": "rule",
+       "quote": "请购单由申请人所在部门经理初审，采购部在 2 个工作日内受理"
+      }
+     ]
+    },
+    {
+     "id": "r_1471601a5b",
+     "type": "rule",
+     "text": "采购前须填写请购单，写明用途、预算科目和预计金额。",
+     "condition": "各部门采购前",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_a689efcb421162",
+       "role": "rule",
+       "quote": "各部门采购前须填写请购单，写明用途、预算科目和预计金额"
+      }
+     ]
+    },
+    {
+     "id": "r_12fd7bda12",
+     "type": "rule",
+     "text": "没有请购单的采购，财务部不予付款。",
+     "condition": "没有请购单的采购",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_a689efcb421162",
+       "role": "rule",
+       "quote": "没有请购单的采购，财务部不予付款"
+      }
+     ]
+    },
+    {
+     "id": "c_528ca6ee90",
+     "type": "caveat",
+     "text": "审批人列取值为角色名称（总经理、部门经理、运营总监），部门经理列取值为具体人名，两者不是同一类值。",
+     "evidence": [
+      {
+       "segment": "s_50e897c7c84667",
+       "role": "data"
+      }
+     ]
+    },
+    {
+     "id": "c_81237a0829",
+     "type": "caveat",
+     "text": "含税金额_元列的名已经限定了单位是元，金额范围 2800 至 118000 元。",
+     "evidence": [
+      {
+       "segment": "s_50e897c7c84667",
+       "role": "data"
+      }
+     ]
+    },
+    {
+     "id": "c_878f8941f0",
+     "type": "caveat",
+     "text": "紧急采购取值是文本“是”或“否”，不是布尔值。",
+     "evidence": [
+      {
+       "segment": "s_50e897c7c84667",
+       "role": "data"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "01_制度/采购管理办法_2025版_现行.docx",
+     "role": "rule"
+    },
+    {
+     "path": "01_制度/合同与付款管理办法.md",
+     "role": "rule"
+    },
+    {
+     "path": "02_采购/询价比价模板说明.md",
+     "role": "template"
+    },
+    {
+     "path": "03_财务/2025年8月财务月报.docx"
+    },
+    {
+     "path": "02_采购/请购单_2025.csv",
+     "role": "data"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_50e897c7c84667",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "n_18ea9abc8c",
+   "name": "紧急采购",
+   "kind": "process",
+   "domain": "D_e8b1338fbd",
+   "summary": "请购单上标记的特殊采购情形，按制度规定的办理要求执行。",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_2537f5e09d",
+     "type": "rule",
+     "text": "紧急采购补单：自 2025 年 7 月 1 日起，补单期限由 5 个工作日缩短为 3 个工作日，制度下次修订时写入。",
+     "condition": "自 2025 年 7 月 1 日起的紧急采购补单",
+     "value": "3",
+     "unit": "工作日",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_8607a8773a2a3c",
+       "quote": "从 2025 年 7 月 1 日起，补单期限由 5 个工作日缩短为 3 个工作日**，制度下次修订时写入"
+      }
+     ]
+    },
+    {
+     "id": "r_d149533ff5",
+     "type": "rule",
+     "text": "紧急采购补单：产线停工或安全事故所需物资可以先采购后补单，应在 5 个工作日内补齐请购单和审批。",
+     "condition": "产线停工或安全事故所需物资",
+     "value": "5",
+     "unit": "工作日",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_4090433bc7ca85",
+       "role": "rule",
+       "quote": "产线停工或安全事故所需物资可以先采购后补单，应在 5 个工作日内补齐请购单和审批。"
+      },
+      {
+       "segment": "s_4090433bc7ca85",
+       "role": "rule",
+       "quote": "产线停工或安全事故所需物资可以先采购后补单，应在 5 个工作日内补齐请购单和审批"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "01_制度/采购管理办法_2025版_现行.docx",
+     "role": "rule"
+    },
+    {
+     "path": "03_财务/2025年8月财务月报.docx"
+    },
+    {
+     "path": "06_会议/2025-09-10_运营例会纪要.md"
+    },
+    {
+     "path": "02_采购/请购单_2025.csv",
+     "role": "data"
+    },
+    {
+     "path": "06_会议/2025-06-18_运营例会纪要.md"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_4090433bc7ca85",
+     "role": "defines",
+     "quote": "产线停工或安全事故所需物资可以先采购后补单"
+    }
+   ]
+  },
+  {
+   "id": "n_69640cfa54",
+   "name": "询价比价",
+   "kind": "process",
+   "domain": "D_e8b1338fbd",
+   "aliases": [
+    "询价"
+   ],
+   "summary": "采购中按供应商家数要求取得报价并填写比价表的环节。",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_313dbd8309",
+     "type": "rule",
+     "text": "询价比价：预计金额 2 万元以上的采购，应取得三家以上供应商报价，并保存比价表。",
+     "condition": "预计金额 2 万元以上的采购",
+     "value": "三家以上",
+     "unit": "家",
+     "exceptions": [
+      "独家供应的，由运营总监书面说明理由"
+     ],
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_0a990a8a4cac35",
+       "role": "rule",
+       "quote": "预计金额 2 万元以上的采购，应取得三家以上供应商报价，并保存比价表"
+      },
+      {
+       "segment": "s_0a990a8a4cac35",
+       "role": "rule",
+       "quote": "独家供应的，由运营总监书面说明理由"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "01_制度/采购管理办法_2024版.docx",
+     "role": "rule"
+    },
+    {
+     "path": "01_制度/采购管理办法_2025版_现行.docx",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_f192e17381",
+   "name": "比价表",
+   "kind": "document",
+   "domain": "D_e8b1338fbd",
+   "summary": "记录供应商报价并用于询价比价的表单。",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_18d6de9f8d",
+     "type": "rule",
+     "text": "比价表存档：比价表与请购单一起存档，文件名用请购单号开头",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_e7459efde4759c",
+       "quote": "比价表与请购单一起存档，文件名用请购单号开头"
+      }
+     ]
+    },
+    {
+     "id": "r_26c183408b",
+     "type": "rule",
+     "text": "比价表填写：报价有效期短于 15 天的，写在备注里",
+     "condition": "报价有效期短于 15 天",
+     "value": "15",
+     "unit": "天",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_e7459efde4759c",
+       "quote": "报价有效期短于 15 天的，写在备注里"
+      }
+     ]
+    },
+    {
+     "id": "r_be564ae0cc",
+     "type": "rule",
+     "text": "比价表填写：三家报价都换算成含税单价后再比较",
+     "value": "三家",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_e7459efde4759c",
+       "quote": "三家报价都换算成含税单价再比较"
+      }
+     ]
+    },
+    {
+     "id": "r_791e0a1e79",
+     "type": "rule",
+     "text": "比价表填写：选择的不是最低价时，必须写明理由",
+     "condition": "选择的不是最低价",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_e7459efde4759c",
+       "quote": "选择的不是最低价时，必须写明理由"
+      }
+     ]
+    },
+    {
+     "id": "r_47f2535a43",
+     "type": "rule",
+     "text": "比价表填写：运费单独列一行",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_e7459efde4759c",
+       "quote": "运费单独列一行"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "02_采购/询价比价模板说明.md",
+     "role": "template"
+    },
+    {
+     "path": "01_制度/采购管理办法_2025版_现行.docx",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_3ef4ff2346",
+   "name": "合格供应商名录",
+   "domain": "D_e8b1338fbd",
+   "aliases": [
+    "供应商名录"
+   ],
+   "summary": "列出各品类合格供应商编号、准入日期、采购周期与合作状态的清单。",
+   "status": "verified",
+   "attributes": [
+    {
+     "name": "供应商编号",
+     "type": "id",
+     "column": "供应商编号",
+     "key": true,
+     "description": "供应商的唯一编号，如S001。"
+    },
+    {
+     "name": "供应商名称",
+     "column": "供应商名称",
+     "description": "供应商名称。"
+    },
+    {
+     "name": "品类",
+     "type": "enum",
+     "column": "品类",
+     "description": "该供应商供应的品类，如驱动电源、光源、结构件、包材、物流、检测服务。"
+    },
+    {
+     "name": "合作状态",
+     "type": "enum",
+     "column": "状态",
+     "description": "供应商合作状态，取值为“合格”或“暂停”。"
+    },
+    {
+     "name": "准入日期",
+     "type": "date",
+     "column": "准入日期",
+     "description": "该供应商准入合格供应商名录的日期。"
+    },
+    {
+     "name": "采购周期",
+     "type": "number",
+     "unit": "天",
+     "column": "采购周期_天",
+     "description": "该供应商的采购周期，单位为天。"
+    }
+   ],
+   "data": [
+    {
+     "files": [
+      "02_采购/合格供应商名录.csv"
+     ],
+     "table": "合格供应商名录",
+     "header_row": 1,
+     "rows": 7,
+     "note": "一行代表合格供应商名录中的一家供应商，记录其供应品类、合作状态、准入日期与采购周期。"
+    }
+   ],
+   "notes": [
+    {
+     "id": "r_888c792443",
+     "type": "rule",
+     "text": "只能向合格供应商名录中状态为“合格”的供应商采购。",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_552cfad3dfb49d",
+       "role": "rule",
+       "quote": "只能向合格供应商名录中状态为“合格”的供应商采购"
+      }
+     ]
+    },
+    {
+     "id": "c_d731557b94",
+     "type": "caveat",
+     "text": "S004（北辰驱动）在名录中标为“暂停”，补充材料中的暂停通知写明自2025-07-15起暂停合作，表中未记录暂停日期。",
+     "evidence": [
+      {
+       "segment": "s_ee428bef185bca",
+       "role": "data"
+      }
+     ]
+    },
+    {
+     "id": "c_d039b595af",
+     "type": "caveat",
+     "text": "品类“驱动电源”对应两行（S004、S007），其中S004的状态为“暂停”、S007为“合格”。",
+     "evidence": [
+      {
+       "segment": "s_ee428bef185bca",
+       "role": "data"
+      }
+     ]
+    },
+    {
+     "id": "c_e8578188ea",
+     "type": "caveat",
+     "text": "状态列只有“合格”“暂停”两种取值；S004为“暂停”，但该行仍列有准入日期和采购周期_天。",
+     "evidence": [
+      {
+       "segment": "s_ee428bef185bca",
+       "role": "data"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "01_制度/采购管理办法_2025版_现行.docx",
+     "role": "rule"
+    },
+    {
+     "path": "02_采购/合格供应商名录.csv",
+     "role": "data"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_ee428bef185bca",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "n_51f8ef34ab",
+   "name": "供应商",
+   "domain": "D_e8b1338fbd",
+   "summary": "提供货物或服务的合作方，在合格供应商名录中记录编号、准入日期、采购周期与合作状态。"
+  },
+  {
+   "id": "n_50e2f38e01",
+   "name": "供应商报价",
+   "domain": "D_e8b1338fbd",
+   "summary": "供应商针对询价提交的报价信息，涉及含税单价、含税金额、运费和报价有效期等。",
+   "files": [
+    {
+     "path": "01_制度/采购管理办法_2024版.docx",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_a4dd13839f",
+   "name": "供应商暂停合作通知",
+   "kind": "document",
+   "domain": "D_e8b1338fbd",
+   "aliases": [
+    "暂停合作"
+   ],
+   "summary": "通知供应商暂停新订单合作的文件。",
+   "status": "verified",
+   "files": [
+    {
+     "path": "02_采购/供应商暂停通知_北辰驱动.md"
+    }
+   ]
+  },
+  {
+   "id": "n_fb2cb63fcb",
+   "name": "运营总监",
+   "kind": "role",
+   "domain": "D_e8b1338fbd",
+   "summary": "组织中的管理岗位角色，出现在采购审批相关安排中。",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_db15a38935",
+     "type": "rule",
+     "text": "运营总监审批代理：2025 年 10 月 8 日至 17 日顾念休假期间，运营总监的审批由林知远代理。",
+     "condition": "2025 年 10 月 8 日至 17 日顾念休假期间",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_a91e8e5d0d932b",
+       "role": "rule",
+       "quote": "顾念 10 月 8 日至 17 日休假，期间运营总监的审批由林知远代理"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "01_制度/退换货处理流程.md",
+     "role": "rule"
+    },
+    {
+     "path": "02_采购/供应商暂停通知_北辰驱动.md"
+    },
+    {
+     "path": "06_会议/2025-09-10_运营例会纪要.md"
+    },
+    {
+     "path": "01_制度/采购管理办法_2025版_现行.docx",
+     "role": "rule"
+    },
+    {
+     "path": "03_财务/2025年8月财务月报.docx"
+    },
+    {
+     "path": "06_会议/岗位与代理.md"
+    }
+   ]
+  },
+  {
+   "id": "n_921cf01a30",
+   "name": "采购部",
+   "kind": "role",
+   "domain": "D_e8b1338fbd",
+   "summary": "承担采购组织与执行职责的部门角色。",
+   "relevance": "support",
+   "status": "verified",
+   "files": [
+    {
+     "path": "02_采购/供应商暂停通知_北辰驱动.md"
+    },
+    {
+     "path": "03_财务/2025年8月财务月报.docx"
+    },
+    {
+     "path": "01_制度/采购管理办法_2025版_现行.docx",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_1a189128a7",
+   "name": "品类",
+   "kind": "concept",
+   "domain": "D_e8b1338fbd",
+   "summary": "合格供应商名录和采购物料分类的维度。",
+   "relevance": "support",
+   "files": [
+    {
+     "path": "02_采购/合格供应商名录.csv",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "n_07900f65e8",
+   "name": "供应商合作状态",
+   "kind": "concept",
+   "domain": "D_e8b1338fbd",
+   "aliases": [
+    "状态"
+   ],
+   "summary": "合格供应商名录中标识供应商合作状态的字段。",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_46a2630b13",
+     "type": "rule",
+     "text": "供应商合作状态为“暂停”的供应商，恢复前不得下新订单。",
+     "condition": "供应商合作状态为“暂停”",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_552cfad3dfb49d",
+       "role": "rule",
+       "quote": "状态为“暂停”的供应商，恢复前不得下新订单"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "01_制度/采购管理办法_2025版_现行.docx",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_013155666f",
+   "name": "年度预算",
+   "domain": "D_878c99523c",
+   "aliases": [
+    "预算科目",
+    "预算调整"
+   ],
+   "summary": "登记各部门年度预算额度及经总经理批准的调整记录。",
+   "status": "verified",
+   "attributes": [
+    {
+     "name": "部门名称",
+     "column": "部门",
+     "key": true,
+     "description": "承担该笔年度预算的部门"
+    },
+    {
+     "name": "预算科目",
+     "column": "预算科目",
+     "description": "该部门本行预算对应的费用科目，如打样与检测、市场物料"
+    },
+    {
+     "name": "年度预算额度",
+     "type": "money",
+     "unit": "万元",
+     "column": "年度预算（万元）",
+     "description": "该部门该预算科目的年度预算额度，单位万元"
+    },
+    {
+     "name": "负责人",
+     "column": "负责人",
+     "description": "该预算科目对应的负责人姓名"
+    },
+    {
+     "name": "调整日期",
+     "type": "date",
+     "column": "日期",
+     "description": "该次预算调整的日期"
+    },
+    {
+     "name": "调整对象部门",
+     "column": "部门",
+     "description": "接受预算调整的部门名称"
+    },
+    {
+     "name": "调整金额",
+     "type": "number",
+     "unit": "万元",
+     "column": "调整（万元）",
+     "description": "本次预算调整金额，正负号表示方向，单位万元"
+    },
+    {
+     "name": "调整原因",
+     "column": "原因",
+     "description": "本次预算调整的业务原因说明"
+    },
+    {
+     "name": "批准人",
+     "column": "批准人",
+     "description": "批准本次预算调整的人员姓名"
+    }
+   ],
+   "data": [
+    {
+     "files": [
+      "03_财务/2025年度预算.xlsx"
+     ],
+     "table": "部门预算",
+     "header_row": 1,
+     "rows": 4,
+     "note": "一行代表某部门一个预算科目的年度预算额度及负责人。"
+    },
+    {
+     "files": [
+      "03_财务/2025年度预算.xlsx"
+     ],
+     "table": "预算调整",
+     "header_row": 1,
+     "rows": 2,
+     "note": "一行代表一次经批准的部门年度预算调整记录（含调整金额、原因与批准人）。"
+    }
+   ],
+   "notes": [
+    {
+     "id": "r_4fc9e84ad4",
+     "type": "rule",
+     "text": "部门年度预算：产品部“打样与检测”预算科目年度预算 36 万元，负责人 沈一舟。",
+     "value": "36",
+     "unit": "万元",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_c3b6fbf5685cc0",
+       "role": "rule",
+       "quote": "产品部 | 打样与检测 | 36 | 沈一舟"
+      }
+     ]
+    },
+    {
+     "id": "r_917a7c0bf0",
+     "type": "rule",
+     "text": "部门年度预算：仓储部“设备与包材”预算科目年度预算 58 万元，负责人 罗川。",
+     "value": "58",
+     "unit": "万元",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_c3b6fbf5685cc0",
+       "role": "rule",
+       "quote": "仓储部 | 设备与包材 | 58 | 罗川"
+      }
+     ]
+    },
+    {
+     "id": "r_168951c32b",
+     "type": "rule",
+     "text": "部门年度预算：客服部“售后备件”预算科目年度预算 24 万元，负责人 温岚。",
+     "value": "24",
+     "unit": "万元",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_c3b6fbf5685cc0",
+       "role": "rule",
+       "quote": "客服部 | 售后备件 | 24 | 温岚"
+      }
+     ]
+    },
+    {
+     "id": "r_f404725ecf",
+     "type": "rule",
+     "text": "部门年度预算：运营部“市场物料”预算科目年度预算 42 万元，负责人 顾念。",
+     "value": "42",
+     "unit": "万元",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_c3b6fbf5685cc0",
+       "role": "rule",
+       "quote": "运营部 | 市场物料 | 42 | 顾念"
+      }
+     ]
+    },
+    {
+     "id": "d_814304dcf8",
+     "type": "definition",
+     "text": "年度预算表的金额单位为万元；请购单、合同台账和付款流水的金额单位为元。",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_cec8f6924e4d21",
+       "role": "defines",
+       "quote": "本表金额单位为万元；请购单、合同台账和付款流水的金额单位为元。"
+      },
+      {
+       "segment": "s_c3b6fbf5685cc0",
+       "role": "defines",
+       "quote": "年度预算（万元）"
+      },
+      {
+       "segment": "s_88a0ab5494bf41",
+       "role": "data"
+      }
+     ]
+    },
+    {
+     "id": "r_2b8de17746",
+     "type": "rule",
+     "text": "年度预算调整：预算调整须经总经理批准，调整记录见“预算调整”表。",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_cec8f6924e4d21",
+       "role": "rule",
+       "quote": "预算调整须经总经理批准，调整记录见“预算调整”表。"
+      }
+     ]
+    },
+    {
+     "id": "c_0c2bda960c",
+     "type": "caveat",
+     "text": "同一工作簿另有“预算调整”表记录经总经理批准的增减调整（如 仓储部 +8、运营部 -5），本表“年度预算（万元）”列为调整前的额度",
+     "evidence": [
+      {
+       "segment": "s_c3b6fbf5685cc0",
+       "role": "data"
+      }
+     ]
+    },
+    {
+     "id": "c_a917a646f1",
+     "type": "caveat",
+     "text": "说明写明本表金额单位为万元，而请购单、合同台账和付款流水的金额单位为元，跨表比较金额时单位不同",
+     "evidence": [
+      {
+       "segment": "s_c3b6fbf5685cc0",
+       "role": "data"
+      }
+     ]
+    },
+    {
+     "id": "c_33386455bc",
+     "type": "caveat",
+     "text": "调整（万元）列含负数（如 2025-08-05 运营部 -5），负值的口径含义表内未说明",
+     "evidence": [
+      {
+       "segment": "s_88a0ab5494bf41",
+       "role": "data"
+      }
+     ]
+    },
+    {
+     "id": "c_234052ef4d",
+     "type": "caveat",
+     "text": "批准人列仅记姓名，未标明职务，无法从本表直接确认是否为总经理",
+     "evidence": [
+      {
+       "segment": "s_88a0ab5494bf41",
+       "role": "data"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "03_财务/2025年度预算.xlsx",
+     "role": "data"
+    },
+    {
+     "path": "01_制度/运营指标口径.md",
+     "role": "rule"
+    },
+    {
+     "path": "03_财务/2025年8月财务月报.docx"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_c3b6fbf5685cc0",
+     "role": "data"
+    },
+    {
+     "segment": "s_88a0ab5494bf41",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "n_e501b7e1d5",
+   "name": "预算执行率",
+   "kind": "metric",
+   "domain": "D_878c99523c",
+   "summary": "用于预算执行率汇报的统计指标，反映年度预算的执行情况。",
+   "status": "verified",
+   "attributes": [
+    {
+     "name": "计算口径（财务月报）",
+     "description": "（已付款 + 已签合同未付款）÷ 年度预算"
+    },
+    {
+     "name": "计算口径（运营部）",
+     "description": "已付款金额 ÷ 年度预算金额，只统计已付款部分"
+    }
+   ],
+   "notes": [
+    {
+     "id": "c_28c631bd23",
+     "type": "caveat",
+     "text": "《2025年8月财务月报》规定预算执行率按“（已付款 + 已签合同未付款）÷ 年度预算”计算，用于提前发现超支；《运营例会纪要 2025-09-10》规定对外汇报预算执行率统一采用运营部口径，且只算已付款。前者适用于月报内部预警，后者适用于对外汇报。",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_28e2a256672df8",
+       "role": "defines",
+       "quote": "预算执行率按“（已付款 + 已签合同未付款）÷ 年度预算”计算，用来提前发现超支"
+      },
+      {
+       "segment": "s_a91e8e5d0d932b",
+       "role": "rule",
+       "quote": "对外汇报统一用运营部口径（只算已付款）"
+      },
+      {
+       "segment": "s_28e2a256672df8",
+       "quote": "本月报中的预算执行率按“（已付款 + 已签合同未付款）÷ 年度预算”计算，用来提前发现超支。"
+      }
+     ]
+    },
+    {
+     "id": "c_7405080a5e",
+     "type": "caveat",
+     "text": "《运营指标口径》规定预算执行率只统计已付款金额，已签合同但未付款的金额不计入；《运营例会纪要 2025-09-10》规定在内部预警时使用财务部口径，并须写明“含已签未付”。",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_01f5745e086241",
+       "role": "rule",
+       "quote": "预算执行率 = 已付款金额 ÷ 年度预算金额"
+      },
+      {
+       "segment": "s_a91e8e5d0d932b",
+       "role": "rule",
+       "quote": "财务部口径只在内部预警时使用，并写明“含已签未付"
+      },
+      {
+       "segment": "s_01f5745e086241",
+       "role": "rule",
+       "quote": "只统计已经付款的部分，已签合同但没有付款的金额不计入。"
+      }
+     ]
+    },
+    {
+     "id": "c_4e24b57679",
+     "type": "caveat",
+     "text": "《运营指标口径》规定，预算执行率＝已付款金额 ÷ 年度预算金额，并且只统计已经付款的部分，已签合同但尚未付款的金额不计入；《2025年8月财务月报》规定，预算执行率＝（已付款 + 已签合同未付款）÷ 年度预算，用于提前发现超支。该文件还注明，该计算方式与运营部公布的数字口径不同，引用时请注明。",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_01f5745e086241",
+       "role": "rule",
+       "quote": "预算执行率 = 已付款金额 ÷ 年度预算金额"
+      },
+      {
+       "segment": "s_28e2a256672df8",
+       "role": "defines",
+       "quote": "预算执行率按“（已付款 + 已签合同未付款）÷ 年度预算”计算，用来提前发现超支"
+      },
+      {
+       "segment": "s_01f5745e086241",
+       "role": "rule",
+       "quote": "只统计已经付款的部分，已签合同但没有付款的金额不计入。"
+      },
+      {
+       "segment": "s_28e2a256672df8",
+       "quote": "本月报中的预算执行率按“（已付款 + 已签合同未付款）÷ 年度预算”计算，用来提前发现超支。"
+      },
+      {
+       "segment": "s_28e2a256672df8",
+       "role": "rule",
+       "quote": "它与运营部公布的数字口径不同，引用时请注明"
+      }
+     ]
+    },
+    {
+     "id": "m_4b8107a250",
+     "type": "metric",
+     "text": "2025 年 8 月财务月报的预算执行率计算口径：（已付款 + 已签合同未付款）÷ 年度预算，用于提前发现超支。",
+     "condition": "2025 年 8 月财务月报中的预算执行率",
+     "value": "（已付款 + 已签合同未付款）÷ 年度预算",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_28e2a256672df8",
+       "quote": "本月报中的预算执行率按“（已付款 + 已签合同未付款）÷ 年度预算”计算，用来提前发现超支。"
+      }
+     ]
+    },
+    {
+     "id": "r_c848475284",
+     "type": "rule",
+     "text": "预算执行率的财务部口径只在内部预警时使用，并须写明“含已签未付”。",
+     "condition": "内部预警时使用财务部口径",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_a91e8e5d0d932b",
+       "role": "rule",
+       "quote": "财务部口径只在内部预警时使用，并写明“含已签未付"
+      }
+     ]
+    },
+    {
+     "id": "r_1b431d4a0c",
+     "type": "rule",
+     "text": "预算执行率只统计已经付款的部分，已签合同但没有付款的金额不计入。",
+     "condition": "已签合同但尚未付款",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_01f5745e086241",
+       "role": "rule",
+       "quote": "只统计已经付款的部分，已签合同但没有付款的金额不计入。"
+      }
+     ]
+    },
+    {
+     "id": "c_8f8cb27e0c",
+     "type": "caveat",
+     "text": "财务月报的预算执行率与运营部公布的数字口径不同，引用时请注明。",
+     "condition": "引用财务月报的预算执行率时",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_28e2a256672df8",
+       "quote": "它与运营部公布的数字口径不同，引用时请注明。"
+      }
+     ]
+    },
+    {
+     "id": "c_2a362405e0",
+     "type": "caveat",
+     "text": "运营部公布的预算执行率与财务月报口径不同，引用时请注明。",
+     "exceptions": [
+      "运营部口径：预算执行率 = 已付款金额 ÷ 年度预算金额，已签合同但没有付款的金额不计入（R7）"
+     ],
+     "evidence": [
+      {
+       "segment": "s_28e2a256672df8",
+       "role": "rule",
+       "quote": "它与运营部公布的数字口径不同，引用时请注明。"
+      },
+      {
+       "segment": "s_01f5745e086241",
+       "role": "defines",
+       "quote": "预算执行率 = 已付款金额 ÷ 年度预算金额。只统计已经付款的部分，已签合同但没有付款的金额不计入。"
+      },
+      {
+       "segment": "s_01f5745e086241",
+       "role": "rule",
+       "quote": "预算执行率 = 已付款金额 ÷ 年度预算金额"
+      }
+     ]
+    },
+    {
+     "id": "r_d7630c697f",
+     "type": "rule",
+     "text": "预算执行率对外汇报统一采用运营部口径，只算已付款。",
+     "condition": "对外汇报预算执行率时",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_a91e8e5d0d932b",
+       "role": "rule",
+       "quote": "对外汇报统一用运营部口径（只算已付款）"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "01_制度/运营指标口径.md",
+     "role": "rule"
+    },
+    {
+     "path": "03_财务/2025年8月财务月报.docx"
+    },
+    {
+     "path": "03_财务/2025年度预算.xlsx",
+     "role": "data"
+    },
+    {
+     "path": "06_会议/2025-09-10_运营例会纪要.md"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_28e2a256672df8",
+     "role": "defines",
+     "quote": "本月报中的预算执行率按“（已付款 + 已签合同未付款）÷ 年度预算”计算，用来提前发现超支。"
+    },
+    {
+     "segment": "s_01f5745e086241",
+     "role": "defines",
+     "quote": "预算执行率 = 已付款金额 ÷ 年度预算金额。"
+    }
+   ]
+  },
+  {
+   "id": "n_c6f63b9e4a",
+   "name": "差旅费用标准",
+   "domain": "D_878c99523c",
+   "summary": "规定差旅住宿上限、餐补及飞机经济舱、高铁二等座等交通工具等级的费用标准。",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_2c3c6c1afd",
+     "type": "rule",
+     "text": "住宿上限与餐补标准——北京、上海、广州、深圳：住宿上限 500 元/晚，餐补 100 元/天。",
+     "condition": "城市为北京、上海、广州、深圳",
+     "value": "住宿上限 500 元/晚；餐补 100 元/天",
+     "unit": "元/晚；元/天",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_9abee10b0e9f02",
+       "role": "rule",
+       "quote": "北京、上海、广州、深圳 | 500 | 100"
+      }
+     ]
+    },
+    {
+     "id": "r_8700d6830e",
+     "type": "rule",
+     "text": "住宿上限与餐补标准——其他城市：住宿上限 300 元/晚，餐补 80 元/天。",
+     "condition": "城市为其他城市",
+     "value": "住宿上限 300 元/晚；餐补 80 元/天",
+     "unit": "元/晚；元/天",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_9abee10b0e9f02",
+       "role": "rule",
+       "quote": "其他城市 | 300 | 80"
+      }
+     ]
+    },
+    {
+     "id": "r_6c879e0f8f",
+     "type": "rule",
+     "text": "住宿上限与餐补标准——省会城市：住宿上限 380 元/晚，餐补 80 元/天。",
+     "condition": "城市为省会城市",
+     "value": "住宿上限 380 元/晚；餐补 80 元/天",
+     "unit": "元/晚；元/天",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_9abee10b0e9f02",
+       "role": "rule",
+       "quote": "省会城市 | 380 | 80"
+      }
+     ]
+    },
+    {
+     "id": "r_74f4c63b71",
+     "type": "rule",
+     "text": "全价机票报销：提前 3 天以内购买的全价机票需部门经理说明原因。",
+     "condition": "提前 3 天以内购买全价机票",
+     "value": "3 天",
+     "unit": "天",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_9abee10b0e9f02",
+       "role": "rule",
+       "quote": "提前 3 天以内购买的全价机票需部门经理说明原因。"
+      }
+     ]
+    },
+    {
+     "id": "p_90a6a19448",
+     "type": "procedure",
+     "text": "差旅费用标准自 2025 年 1 月 1 日起施行。",
+     "value": "2025 年 1 月 1 日",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_9abee10b0e9f02",
+       "role": "rule",
+       "quote": "自 2025 年 1 月 1 日起施行。"
+      }
+     ]
+    },
+    {
+     "id": "r_b773fc3557",
+     "type": "rule",
+     "text": "差旅交通工具报销：高铁二等座、飞机经济舱可报销。",
+     "value": "高铁二等座、飞机经济舱",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_9abee10b0e9f02",
+       "role": "rule",
+       "quote": "高铁二等座、飞机经济舱可报销。"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "01_制度/差旅费用标准.md",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_3ae8d4aa98",
+   "name": "住宿上限",
+   "domain": "D_878c99523c",
+   "summary": "差旅费用标准中对住宿费规定的限额。",
+   "relevance": "support",
+   "status": "verified",
+   "files": [
+    {
+     "path": "01_制度/差旅费用标准.md",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_2d266cd71b",
+   "name": "餐补",
+   "domain": "D_878c99523c",
+   "summary": "差旅费用标准中规定的出差伙食补助标准。",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_6e5d7e6f31",
+     "type": "rule",
+     "text": "餐补发放：主办方已安排餐食的，当天不发餐补。",
+     "condition": "主办方已安排餐食的当天",
+     "value": "不发餐补",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_9abee10b0e9f02",
+       "role": "rule",
+       "quote": "主办方已安排餐食的，当天不发餐补。"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "01_制度/差旅费用标准.md",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_82aef95763",
+   "name": "差旅报销单",
+   "kind": "document",
+   "domain": "D_878c99523c",
+   "aliases": [
+    "差旅报销",
+    "报销"
+   ],
+   "summary": "员工出差结束后提交的报销单据，记录差旅费用并用于时效与金额汇总。",
+   "status": "verified",
+   "attributes": [
+    {
+     "name": "报销单编号",
+     "type": "id",
+     "column": "报销单号",
+     "key": true,
+     "description": "差旅报销单的唯一标识。"
+    },
+    {
+     "name": "报销人姓名",
+     "column": "姓名",
+     "description": "提交该笔差旅报销的员工姓名。"
+    },
+    {
+     "name": "报销人所属部门",
+     "type": "enum",
+     "column": "部门",
+     "description": "该报销单对应的员工所属部门。"
+    },
+    {
+     "name": "出差目的地城市",
+     "type": "enum",
+     "column": "城市",
+     "description": "该次出差的到达城市。"
+    },
+    {
+     "name": "住宿晚数",
+     "type": "number",
+     "unit": "晚",
+     "column": "晚数",
+     "description": "该次出差报销对应的住宿晚数。"
+    },
+    {
+     "name": "住宿费金额",
+     "type": "money",
+     "unit": "元",
+     "column": "住宿费_元",
+     "description": "该次出差的住宿费用金额，单位元。"
+    },
+    {
+     "name": "餐费补助金额",
+     "type": "money",
+     "unit": "元",
+     "column": "餐补_元",
+     "description": "该次出差的餐费补助金额，单位元。"
+    },
+    {
+     "name": "出差结束日期",
+     "type": "date",
+     "column": "出差结束日",
+     "description": "该次出差结束的日期。"
+    },
+    {
+     "name": "报销单提交日期",
+     "type": "date",
+     "column": "提交日",
+     "description": "该笔差旅报销单提交的日期。"
+    }
+   ],
+   "data": [
+    {
+     "files": [
+      "03_财务/差旅报销_2025Q3.csv"
+     ],
+     "table": "差旅报销_2025Q3",
+     "header_row": 1,
+     "rows": 5,
+     "note": "一行代表一张差旅报销单，对应一名员工的一次出差报销记录。"
+    }
+   ],
+   "notes": [
+    {
+     "id": "r_318dc57b35",
+     "type": "rule",
+     "text": "差旅报销单提交时限：出差结束后 10 个工作日内提交报销，超过 30 天不再受理。",
+     "condition": "出差结束后",
+     "value": "10 个工作日内提交；超过 30 天不再受理",
+     "unit": "工作日；天",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_9abee10b0e9f02",
+       "role": "rule",
+       "quote": "出差结束后 10 个工作日内提交报销，超过 30 天不再受理。"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "01_制度/差旅费用标准.md",
+     "role": "rule"
+    },
+    {
+     "path": "03_财务/差旅报销_2025Q3.csv",
+     "role": "data"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_30e8c569ec11ca",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "n_38af4a987c",
+   "name": "部门经理",
+   "kind": "role",
+   "domain": "D_878c99523c",
+   "aliases": [
+    "部门负责人"
+   ],
+   "summary": "负责本部门预算与费用事项审批的管理岗位。",
+   "relevance": "support",
+   "status": "verified",
+   "files": [
+    {
+     "path": "01_制度/差旅费用标准.md",
+     "role": "rule"
+    },
+    {
+     "path": "01_制度/采购管理办法_2024版.docx",
+     "role": "rule"
+    },
+    {
+     "path": "01_制度/采购管理办法_2025版_现行.docx",
+     "role": "rule"
+    },
+    {
+     "path": "03_财务/2025年度预算.xlsx",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "n_92b9c3a37d",
+   "name": "账面库存",
+   "kind": "concept",
+   "domain": "D_0a5b96cb30",
+   "summary": "库存台账中记录的各物料账面数量。",
+   "status": "verified",
+   "files": [
+    {
+     "path": "01_制度/库存管理细则.md",
+     "role": "rule"
+    },
+    {
+     "path": "04_仓储/库存台账_2025-09.csv",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "n_3460f04524",
+   "name": "可用库存",
+   "kind": "metric",
+   "domain": "D_0a5b96cb30",
+   "summary": "按制度口径计算的可用库存量，与账面库存、已锁定和待检数量相关。",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "d_4dd7de0139",
+     "type": "definition",
+     "text": "可用库存统计口径：可用库存 = 账面库存 − 已锁定数量，不含待检品和残次品。",
+     "exceptions": [
+      "不含待检品和残次品"
+     ],
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_bb4acc3cdcb882",
+       "role": "defines",
+       "quote": "可用库存 = 账面库存 − 已锁定数量，不含待检品和残次品。"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "01_制度/库存管理细则.md",
+     "role": "rule"
+    },
+    {
+     "path": "06_会议/2025-09-10_运营例会纪要.md"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_bb4acc3cdcb882",
+     "role": "defines",
+     "quote": "可用库存 = 账面库存 − 已锁定数量，不含待检品和残次品"
+    }
+   ]
+  },
+  {
+   "id": "n_38bfaf85d1",
+   "name": "安全库存",
+   "kind": "metric",
+   "domain": "D_0a5b96cb30",
+   "summary": "库存管理细则中定义计算口径的库存基准，用于触发补货。",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_3015e40dc9",
+     "type": "rule",
+     "text": "驱动电源 12W 安全库存重算：按安全库存公式重新计算，采购周期按力合驱动的 15 天取值。",
+     "condition": "驱动电源 12W 库存偏紧、重新计算安全库存时",
+     "value": "15",
+     "unit": "天",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_a91e8e5d0d932b",
+       "role": "rule",
+       "quote": "采购周期按力合驱动的 15 天计算"
+      },
+      {
+       "segment": "s_a91e8e5d0d932b",
+       "role": "rule",
+       "quote": "3. 驱动电源 12W 库存偏紧。"
+      }
+     ]
+    },
+    {
+     "id": "m_8bbcd3f616",
+     "type": "metric",
+     "text": "安全库存公式：安全库存 = 近 90 天日均出库量 × 采购周期（天）× 1.2。",
+     "condition": "按安全库存公式计算安全库存时",
+     "value": "近 90 天日均出库量 × 采购周期（天）× 1.2",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_bb4acc3cdcb882",
+       "role": "defines",
+       "quote": "安全库存 = 近 90 天日均出库量 × 采购周期（天）× 1.2。"
+      },
+      {
+       "segment": "s_bb4acc3cdcb882",
+       "role": "defines",
+       "quote": "安全库存 = 近 90 天日均出库量 × 采购周期（天）× 1.2"
+      }
+     ]
+    },
+    {
+     "id": "r_2c2c0daa69",
+     "type": "rule",
+     "text": "补货请购：可用库存低于安全库存时，仓库在当天提交补货请购单。",
+     "condition": "可用库存低于安全库存时",
+     "value": "当天",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_bb4acc3cdcb882",
+       "role": "rule",
+       "quote": "可用库存低于安全库存时，仓库在当天提交补货请购单。"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "06_会议/2025-09-10_运营例会纪要.md"
+    },
+    {
+     "path": "01_制度/库存管理细则.md",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_42ad320a82",
+   "name": "物料编号",
+   "kind": "concept",
+   "domain": "D_0a5b96cb30",
+   "summary": "用于标识和查询库存物料的编号。",
+   "files": [
+    {
+     "path": "04_仓储/8月盘点差异说明.md"
+    },
+    {
+     "path": "04_仓储/出入库流水_2025Q3.csv",
+     "role": "data"
+    },
+    {
+     "path": "04_仓储/库存台账_2025-09.csv",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "n_bdd573e53d",
+   "name": "盘点",
+   "kind": "process",
+   "domain": "D_0a5b96cb30",
+   "aliases": [
+    "库存盘点"
+   ],
+   "summary": "按规定周期核对账实的仓储作业，差异需说明原因并整改。",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_f00089cb67",
+     "type": "rule",
+     "text": "库存盘点差异处理：账实差异率超过 1% 的物料，由仓库主管在 3 个工作日内写明原因。",
+     "condition": "账实差异率超过 1% 的物料",
+     "value": "3",
+     "unit": "工作日",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_bb4acc3cdcb882",
+       "role": "rule",
+       "quote": "账实差异率超过 1% 的物料，由仓库主管在 3 个工作日内写明原因。"
+      }
+     ]
+    },
+    {
+     "id": "r_0035f841b4",
+     "type": "rule",
+     "text": "库存盘点：每月最后一个工作日盘点。",
+     "condition": "每月最后一个工作日",
+     "value": "每月最后一个工作日",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_bb4acc3cdcb882",
+       "role": "rule",
+       "quote": "每月最后一个工作日盘点。"
+      },
+      {
+       "segment": "s_bb4acc3cdcb882",
+       "role": "rule",
+       "quote": "每月最后一个工作日盘点"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "06_会议/2025-09-10_运营例会纪要.md"
+    },
+    {
+     "path": "01_制度/库存管理细则.md",
+     "role": "rule"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_bb4acc3cdcb882",
+     "quote": "盘点\n\n每月最后一个工作日盘点。"
+    }
+   ]
+  },
+  {
+   "id": "n_35dbde0d18",
+   "name": "采购周期",
+   "kind": "metric",
+   "domain": "D_0a5b96cb30",
+   "summary": "用于补货触发或库存计划的采购时间参数。",
+   "relevance": "support",
+   "status": "verified",
+   "files": [
+    {
+     "path": "01_制度/库存管理细则.md",
+     "role": "rule"
+    },
+    {
+     "path": "06_会议/2025-09-10_运营例会纪要.md"
+    }
+   ]
+  },
+  {
+   "id": "n_baa20edba6",
+   "name": "出入库流水",
+   "kind": "document",
+   "domain": "D_0a5b96cb30",
+   "summary": "记录入库、出库等库存变动明细的业务流水。",
+   "attributes": [
+    {
+     "name": "流水编号",
+     "type": "id",
+     "column": "流水号",
+     "key": true,
+     "description": "每笔出入库流水记录的唯一编号，每行不同。"
+    },
+    {
+     "name": "发生日期",
+     "type": "date",
+     "column": "日期",
+     "description": "该笔出入库发⽣的日期，范围 2025-07-02 至 2025-09-20。"
+    },
+    {
+     "name": "物料编号",
+     "type": "ref",
+     "column": "物料编号",
+     "description": "发生出入库的物料编号，取值 M01 至 M06，与库存台账的物料编号对应。"
+    },
+    {
+     "name": "出入库类型",
+     "type": "enum",
+     "column": "类型",
+     "description": "业务类型，取值为“入库”或“出库”。"
+    },
+    {
+     "name": "出入库数量",
+     "type": "number",
+     "column": "数量",
+     "description": "该笔流水的数量，取值范围 42 至 420，材料未注明单位。（含义不确定）"
+    }
+   ],
+   "data": [
+    {
+     "files": [
+      "04_仓储/出入库流水_2025Q3.csv"
+     ],
+     "table": "出入库流水_2025Q3",
+     "header_row": 1,
+     "rows": 84,
+     "note": "一行代表一笔物料出入库流水记录，含流水号、日期、物料编号、类型与数量。"
+    }
+   ],
+   "notes": [
+    {
+     "id": "c_52c4b6532c",
+     "type": "caveat",
+     "text": "流水号编号顺序与日期先后不一致，如 L0071 的日期 2025-07-02 早于 L0015 的日期 2025-07-03。",
+     "evidence": [
+      {
+       "segment": "s_c72d2b00100d2e",
+       "role": "data"
+      }
+     ]
+    },
+    {
+     "id": "c_2cd15698bf",
+     "type": "caveat",
+     "text": "数量列取值均为正数（42 至 420），出库行与入库行的数量都记为正数，没有负号，材料也没有说明数量的单位。",
+     "evidence": [
+      {
+       "segment": "s_c72d2b00100d2e",
+       "role": "data"
+      }
+     ]
+    },
+    {
+     "id": "c_ab5c7872b9",
+     "type": "caveat",
+     "text": "84 行对应 48 种日期，同一日期有多行流水。",
+     "evidence": [
+      {
+       "segment": "s_c72d2b00100d2e",
+       "role": "data"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "04_仓储/出入库流水_2025Q3.csv",
+     "role": "data"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_c72d2b00100d2e",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "n_8d88e182e8",
+   "name": "出库",
+   "kind": "process",
+   "domain": "D_0a5b96cb30",
+   "summary": "物料离开仓库并减少库存的作业。",
+   "status": "verified",
+   "files": [
+    {
+     "path": "01_制度/运营指标口径.md",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_ad92a2a855",
+   "name": "已锁定数量",
+   "kind": "concept",
+   "domain": "D_0a5b96cb30",
+   "summary": "库存中已被锁定、不能计入可用库存的数量。",
+   "relevance": "support",
+   "status": "verified",
+   "files": [
+    {
+     "path": "01_制度/库存管理细则.md",
+     "role": "rule"
+    },
+    {
+     "path": "04_仓储/库存台账_2025-09.csv",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "n_cf76fa9571",
+   "name": "库存台账",
+   "kind": "document",
+   "domain": "D_0a5b96cb30",
+   "summary": "记录各物料账面库存及相关数量的库存账册。",
+   "attributes": [
+    {
+     "name": "物料编号",
+     "type": "id",
+     "column": "物料编号",
+     "key": true,
+     "description": "用于标识和查询库存物料的编号"
+    },
+    {
+     "name": "物料名称",
+     "column": "物料名称",
+     "description": "物料的名称"
+    },
+    {
+     "name": "主供应商",
+     "type": "ref",
+     "column": "主供应商",
+     "description": "该物料的主供应商，取值对应供应商编号"
+    },
+    {
+     "name": "账面库存",
+     "type": "number",
+     "column": "账面库存",
+     "description": "库存台账中记录的各物料账面数量"
+    },
+    {
+     "name": "已锁定数量",
+     "type": "number",
+     "column": "已锁定数量",
+     "description": "库存中已被锁定、不能计入可用库存的数量"
+    },
+    {
+     "name": "待检数量",
+     "type": "number",
+     "column": "待检数量",
+     "description": "库存中处于待检状态、不能计入可用库存的数量"
+    }
+   ],
+   "data": [
+    {
+     "files": [
+      "04_仓储/库存台账_2025-09.csv"
+     ],
+     "table": "库存台账_2025-09",
+     "header_row": 1,
+     "rows": 6,
+     "note": "一行代表一个物料在2025-09的库存台账记录"
+    }
+   ],
+   "files": [
+    {
+     "path": "04_仓储/库存台账_2025-09.csv",
+     "role": "data"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_516f383570fc73",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "n_1cf61e93c6",
+   "name": "打包损耗",
+   "kind": "metric",
+   "domain": "D_0a5b96cb30",
+   "summary": "打包过程中发生的损耗数量或损耗情况。",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "p_1fc401ce12",
+     "type": "procedure",
+     "text": "打包损耗登记：从 9 月起，打包损耗每天登记一次。",
+     "unit": "每天一次",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_ea79932eb4ec67",
+       "role": "rule",
+       "quote": "从 9 月起，打包损耗每天登记一次。"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "04_仓储/8月盘点差异说明.md"
+    }
+   ]
+  },
+  {
+   "id": "n_4063455ecf",
+   "name": "补货请购单",
+   "kind": "document",
+   "domain": "D_0a5b96cb30",
+   "summary": "因库存补货需要而发起的请购单据。",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_0358d0a386",
+     "type": "rule",
+     "text": "补货请购单提交：可用库存低于安全库存时，仓库在当天提交补货请购单。",
+     "condition": "可用库存低于安全库存时",
+     "value": "当天",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_bb4acc3cdcb882",
+       "role": "rule",
+       "quote": "可用库存低于安全库存时，仓库在当天提交补货请购单"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "01_制度/库存管理细则.md",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_21c4f9ac46",
+   "name": "账实差异率",
+   "kind": "metric",
+   "domain": "D_0a5b96cb30",
+   "summary": "反映盘点账实差异程度的指标。",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_7ffe3e43cc",
+     "type": "rule",
+     "text": "盘点账实差异处理：账实差异率超过 1% 的物料，由仓库主管在 3 个工作日内写明原因。",
+     "condition": "账实差异率超过 1% 的物料",
+     "value": "1%，3",
+     "unit": "%、工作日",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_bb4acc3cdcb882",
+       "role": "rule",
+       "quote": "账实差异率超过 1% 的物料，由仓库主管在 3 个工作日内写明原因"
+      }
+     ]
+    },
+    {
+     "id": "m_8cd80f930e",
+     "type": "metric",
+     "text": "账实差异率公式：差异率 = |实盘数量 − 账面数量| ÷ 账面数量。",
+     "condition": "库存盘点计算差异率时",
+     "value": "|实盘数量 − 账面数量| ÷ 账面数量",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_bb4acc3cdcb882",
+       "role": "defines",
+       "quote": "差异率 = |实盘数量 − 账面数量| ÷ 账面数量。"
+      },
+      {
+       "segment": "s_bb4acc3cdcb882",
+       "role": "defines",
+       "quote": "差异率 = |实盘数量 − 账面数量| ÷ 账面数量"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "01_制度/库存管理细则.md",
+     "role": "rule"
+    },
+    {
+     "path": "06_会议/2025-09-10_运营例会纪要.md"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_bb4acc3cdcb882",
+     "role": "defines",
+     "quote": "差异率 = |实盘数量 − 账面数量| ÷ 账面数量。"
+    }
+   ]
+  },
+  {
+   "id": "n_1ff6dc8437",
+   "name": "采购合同",
+   "kind": "document",
+   "domain": "D_b313da4eb6",
+   "aliases": [
+    "合同"
+   ],
+   "summary": "采购合同签订需满足门槛并履行签署审批，合同信息登记于合同台账。",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_5c5992821f",
+     "type": "rule",
+     "text": "采购合同签订门槛：金额 1 万元（含）以上的采购必须签订书面合同。",
+     "condition": "金额 1 万元（含）以上的采购",
+     "value": "1 万元（含）以上",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_56dd0ba95ad1fd",
+       "role": "rule",
+       "quote": "金额 1 万元（含）以上的采购必须签订书面合同。"
+      }
+     ]
+    },
+    {
+     "id": "r_42a60d571d",
+     "type": "rule",
+     "text": "采购合同签署权限：合同经法务审核后，由总经理或其书面授权人签署。",
+     "exceptions": [
+      "总经理书面授权人可签署"
+     ],
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_56dd0ba95ad1fd",
+       "role": "rule",
+       "quote": "合同经法务审核后，由总经理或其书面授权人签署。"
+      }
+     ]
+    },
+    {
+     "id": "r_59df54dcd4",
+     "type": "rule",
+     "text": "向北辰驱动采购暂停期间的已签合同：按原条款履行，到货一律全检。",
+     "condition": "向北辰驱动采购暂停期间的已签合同",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_cd08638b031a78",
+       "quote": "已签合同按原条款履行，到货一律全检"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "01_制度/合同与付款管理办法.md",
+     "role": "rule"
+    },
+    {
+     "path": "02_采购/供应商暂停通知_北辰驱动.md"
+    }
+   ]
+  },
+  {
+   "id": "n_977ae6c373",
+   "name": "合同台账",
+   "kind": "document",
+   "domain": "D_b313da4eb6",
+   "summary": "用于登记采购合同信息的台账。",
+   "attributes": [
+    {
+     "name": "合同唯一编号（HT+年份+序号）",
+     "type": "id",
+     "column": "合同编号",
+     "key": true,
+     "description": "台账中每份合同的唯一标识，每行不同。"
+    },
+    {
+     "name": "关联请购单编号",
+     "type": "ref",
+     "column": "请购单号",
+     "description": "该合同所依据的采购请购单编号（QG开头），本列每行不同，与请购单_2025的请购单号对应。"
+    },
+    {
+     "name": "合同供应商编号",
+     "type": "ref",
+     "column": "供应商编号",
+     "description": "签订合同的供应商编号（S开头），对应合格供应商名录中的供应商编号。"
+    },
+    {
+     "name": "合同金额",
+     "type": "money",
+     "unit": "元",
+     "column": "合同金额_元",
+     "description": "合同签订金额，单位已在列名中标注为元。"
+    },
+    {
+     "name": "合同签订日期",
+     "type": "date",
+     "column": "签订日期",
+     "description": "合同签订日期，范围为2025-03-12至2025-07-31。"
+    },
+    {
+     "name": "合同执行状态",
+     "type": "enum",
+     "column": "状态",
+     "description": "合同执行进度状态，取值有已完成、履行中。"
+    }
+   ],
+   "data": [
+    {
+     "files": [
+      "02_采购/合同台账_2025.csv"
+     ],
+     "table": "合同台账_2025",
+     "header_row": 1,
+     "rows": 28,
+     "note": "一行代表一份2025年签订的采购合同，记录其对应的请购单、供应商、合同金额、签订日期与执行状态。"
+    }
+   ],
+   "files": [
+    {
+     "path": "02_采购/合同台账_2025.csv",
+     "role": "data"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_5c772f3a5a276c",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "n_64ec157406",
+   "name": "付款流水",
+   "kind": "document",
+   "domain": "D_b313da4eb6",
+   "summary": "用于登记合同付款发生情况的流水记录。",
+   "attributes": [
+    {
+     "name": "付款单号",
+     "type": "id",
+     "column": "付款单号",
+     "key": true,
+     "description": "每笔付款的唯一单号，每行不同，如 FK2025001。"
+    },
+    {
+     "name": "合同编号",
+     "type": "ref",
+     "column": "合同编号",
+     "description": "该笔付款对应的采购合同编号，如 HT2025001；48 行共 28 种取值，同一合同可出现多行。"
+    },
+    {
+     "name": "付款日期",
+     "type": "date",
+     "column": "付款日期",
+     "description": "该笔付款发生的日期，范围 2025-03-14 至 2025-08-02。"
+    },
+    {
+     "name": "款项类型",
+     "type": "enum",
+     "column": "款项类型",
+     "description": "付款类型，取值只有“预付款”和“验收款”两种。"
+    },
+    {
+     "name": "付款金额",
+     "type": "money",
+     "unit": "元",
+     "column": "付款金额_元",
+     "description": "该笔付款的金额，单位为元，范围 5550 至 46800。"
+    }
+   ],
+   "data": [
+    {
+     "files": [
+      "03_财务/付款流水_2025.csv"
+     ],
+     "table": "付款流水_2025",
+     "header_row": 1,
+     "rows": 48,
+     "note": "一行代表一笔合同付款流水，即一个付款单号对应的单次付款记录。"
+    }
+   ],
+   "notes": [
+    {
+     "id": "c_0d594d39a8",
+     "type": "caveat",
+     "text": "同一合同编号对应多行付款流水（如 HT2025001 有 FK2025001、FK2025002 两行），每行是一笔独立付款。",
+     "evidence": [
+      {
+       "segment": "s_6ba1b8c95896cc",
+       "role": "data"
+      }
+     ]
+    },
+    {
+     "id": "c_7da6a16b32",
+     "type": "caveat",
+     "text": "付款金额_元 的取值按行分布，最小 5550，最大 46800，单位在列名中标注为元。",
+     "evidence": [
+      {
+       "segment": "s_6ba1b8c95896cc",
+       "role": "data"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "03_财务/付款流水_2025.csv",
+     "role": "data"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_6ba1b8c95896cc",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "n_565bb8c286",
+   "name": "验收单",
+   "kind": "document",
+   "domain": "D_b313da4eb6",
+   "summary": "付款前需核对的单据之一，用于确认验收款支付条件。",
+   "status": "verified",
+   "files": [
+    {
+     "path": "01_制度/合同与付款管理办法.md",
+     "role": "rule"
+    },
+    {
+     "path": "03_财务/2025年8月财务月报.docx"
+    }
+   ]
+  },
+  {
+   "id": "n_db6d023c62",
+   "name": "发票",
+   "kind": "document",
+   "domain": "D_b313da4eb6",
+   "summary": "付款单据核对条件中要求核对的凭证之一。",
+   "status": "verified",
+   "files": [
+    {
+     "path": "01_制度/合同与付款管理办法.md",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_0936ff363d",
+   "name": "预付款",
+   "kind": "concept",
+   "domain": "D_b313da4eb6",
+   "summary": "合同付款节奏中的首期款项类型。",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_89f5171320",
+     "type": "rule",
+     "text": "采购合同预付款：预付款不超过合同金额的 30%。",
+     "value": "不超过合同金额的 30%",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_56dd0ba95ad1fd",
+       "role": "rule",
+       "quote": "预付款不超过合同金额的 30%。"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "01_制度/合同与付款管理办法.md",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_4e5b3725b2",
+   "name": "质保金",
+   "kind": "concept",
+   "domain": "D_b313da4eb6",
+   "summary": "合同付款节奏中留存的后期款项。",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_0e0d779572",
+     "type": "rule",
+     "text": "采购合同质保金：质保金为 5%，质保期满后支付。",
+     "condition": "质保期满后",
+     "value": "5%",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_56dd0ba95ad1fd",
+       "role": "rule",
+       "quote": "质保金 5%，质保期满后支付。"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "01_制度/合同与付款管理办法.md",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_1d72c35057",
+   "name": "付款单据核对",
+   "kind": "process",
+   "domain": "D_b313da4eb6",
+   "summary": "付款前按核对条件对付款单据进行核对的流程。"
+  },
+  {
+   "id": "n_8a06a325af",
+   "name": "法务审核",
+   "kind": "process",
+   "domain": "D_b313da4eb6",
+   "summary": "合同签署审批中的法务审核环节。",
+   "relevance": "support",
+   "files": [
+    {
+     "path": "01_制度/合同与付款管理办法.md",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_2841f8aa67",
+   "name": "总经理",
+   "kind": "role",
+   "domain": "D_b313da4eb6",
+   "summary": "合同签署审批中的审批角色。",
+   "relevance": "support",
+   "status": "verified",
+   "files": [
+    {
+     "path": "03_财务/2025年度预算.xlsx",
+     "role": "data"
+    },
+    {
+     "path": "01_制度/合同与付款管理办法.md",
+     "role": "rule"
+    },
+    {
+     "path": "01_制度/采购管理办法_2024版.docx",
+     "role": "rule"
+    },
+    {
+     "path": "01_制度/采购管理办法_2025版_现行.docx",
+     "role": "rule"
+    },
+    {
+     "path": "06_会议/2025-06-18_运营例会纪要.md"
+    },
+    {
+     "path": "06_会议/岗位与代理.md"
+    }
+   ]
+  },
+  {
+   "id": "n_13ab7df8dd",
+   "name": "工单",
+   "kind": "document",
+   "domain": "D_a26eca6829",
+   "aliases": [
+    "客服工单"
+   ],
+   "summary": "记录客服工单类型、状态、解决时间与退款金额的售后处理单据。",
+   "status": "verified",
+   "attributes": [
+    {
+     "name": "客服工单的唯一编号",
+     "type": "id",
+     "column": "工单号",
+     "key": true,
+     "description": "以 GD 开头的工单编号，每行不同。"
+    },
+    {
+     "name": "工单受理时间",
+     "type": "datetime",
+     "column": "受理时间",
+     "description": "工单被受理的日期时间，精确到小时。"
+    },
+    {
+     "name": "工单关联的订单编号",
+     "type": "id",
+     "column": "订单号",
+     "description": "以 DD 开头的订单编号，每行不同。"
+    },
+    {
+     "name": "工单类型",
+     "type": "enum",
+     "column": "类型",
+     "description": "区分工单诉求：安装咨询、无理由退货、质量问题、物流破损。"
+    },
+    {
+     "name": "工单涉及的物料编号",
+     "type": "ref",
+     "column": "涉及物料",
+     "description": "物料编号（M02、M03、M04），仅部分工单填写，空值含义没有说明。"
+    },
+    {
+     "name": "工单处理状态",
+     "type": "enum",
+     "column": "状态",
+     "description": "工单当前状态：已解决、已撤销、处理中。"
+    },
+    {
+     "name": "工单解决的日期时间",
+     "type": "datetime",
+     "column": "解决时间",
+     "description": "工单解决的日期时间，部分工单未填写，空值含义没有说明。"
+    },
+    {
+     "name": "工单涉及的退款金额",
+     "type": "money",
+     "unit": "元",
+     "column": "退款金额_元",
+     "description": "退款金额数值，单位为元；取值为 0 表示的含义没有说明。"
+    }
+   ],
+   "data": [
+    {
+     "files": [
+      "05_客服/工单_2025-08.csv"
+     ],
+     "table": "工单_2025-08",
+     "header_row": 1,
+     "rows": 60,
+     "note": "一行代表一张客服工单，记录该工单的受理时间、涉及订单、类型、状态、解决时间与退款金额。"
+    }
+   ],
+   "notes": [
+    {
+     "id": "c_2f68d2f31f",
+     "type": "caveat",
+     "text": "解决时间列是日期时间点，而指标口径中“解决时间”被定义为从受理到解决所耗费的时间，两者口径不同；该列填写率 78%，未填写的行多为处理中或已撤销工单，但空值含义没有说明。",
+     "evidence": [
+      {
+       "segment": "s_fdc9da266294c0",
+       "role": "data"
+      }
+     ]
+    },
+    {
+     "id": "c_310187f41e",
+     "type": "caveat",
+     "text": "状态为“已撤销”的工单中也存在非 0 的退款金额，例如样例行 GD0005 状态为已撤销而退款金额_元为 399。",
+     "evidence": [
+      {
+       "segment": "s_fdc9da266294c0",
+       "role": "data"
+      }
+     ]
+    },
+    {
+     "id": "c_6e1cf8c942",
+     "type": "caveat",
+     "text": "退款金额_元存在 0 值（如 GD0001 至 GD0004），0 的含义没有说明。",
+     "evidence": [
+      {
+       "segment": "s_fdc9da266294c0",
+       "role": "data"
+      }
+     ]
+    },
+    {
+     "id": "c_7a049512a9",
+     "type": "caveat",
+     "text": "涉及物料列填写率 25%，多数工单为空，空值含义没有说明。",
+     "evidence": [
+      {
+       "segment": "s_fdc9da266294c0",
+       "role": "data"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "01_制度/退换货处理流程.md",
+     "role": "rule"
+    },
+    {
+     "path": "01_制度/运营指标口径.md",
+     "role": "rule"
+    },
+    {
+     "path": "05_客服/工单_2025-08.csv",
+     "role": "data"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_fdc9da266294c0",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "n_1804c064af",
+   "name": "客服主管",
+   "kind": "role",
+   "domain": "D_a26eca6829",
+   "summary": "负责客服工单处理及退换货相关事项管理的岗位角色。",
+   "status": "verified",
+   "files": [
+    {
+     "path": "01_制度/退换货处理流程.md",
+     "role": "rule"
+    },
+    {
+     "path": "06_会议/岗位与代理.md"
+    }
+   ]
+  },
+  {
+   "id": "n_8c8c8707a5",
+   "name": "无理由退货",
+   "kind": "concept",
+   "domain": "D_a26eca6829",
+   "summary": "在规定时限与条件下，客户无需说明理由即可申请退货的退换货情形。",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "c_62c8a8dbba",
+     "type": "caveat",
+     "text": "《退换货处理流程》规定，签收 7 天内可以申请无理由退货，且商品应不影响二次销售；灯具已安装的不适用无理由退货，质量问题不受此限。《常见问题与话术》规定，签收后 10 天内，只要不影响二次销售，就可以无理由退货；已安装的不能无理由退货，但质量问题可以。",
+     "evidence": [
+      {
+       "segment": "s_c3055947264b4d",
+       "role": "rule",
+       "quote": "签收 7 天内无理由退货，商品应不影响二次销售"
+      },
+      {
+       "segment": "s_60e861782ed2de",
+       "role": "rule",
+       "quote": "只要不影响二次销售"
+      },
+      {
+       "segment": "s_c3055947264b4d",
+       "role": "rule",
+       "quote": "1. 客服登记工单，核对订单号和购买日期。"
+      },
+      {
+       "segment": "s_60e861782ed2de",
+       "role": "rule",
+       "quote": "签收后 10 天内都可以无理由退货"
+      }
+     ]
+    },
+    {
+     "id": "r_0d99c945fb",
+     "type": "rule",
+     "text": "无理由退货：签收 7 天内可申请无理由退货，商品应不影响二次销售，灯具已安装的不适用无理由退货（质量问题不受此限）。",
+     "condition": "签收 7 天内；商品不影响二次销售",
+     "value": "7天",
+     "exceptions": [
+      "灯具已安装"
+     ],
+     "status": "disputed",
+     "evidence": [
+      {
+       "segment": "s_c3055947264b4d",
+       "role": "rule",
+       "quote": "签收 7 天内无理由退货，商品应不影响二次销售"
+      }
+     ]
+    },
+    {
+     "id": "r_33ea9f7e86",
+     "type": "rule",
+     "text": "已安装商品的退货：无理由退货不行，质量问题可以退货。",
+     "condition": "商品已经安装",
+     "exceptions": [
+      "质量问题可以退货"
+     ],
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_60e861782ed2de",
+       "role": "rule",
+       "quote": "已经安装了还能退吗？** 无理由退货不行，质量问题可以。"
+      }
+     ]
+    },
+    {
+     "id": "r_f014c50f8e",
+     "type": "rule",
+     "text": "无理由退货条件：签收后 10 天内且不影响二次销售。",
+     "status": "disputed",
+     "evidence": [
+      {
+       "segment": "s_60e861782ed2de",
+       "role": "rule",
+       "quote": "只要不影响二次销售"
+      },
+      {
+       "segment": "s_60e861782ed2de",
+       "role": "rule",
+       "quote": "**多久内可以退货？** 签收后 10 天内都可以无理由退货，只要不影响二次销售。"
+      }
+     ]
+    },
+    {
+     "id": "r_d20acceabb",
+     "type": "rule",
+     "text": "无理由退货：签收后 10 天内都可以申请无理由退货。",
+     "condition": "签收后 10 天内",
+     "value": "10",
+     "unit": "天",
+     "status": "disputed",
+     "evidence": [
+      {
+       "segment": "s_60e861782ed2de",
+       "role": "rule",
+       "quote": "签收后 10 天内都可以无理由退货"
+      }
+     ]
+    },
+    {
+     "id": "c_f6ba81e46e",
+     "type": "caveat",
+     "text": "无理由退货：灯具已安装的，不适用无理由退货。",
+     "condition": "商品为已安装的灯具",
+     "exceptions": [
+      "质量问题不受此限"
+     ],
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_c3055947264b4d",
+       "role": "rule",
+       "quote": "灯具已安装的，不适用无理由退货。质量问题不受此限。"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "05_客服/常见问题与话术.md"
+    },
+    {
+     "path": "01_制度/退换货处理流程.md",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_fc31fc023a",
+   "name": "质量问题换货",
+   "kind": "concept",
+   "domain": "D_a26eca6829",
+   "summary": "因商品存在质量问题而发起的换货情形，通常需经质检确认。",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_d2bb8aca7c",
+     "type": "rule",
+     "text": "质量问题换货：签收 15 天内商品有质量问题的可以换货。",
+     "condition": "签收 15 天内；商品有质量问题",
+     "value": "15",
+     "unit": "天",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_c3055947264b4d",
+       "role": "rule",
+       "quote": "签收 15 天内有质量问题可以换货"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "01_制度/退换货处理流程.md",
+     "role": "rule"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_c3055947264b4d",
+     "role": "defines",
+     "quote": "签收 15 天内有质量问题可以换货"
+    }
+   ]
+  },
+  {
+   "id": "n_60b2a090cb",
+   "name": "退款审批",
+   "kind": "process",
+   "domain": "D_a26eca6829",
+   "summary": "对退换货产生的退款申请进行审核批准的流程。",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_07da73386b",
+     "type": "rule",
+     "text": "退换货退款审批：单笔退款 500 元以下由客服主管审批，500 元（含）以上由运营总监审批。",
+     "condition": "单笔退款金额分档",
+     "unit": "元",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_c3055947264b4d",
+       "role": "rule",
+       "quote": "单笔退款 500 元以下由客服主管审批，500 元（含）以上由运营总监审批。"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "01_制度/退换货处理流程.md",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_88b3eed8da",
+   "name": "质检",
+   "kind": "process",
+   "domain": "D_a26eca6829",
+   "summary": "对退回或换货商品进行质量检验以确认问题与处理方式的环节。",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_fb97910cd6",
+     "type": "rule",
+     "text": "退换货质检：仓库收到退货后 2 个工作日内完成质检，质检结果写回工单。",
+     "condition": "仓库收到退货后",
+     "value": "2",
+     "unit": "工作日",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_c3055947264b4d",
+       "role": "rule",
+       "quote": "仓库收到退货后 2 个工作日内质检，结果写回工单。"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "01_制度/退换货处理流程.md",
+     "role": "rule"
+    },
+    {
+     "path": "05_客服/常见问题与话术.md"
+    }
+   ]
+  },
+  {
+   "id": "n_e53ba144a3",
+   "name": "工单及时解决率",
+   "kind": "metric",
+   "domain": "D_d43da99f12",
+   "summary": "运营指标口径中统一统计方式的客服工单处理指标。",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "d_1f3b4b2617",
+     "type": "definition",
+     "text": "工单及时解决率＝48 小时内解决的工单数 ÷ 当月受理的工单数，状态为“已撤销”的工单不计入分母。",
+     "condition": "当月受理的工单",
+     "exceptions": [
+      "状态为“已撤销”的工单不计入分母"
+     ],
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_01f5745e086241",
+       "role": "defines",
+       "quote": "工单及时解决率 = 48 小时内解决的工单数 ÷ 当月受理的工单数。状态为“已撤销”的工单不计入分母。"
+      },
+      {
+       "segment": "s_01f5745e086241",
+       "role": "rule",
+       "quote": "工单及时解决率 = 48 小时内解决的工单数 ÷ 当月受理的工单数。"
+      },
+      {
+       "segment": "s_01f5745e086241",
+       "role": "rule",
+       "quote": "状态为“已撤销”的工单不计入分母。"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "01_制度/运营指标口径.md",
+     "role": "rule"
+    },
+    {
+     "path": "03_财务/2025年度预算.xlsx",
+     "role": "data"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_01f5745e086241",
+     "role": "defines",
+     "quote": "工单及时解决率 = 48 小时内解决的工单数 ÷ 当月受理的工单数。"
+    }
+   ]
+  },
+  {
+   "id": "n_5d1f7a8aef",
+   "name": "库存周转天数",
+   "kind": "metric",
+   "domain": "D_d43da99f12",
+   "summary": "运营指标口径中统一统计方式的库存效率指标。",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "m_9d49d15cec",
+     "type": "metric",
+     "text": "库存周转天数的计算口径：库存周转天数 = 平均库存金额 ÷ 近 90 天日均出库成本。",
+     "value": "平均库存金额 ÷ 近 90 天日均出库成本",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_01f5745e086241",
+       "role": "rule",
+       "quote": "库存周转天数 = 平均库存金额 ÷ 近 90 天日均出库成本。"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "01_制度/运营指标口径.md",
+     "role": "rule"
+    },
+    {
+     "path": "03_财务/2025年度预算.xlsx",
+     "role": "data"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_01f5745e086241",
+     "role": "defines",
+     "quote": "库存周转天数 = 平均库存金额 ÷ 近 90 天日均出库成本。"
+    }
+   ]
+  },
+  {
+   "id": "n_32aa02b4f1",
+   "name": "运营例会",
+   "kind": "process",
+   "domain": "D_d43da99f12",
+   "summary": "运营部定期会议，形成采购、补货、供应商抽检与审批代理等决议。",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_600871750b",
+     "type": "rule",
+     "text": "共享盘 06_会议 目录中的运营例会纪要，会上的决定从写明的日期起执行。",
+     "condition": "运营例会纪要中的决定",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_d4502aff99f018",
+       "role": "rule",
+       "quote": "06_会议：运营例会纪要，会上的决定从写明的日期起执行"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "06_会议/2025-06-18_运营例会纪要.md"
+    },
+    {
+     "path": "说明.md"
+    }
+   ]
+  },
+  {
+   "id": "n_966c5bcb33",
+   "name": "抽检",
+   "kind": "process",
+   "domain": "D_d43da99f12",
+   "aliases": [
+    "供应商抽检"
+   ],
+   "summary": "运营例会涉及的供应商抽检事项。",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_de13f265ce",
+     "type": "rule",
+     "text": "向北辰驱动采购暂停的触发情形：北辰驱动 5 月、6 月连续两批驱动电源抽检不合格率超过 3%。",
+     "condition": "北辰驱动 5 月、6 月连续两批驱动电源抽检不合格率超过 3%",
+     "value": "3%",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_cd08638b031a78",
+       "quote": "5 月、6 月连续两批驱动电源抽检不合格率超过 3%"
+      }
+     ]
+    },
+    {
+     "id": "c_c042a49a0a",
+     "type": "caveat",
+     "text": "供应商抽检事项：北辰驱动的抽检结果由采购部跟进，是否暂停合作尚未确定，留待下次运营例会决定。",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_8607a8773a2a3c",
+       "quote": "北辰驱动的抽检结果由采购部跟进，下次会议决定是否暂停合作"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "02_采购/供应商暂停通知_北辰驱动.md"
+    },
+    {
+     "path": "06_会议/2025-06-18_运营例会纪要.md"
+    }
+   ]
+  },
+  {
+   "id": "n_79e410e21b",
+   "name": "已付款金额",
+   "kind": "metric",
+   "domain": "D_d43da99f12",
+   "summary": "用于预算执行率统计的已付款金额指标。",
+   "relevance": "support",
+   "status": "verified",
+   "files": [
+    {
+     "path": "01_制度/运营指标口径.md",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_4fd5897f65",
+   "name": "岗位",
+   "kind": "role",
+   "domain": "D_c033df789a",
+   "summary": "组织中承担特定职责并可被授予审批权限的职位类别。",
+   "status": "verified",
+   "files": [
+    {
+     "path": "06_会议/岗位与代理.md"
+    }
+   ]
+  },
+  {
+   "id": "n_1c2d4286cb",
+   "name": "代理人",
+   "kind": "role",
+   "domain": "D_c033df789a",
+   "summary": "在授权范围内代替岗位任职人处理审批事项的人员。",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_6bd7af2591",
+     "type": "rule",
+     "text": "总经理岗位（任职人林知远）的代理人：顾念，代理权限仅限 3 万元以下事项。",
+     "condition": "总经理岗位事项由代理人办理时",
+     "value": "仅限 3 万元以下事项",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_cdde58425da1f9",
+       "role": "rule",
+       "quote": "总经理 | 林知远 | 顾念（仅限 3 万元以下事项）"
+      }
+     ]
+    },
+    {
+     "id": "r_e15466ea48",
+     "type": "rule",
+     "text": "运营总监岗位（任职人顾念）的代理人：林知远。",
+     "condition": "运营总监岗位事项由代理人办理时",
+     "value": "林知远",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_cdde58425da1f9",
+       "role": "rule",
+       "quote": "运营总监 | 顾念 | 林知远"
+      }
+     ]
+    },
+    {
+     "id": "r_34241850a2",
+     "type": "rule",
+     "text": "客服主管岗位（任职人温岚）的代理人：顾念。",
+     "condition": "客服主管岗位事项由代理人办理时",
+     "value": "顾念",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_cdde58425da1f9",
+       "role": "rule",
+       "quote": "客服主管 | 温岚 | 顾念"
+      }
+     ]
+    },
+    {
+     "id": "r_e87cdbd45a",
+     "type": "rule",
+     "text": "仓库主管岗位（任职人罗川）的代理人：无。",
+     "condition": "仓库主管岗位事项需由代理人办理时",
+     "value": "无",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_cdde58425da1f9",
+       "role": "rule",
+       "quote": "仓库主管 | 罗川 | 无"
+      }
+     ]
+    },
+    {
+     "id": "r_0b82c6fa0d",
+     "type": "rule",
+     "text": "财务岗位（任职人方晓）的代理人：无。",
+     "condition": "财务岗位事项需由代理人办理时",
+     "value": "无",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_cdde58425da1f9",
+       "role": "rule",
+       "quote": "财务 | 方晓 | 无"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "06_会议/岗位与代理.md"
+    }
+   ]
+  },
+  {
+   "id": "n_dc88a15e2d",
+   "name": "退换货处理流程",
+   "kind": "process",
+   "domain": "D_a26eca6829",
+   "summary": "规定退换货受理登记、无理由退货与质量问题换货条件、退款审批权限、质检与退款时限的业务流程。",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "c_ae717a862d",
+     "type": "caveat",
+     "text": "《退换货处理流程》规定，签收 7 天内可以申请无理由退货，且商品应不影响二次销售；灯具已安装的不适用无理由退货，质量问题不受此限。《常见问题与话术》规定，签收后 10 天内，只要不影响二次销售，就可以无理由退货；已安装的不能无理由退货，但质量问题可以。",
+     "evidence": [
+      {
+       "segment": "s_c3055947264b4d",
+       "role": "rule",
+       "quote": "签收 7 天内无理由退货，商品应不影响二次销售"
+      },
+      {
+       "segment": "s_60e861782ed2de",
+       "role": "rule",
+       "quote": "只要不影响二次销售"
+      },
+      {
+       "segment": "s_c3055947264b4d",
+       "role": "rule",
+       "quote": "1. 客服登记工单，核对订单号和购买日期。"
+      },
+      {
+       "segment": "s_60e861782ed2de",
+       "role": "rule",
+       "quote": "签收后 10 天内都可以无理由退货"
+      }
+     ]
+    },
+    {
+     "id": "p_8d3763e270",
+     "type": "procedure",
+     "text": "退换货处理流程：1. 客服登记工单，核对订单号和购买日期；2. 签收 7 天内无理由退货，商品应不影响二次销售，签收 15 天内有质量问题可以换货；3. 单笔退款 500 元以下由客服主管审批，500 元（含）以上由运营总监审批；4. 仓库收到退货后 2 个工作日内质检，结果写回工单；5. 质检通过后 3 个工作日内原路退款；灯具已安装的，不适用无理由退货，质量问题不受此限。",
+     "status": "disputed",
+     "evidence": [
+      {
+       "segment": "s_c3055947264b4d",
+       "role": "rule",
+       "quote": "1. 客服登记工单，核对订单号和购买日期。"
+      },
+      {
+       "segment": "s_c3055947264b4d",
+       "role": "rule",
+       "quote": "2. 签收 7 天内无理由退货，商品应不影响二次销售；签收 15 天内有质量问题可以换货。"
+      },
+      {
+       "segment": "s_c3055947264b4d",
+       "role": "rule",
+       "quote": "3. 单笔退款 500 元以下由客服主管审批，500 元（含）以上由运营总监审批。"
+      },
+      {
+       "segment": "s_c3055947264b4d",
+       "role": "rule",
+       "quote": "4. 仓库收到退货后 2 个工作日内质检，结果写回工单。"
+      },
+      {
+       "segment": "s_c3055947264b4d",
+       "role": "rule",
+       "quote": "5. 质检通过后 3 个工作日内原路退款。"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "01_制度/退换货处理流程.md",
+     "role": "rule"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_c3055947264b4d",
+     "role": "defines",
+     "quote": "退换货处理流程"
+    }
+   ]
+  },
+  {
+   "id": "n_8b69eb2d0d",
+   "name": "原路退款",
+   "kind": "process",
+   "domain": "D_a26eca6829",
+   "summary": "质检通过后将退款原路退回客户的环节。",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_e54dca83ab",
+     "type": "rule",
+     "text": "退换货原路退款：质检通过后 3 个工作日内原路退款。",
+     "condition": "质检通过后",
+     "value": "3",
+     "unit": "工作日",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_c3055947264b4d",
+       "role": "rule",
+       "quote": "质检通过后 3 个工作日内原路退款。"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "01_制度/退换货处理流程.md",
+     "role": "rule"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_c3055947264b4d",
+     "role": "defines",
+     "quote": "质检通过后 3 个工作日内原路退款"
+    }
+   ]
+  },
+  {
+   "id": "n_65711ae98f",
+   "name": "合同与付款管理办法",
+   "kind": "document",
+   "domain": "D_b313da4eb6",
+   "summary": "规定采购合同签订条件与签署权限、付款前单据核对条件、预付款与质保金等付款节奏以及逾期付款说明要求的制度文件。",
+   "relevance": "support",
+   "status": "verified",
+   "attributes": [
+    {
+     "name": "施行日期",
+     "type": "date",
+     "values": [
+      "2025-01-01"
+     ],
+     "description": "文件施行日期"
+    }
+   ],
+   "notes": [
+    {
+     "id": "r_1efa5dc888",
+     "type": "rule",
+     "text": "合同与付款管理办法自 2025 年 1 月 1 日起施行。",
+     "value": "2025 年 1 月 1 日",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_56dd0ba95ad1fd",
+       "role": "rule",
+       "quote": "自 2025 年 1 月 1 日起施行。"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "01_制度/合同与付款管理办法.md",
+     "role": "rule"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_56dd0ba95ad1fd",
+     "role": "defines",
+     "quote": "合同与付款管理办法"
+    },
+    {
+     "segment": "s_56dd0ba95ad1fd",
+     "role": "rule",
+     "quote": "自 2025 年 1 月 1 日起施行。"
+    }
+   ]
+  },
+  {
+   "id": "n_5a7aac0460",
+   "name": "采购付款单据核对",
+   "kind": "process",
+   "domain": "D_b313da4eb6",
+   "summary": "付款前由财务部核对请购单、验收单、发票三样单据，确认供应商、数量和金额一致的环节。",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_1a79988863",
+     "type": "rule",
+     "text": "采购付款单据核对：付款前财务部核对请购单、验收单、发票三样单据，三者的供应商、数量和金额一致才能付款。",
+     "condition": "付款前",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_56dd0ba95ad1fd",
+       "role": "rule",
+       "quote": "付款前财务部核对三样单据：请购单、验收单、发票。三者的供应商、数量和金额一致才能付款。"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "01_制度/合同与付款管理办法.md",
+     "role": "rule"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_56dd0ba95ad1fd",
+     "role": "defines",
+     "quote": "付款前财务部核对三样单据：请购单、验收单、发票。"
+    }
+   ]
+  },
+  {
+   "id": "n_f94376a07e",
+   "name": "采购合同付款节奏",
+   "kind": "process",
+   "domain": "D_b313da4eb6",
+   "summary": "采购合同按预付款、验收后付款、质保金三个节点安排付款节奏的规定。",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_c230224124",
+     "type": "rule",
+     "text": "采购合同验收款：验收合格并收到发票后 30 天内付至 95%。",
+     "condition": "验收合格并收到发票后",
+     "value": "30 天内付至 95%",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_56dd0ba95ad1fd",
+       "role": "rule",
+       "quote": "验收合格并收到发票后 30 天内付至 95%。"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "01_制度/合同与付款管理办法.md",
+     "role": "rule"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_56dd0ba95ad1fd",
+     "role": "defines",
+     "quote": "三、付款节奏"
+    }
+   ]
+  },
+  {
+   "id": "n_d7daf37c86",
+   "name": "逾期付款说明",
+   "kind": "process",
+   "domain": "D_b313da4eb6",
+   "summary": "因我方原因逾期付款时，经办部门在月度例会上作出说明的要求。",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_52c48ebd39",
+     "type": "rule",
+     "text": "逾期付款说明：因我方原因逾期付款的，经办部门应在月度例会上说明。",
+     "condition": "因我方原因逾期付款的",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_1a41a16c03a24c",
+       "role": "rule",
+       "quote": "因我方原因逾期付款的，经办部门应在月度例会上说明。"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "01_制度/合同与付款管理办法.md",
+     "role": "rule"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_1a41a16c03a24c",
+     "role": "defines",
+     "quote": "因我方原因逾期付款的，经办部门应在月度例会上说明。"
+    }
+   ]
+  },
+  {
+   "id": "n_ef0a30ef46",
+   "name": "月度例会",
+   "domain": "D_e8b1338fbd",
+   "relevance": "support",
+   "status": "verified",
+   "files": [
+    {
+     "path": "01_制度/合同与付款管理办法.md",
+     "role": "rule"
+    }
+   ]
+  },
+  {
+   "id": "n_0be1afb116",
+   "name": "采购审批权限",
+   "kind": "concept",
+   "domain": "D_e8b1338fbd",
+   "summary": "采购管理办法中对单笔采购金额进行分级审批的权限规定。",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "c_60f894116c",
+     "type": "caveat",
+     "text": "《采购管理办法（2024 版）》规定：单笔采购金额 5 万元（含）以上由总经理审批，5 万元以下由部门经理审批；《采购管理办法（2025 版）》规定：请购单含税金额 3 万元（含）以上由总经理审批，1 万元（含）至 3 万元由运营总监审批，1 万元以下由部门经理审批。",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_e2475668337828",
+       "quote": "单笔采购金额 5 万元（含）以上由总经理审批。"
+      },
+      {
+       "segment": "s_30d02abaf5f01c",
+       "role": "rule",
+       "quote": "1 万元以下 | 部门经理 | 1 个工作日"
+      },
+      {
+       "segment": "s_e2475668337828",
+       "quote": "单笔采购金额 5 万元以下由部门经理审批。"
+      },
+      {
+       "segment": "s_30d02abaf5f01c",
+       "role": "rule",
+       "quote": "1 万元（含）至 3 万元 | 运营总监 | 2 个工作日"
+      },
+      {
+       "segment": "s_30d02abaf5f01c",
+       "role": "rule",
+       "quote": "3 万元（含）以上 | 总经理 | 3 个工作日"
+      }
+     ]
+    },
+    {
+     "id": "r_fec9217501",
+     "type": "rule",
+     "text": "请购单含税金额 1 万元（含）至 3 万元：审批人为运营总监，时限 2 个工作日。",
+     "condition": "请购单含税金额 1 万元（含）至 3 万元",
+     "value": "2 个工作日",
+     "unit": "工作日",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_30d02abaf5f01c",
+       "role": "rule",
+       "quote": "1 万元（含）至 3 万元 | 运营总监 | 2 个工作日"
+      }
+     ]
+    },
+    {
+     "id": "r_ec2881a0b2",
+     "type": "rule",
+     "text": "请购单含税金额 3 万元（含）以上：审批人为总经理，时限 3 个工作日。",
+     "condition": "请购单含税金额 3 万元（含）以上",
+     "value": "3 个工作日",
+     "unit": "工作日",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_30d02abaf5f01c",
+       "role": "rule",
+       "quote": "3 万元（含）以上 | 总经理 | 3 个工作日"
+      }
+     ]
+    },
+    {
+     "id": "r_8d2ffb139a",
+     "type": "rule",
+     "text": "同一供应商 30 天内的多笔请购应合并计算金额，不得拆分以规避审批。",
+     "condition": "同一供应商 30 天内的多笔请购",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_30d02abaf5f01c",
+       "role": "rule",
+       "quote": "同一供应商 30 天内的多笔请购应合并计算金额，不得拆分以规避审批"
+      }
+     ]
+    },
+    {
+     "id": "r_85321d85f1",
+     "type": "rule",
+     "text": "请购单含税金额 1 万元以下：审批人为部门经理，时限 1 个工作日。",
+     "condition": "请购单含税金额 1 万元以下",
+     "value": "1 个工作日",
+     "unit": "工作日",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_30d02abaf5f01c",
+       "role": "rule",
+       "quote": "1 万元以下 | 部门经理 | 1 个工作日"
+      }
+     ]
+    },
+    {
+     "id": "r_e0b1725d18",
+     "type": "rule",
+     "text": "采购审批权限：单笔采购金额 5 万元（含）以上由总经理审批。",
+     "condition": "单笔采购金额 5 万元（含）以上",
+     "value": "5",
+     "unit": "万元（含）以上",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_e2475668337828",
+       "quote": "单笔采购金额 5 万元（含）以上由总经理审批。"
+      }
+     ]
+    },
+    {
+     "id": "r_1e7793dc3e",
+     "type": "rule",
+     "text": "采购审批权限：单笔采购金额 5 万元以下由部门经理审批。",
+     "condition": "单笔采购金额 5 万元以下",
+     "value": "5",
+     "unit": "万元以下",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_e2475668337828",
+       "quote": "单笔采购金额 5 万元以下由部门经理审批。"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "01_制度/采购管理办法_2025版_现行.docx",
+     "role": "rule"
+    },
+    {
+     "path": "01_制度/采购管理办法_2024版.docx",
+     "role": "rule"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_30d02abaf5f01c",
+     "role": "defines",
+     "quote": "审批权限按请购单的含税金额确定"
+    },
+    {
+     "segment": "s_e2475668337828",
+     "quote": "单笔采购金额 5 万元以下由部门经理审批。"
+    },
+    {
+     "segment": "s_e2475668337828",
+     "quote": "单笔采购金额 5 万元（含）以上由总经理审批。"
+    }
+   ]
+  },
+  {
+   "id": "n_e9bdf80279",
+   "name": "采购管理办法（2025 版）",
+   "kind": "document",
+   "domain": "D_82d1abbc02",
+   "summary": "公司现行的采购管理制度文件，规定采购的请购、审批权限、询价、紧急采购和供应商准入等流程要求。",
+   "relevance": "support",
+   "status": "verified",
+   "attributes": [
+    {
+     "name": "文件编号",
+     "type": "id",
+     "description": "采购管理办法（2025 版）的文件编号"
+    },
+    {
+     "name": "施行日期",
+     "type": "date",
+     "description": "采购管理办法（2025 版）开始施行的日期"
+    }
+   ],
+   "notes": [
+    {
+     "id": "r_4fe5c2332b",
+     "type": "rule",
+     "text": "采购管理办法（2025 版）：自 2025 年 3 月 1 日起施行，《采购管理办法（2024 版）》同时废止。",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_43692828c09b42",
+       "role": "rule",
+       "quote": "自 2025 年 3 月 1 日起施行，《采购管理办法（2024 版）》同时废止。"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "01_制度/采购管理办法_2025版_现行.docx",
+     "role": "rule"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_43692828c09b42",
+     "role": "defines",
+     "quote": "文件编号：XY-CG-2025。自 2025 年 3 月 1 日起施行，《采购管理办法（2024 版）》同时废止。"
+    }
+   ]
+  },
+  {
+   "id": "n_8f90640cf0",
+   "name": "运营指标口径",
+   "kind": "document",
+   "domain": "D_82d1abbc02",
+   "summary": "运营部发布的文件，统一预算执行率、工单及时解决率、库存周转天数三项运营指标的计算口径与统计范围。",
+   "relevance": "support",
+   "status": "verified",
+   "attributes": [
+    {
+     "name": "发布人"
+    },
+    {
+     "name": "生效日期",
+     "type": "date"
+    }
+   ],
+   "notes": [
+    {
+     "id": "r_884bfa88c9",
+     "type": "rule",
+     "text": "运营指标口径由运营部发布，自 2025 年 1 月 1 日起使用。",
+     "value": "2025-01-01",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_01f5745e086241",
+       "role": "defines",
+       "quote": "发布人：运营部。自 2025 年 1 月 1 日起使用。"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "01_制度/运营指标口径.md",
+     "role": "rule"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_01f5745e086241",
+     "role": "defines",
+     "quote": "发布人：运营部。自 2025 年 1 月 1 日起使用。"
+    }
+   ]
+  },
+  {
+   "id": "n_cfe43fbc67",
+   "name": "采购管理办法（2024版）",
+   "kind": "document",
+   "domain": "D_82d1abbc02",
+   "aliases": [
+    "XY-CG-2024"
+   ],
+   "summary": "文件编号为 XY-CG-2024、自 2024 年 1 月 1 日起施行的采购管理办法。",
+   "relevance": "support",
+   "status": "verified",
+   "attributes": [
+    {
+     "name": "文件编号",
+     "type": "id",
+     "description": "XY-CG-2024"
+    },
+    {
+     "name": "施行日期",
+     "type": "date",
+     "description": "2024 年 1 月 1 日"
+    }
+   ],
+   "notes": [
+    {
+     "id": "d_f8136150bc",
+     "type": "definition",
+     "text": "采购管理办法（2024 版）：文件编号 XY-CG-2024，自 2024 年 1 月 1 日起施行。",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_e0b4f2a31f453c",
+       "role": "defines",
+       "quote": "文件编号：XY-CG-2024。自 2024 年 1 月 1 日起施行。"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "01_制度/采购管理办法_2024版.docx",
+     "role": "rule"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_e0b4f2a31f453c",
+     "quote": "文件编号：XY-CG-2024。自 2024 年 1 月 1 日起施行。"
+    }
+   ]
+  },
+  {
+   "id": "n_237e158312",
+   "name": "北辰驱动",
+   "domain": "D_e8b1338fbd",
+   "aliases": [
+    "S004"
+   ],
+   "summary": "被暂停合作的驱动电源供应商，因连续两批抽检不合格率超过 3% 被暂停采购。",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_366d1a303d",
+     "type": "rule",
+     "text": "向北辰驱动采购恢复合作：须通过瑞安检测（S006）的复检，并由运营总监批准。",
+     "condition": "恢复合作",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_cd08638b031a78",
+       "quote": "恢复合作需要通过瑞安检测（S006）的复检，并由运营总监批准"
+      }
+     ]
+    },
+    {
+     "id": "r_65fefe8823",
+     "type": "rule",
+     "text": "向北辰驱动采购暂停：自 2025 年 7 月 15 日起暂停与北辰驱动合作。",
+     "value": "2025 年 7 月 15 日",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_cd08638b031a78",
+       "quote": "自 2025 年 7 月 15 日起暂停合作"
+      }
+     ]
+    },
+    {
+     "id": "r_f44e66eb3e",
+     "type": "rule",
+     "text": "向北辰驱动采购暂停期间不得向 北辰驱动下新订单。",
+     "condition": "暂停期间",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_cd08638b031a78",
+       "quote": "暂停期间不得下新订单"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "02_采购/供应商暂停通知_北辰驱动.md"
+    },
+    {
+     "path": "06_会议/2025-06-18_运营例会纪要.md"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_cd08638b031a78",
+     "quote": "北辰驱动（S004）5 月、6 月连续两批驱动电源抽检不合格率超过 3%，自 2025 年 7 月 15 日起暂停合作。"
+    }
+   ]
+  },
+  {
+   "id": "n_b39c4a70e8",
+   "name": "力合驱动",
+   "domain": "D_e8b1338fbd",
+   "aliases": [
+    "S007"
+   ],
+   "summary": "驱动电源 12W 的供应商，其采购周期为 15 天。",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_f0f4ecef5f",
+     "type": "rule",
+     "text": "向北辰驱动采购暂停期间，驱动电源改由力合驱动（S007）供应。",
+     "condition": "向北辰驱动采购暂停期间",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_cd08638b031a78",
+       "quote": "驱动电源改由力合驱动（S007）供应。"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "02_采购/供应商暂停通知_北辰驱动.md"
+    },
+    {
+     "path": "06_会议/2025-09-10_运营例会纪要.md"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_cd08638b031a78",
+     "quote": "驱动电源改由力合驱动（S007）供应。"
+    },
+    {
+     "segment": "s_a91e8e5d0d932b",
+     "quote": "采购周期按力合驱动的 15 天计算"
+    }
+   ]
+  },
+  {
+   "id": "n_95315d3511",
+   "name": "瑞安检测",
+   "domain": "D_e8b1338fbd",
+   "aliases": [
+    "S006"
+   ],
+   "summary": "承担北辰驱动恢复合作复检的检测机构。",
+   "relevance": "support",
+   "status": "verified",
+   "files": [
+    {
+     "path": "02_采购/供应商暂停通知_北辰驱动.md"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_cd08638b031a78",
+     "quote": "恢复合作需要通过瑞安检测（S006）的复检"
+    }
+   ]
+  },
+  {
+   "id": "n_dafd6a92f2",
+   "name": "驱动电源",
+   "domain": "D_e8b1338fbd",
+   "summary": "北辰驱动供应的物料，抽检不合格并需改由力合驱动供应。",
+   "relevance": "support",
+   "status": "verified",
+   "files": [
+    {
+     "path": "02_采购/供应商暂停通知_北辰驱动.md"
+    },
+    {
+     "path": "05_客服/常见问题与话术.md"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_cd08638b031a78",
+     "quote": "5 月、6 月连续两批驱动电源抽检不合格率超过 3%"
+    }
+   ]
+  },
+  {
+   "id": "n_a17744b303",
+   "name": "驱动电源 12W",
+   "domain": "D_0a5b96cb30",
+   "summary": "库存偏紧的驱动电源物料，需按安全库存公式重新计算安全库存。",
+   "relevance": "support",
+   "files": [
+    {
+     "path": "06_会议/2025-09-10_运营例会纪要.md"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_a91e8e5d0d932b",
+     "quote": "驱动电源 12W 库存偏紧"
+    }
+   ]
+  },
+  {
+   "id": "n_eb098656bc",
+   "name": "灯不亮处理话术",
+   "kind": "concept",
+   "domain": "D_a26eca6829",
+   "summary": "客服人员处理客户反馈灯具不亮时的标准应答与处理口径。",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_1fbe32abc4",
+     "type": "rule",
+     "text": "灯不亮处理：12W 型号 2025 年 5 月至 6 月生产的批次故障率偏高，直接安排换新，不必寄回检测。",
+     "condition": "12W 型号、2025 年 5 月至 6 月生产的批次",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_60e861782ed2de",
+       "role": "rule",
+       "quote": "12W 型号 2025 年 5 月至 6 月生产的批次故障率偏高，直接安排换新，不必寄回检测。"
+      }
+     ]
+    },
+    {
+     "id": "p_12ec883c8f",
+     "type": "procedure",
+     "text": "灯不亮客服处理步骤：先请客户检查电源和开关，再更换驱动电源。",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_60e861782ed2de",
+       "role": "rule",
+       "quote": "先请客户检查电源和开关，再更换驱动电源。"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "05_客服/常见问题与话术.md"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_60e861782ed2de",
+     "role": "defines",
+     "quote": "灯不亮怎么办？** 先请客户检查电源和开关，再更换驱动电源。"
+    }
+   ]
+  },
+  {
+   "id": "n_20d8e6c721",
+   "name": "退款到账",
+   "kind": "concept",
+   "domain": "D_a26eca6829",
+   "summary": "客户退货后款项原路退回的时限与客服应答口径。",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_48120a9536",
+     "type": "rule",
+     "text": "退款到账时限：质检通过后 3 个工作日内原路退回。",
+     "condition": "质检通过后",
+     "value": "3",
+     "unit": "工作日",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_60e861782ed2de",
+       "role": "rule",
+       "quote": "质检通过后 3 个工作日内原路退回"
+      }
+     ]
+    },
+    {
+     "id": "c_6a3e493bce",
+     "type": "caveat",
+     "text": "退款到账应答口径：不要承诺当天到账。",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_60e861782ed2de",
+       "role": "rule",
+       "quote": "不要承诺当天到账"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "05_客服/常见问题与话术.md"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_60e861782ed2de",
+     "role": "defines",
+     "quote": "退款多久到账？** 质检通过后 3 个工作日内原路退回，不要承诺当天到账。"
+    }
+   ]
+  },
+  {
+   "id": "n_f5771626a2",
+   "name": "合同付款提醒",
+   "kind": "process",
+   "domain": "D_b313da4eb6",
+   "summary": "财务月报中列出的、按到期时间提示采购部跟进验收单的合同付款到期提醒事项。",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_d4dc638012",
+     "type": "rule",
+     "text": "合同付款提醒：9 月有 4 笔合同到达 30 天付款期限，请采购部提前交齐验收单。",
+     "condition": "合同 30 天付款期限到期",
+     "value": "4",
+     "unit": "笔",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_34bfc15f93e127",
+       "role": "rule",
+       "quote": "9 月有 4 笔合同到达 30 天付款期限，请采购部提前交齐验收单。"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "03_财务/2025年8月财务月报.docx"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_34bfc15f93e127",
+     "role": "defines",
+     "quote": "9 月有 4 笔合同到达 30 天付款期限，请采购部提前交齐验收单。"
+    }
+   ]
+  },
+  {
+   "id": "n_dfcbf28a35",
+   "name": "请购单审批权限",
+   "kind": "concept",
+   "domain": "D_c033df789a",
+   "summary": "按请购单含税金额分档确定审批人与审批时限的规定，并含同一供应商合并计算的限制。",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "c_1bfb91b626",
+     "type": "caveat",
+     "text": "请购单审批权限：抽查发现两笔 3 万元以上的请购单由运营总监审批，与现行制度不符，已请采购部说明；具体应由哪级岗位审批未在本文写明。",
+     "condition": "请购单金额 3 万元以上",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_49346404669129",
+       "role": "rule",
+       "quote": "抽查发现两笔 3 万元以上的请购单由运营总监审批，与现行制度不符，已请采购部说明。"
+      }
+     ]
+    },
+    {
+     "id": "c_6111e4af68",
+     "type": "caveat",
+     "text": "旧版《采购管理办法_2024版》规定单笔采购金额 5 万元以下由部门经理审批、5 万元（含）以上由总经理审批。",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_e2475668337828",
+       "role": "rule",
+       "quote": "单笔采购金额 5 万元以下由部门经理审批。"
+      },
+      {
+       "segment": "s_e2475668337828",
+       "role": "rule",
+       "quote": "单笔采购金额 5 万元（含）以上由总经理审批。"
+      }
+     ]
+    },
+    {
+     "id": "r_d0eff72949",
+     "type": "rule",
+     "text": "请购单审批权限（含税金额 1 万元（含）至 3 万元）：审批人为运营总监，时限 2 个工作日。",
+     "condition": "请购单含税金额 1 万元（含）至 3 万元",
+     "value": "2",
+     "unit": "个工作日",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_30d02abaf5f01c",
+       "role": "rule",
+       "quote": "1 万元（含）至 3 万元 | 运营总监 | 2 个工作日"
+      }
+     ]
+    },
+    {
+     "id": "r_dbe431c031",
+     "type": "rule",
+     "text": "请购单审批权限（含税金额 3 万元（含）以上）：审批人为总经理，时限 3 个工作日。",
+     "condition": "请购单含税金额 3 万元（含）以上",
+     "value": "3",
+     "unit": "个工作日",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_30d02abaf5f01c",
+       "role": "rule",
+       "quote": "3 万元（含）以上 | 总经理 | 3 个工作日"
+      }
+     ]
+    },
+    {
+     "id": "r_0768836016",
+     "type": "rule",
+     "text": "请购单审批权限：同一供应商 30 天内的多笔请购应合并计算金额，不得拆分以规避审批。",
+     "condition": "同一供应商 30 天内的多笔请购",
+     "value": "30",
+     "unit": "天",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_30d02abaf5f01c",
+       "role": "rule",
+       "quote": "同一供应商 30 天内的多笔请购应合并计算金额，不得拆分以规避审批。"
+      }
+     ]
+    },
+    {
+     "id": "r_1c60abf6f0",
+     "type": "rule",
+     "text": "请购单审批权限（含税金额 1 万元以下）：审批人为部门经理，时限 1 个工作日。",
+     "condition": "请购单含税金额 1 万元以下",
+     "value": "1",
+     "unit": "个工作日",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_30d02abaf5f01c",
+       "role": "rule",
+       "quote": "1 万元以下 | 部门经理 | 1 个工作日"
+      }
+     ]
+    },
+    {
+     "id": "d_e555934df9",
+     "type": "definition",
+     "text": "请购单审批权限：按请购单的含税金额确定审批人。",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_30d02abaf5f01c",
+       "role": "defines",
+       "quote": "审批权限按请购单的含税金额确定"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "03_财务/2025年8月财务月报.docx"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_49346404669129",
+     "quote": "抽查发现两笔 3 万元以上的请购单由运营总监审批，与现行制度不符"
+    },
+    {
+     "segment": "s_30d02abaf5f01c",
+     "role": "defines",
+     "quote": "审批权限按请购单的含税金额确定"
+    }
+   ]
+  },
+  {
+   "id": "n_9f93dfc820",
+   "name": "自动打包机",
+   "domain": "D_e8b1338fbd",
+   "summary": "仓储部申请购买的设备，运营例会同意预算增加 8 万元。",
+   "relevance": "support",
+   "status": "verified",
+   "attributes": [
+    {
+     "name": "预算增加",
+     "type": "money",
+     "unit": "万元",
+     "values": [
+      "8"
+     ],
+     "description": "运营例会同意增加的预算金额"
+    }
+   ],
+   "notes": [
+    {
+     "id": "r_29d1cc44c0",
+     "type": "rule",
+     "text": "自动打包机采购：仓储部申请购买自动打包机，预算增加 8 万元，总经理林知远同意。",
+     "condition": "仓储部申请购买自动打包机",
+     "value": "8",
+     "unit": "万元",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_8607a8773a2a3c",
+       "quote": "仓储部申请购买自动打包机，预算增加 8 万元，林知远同意"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "06_会议/2025-06-18_运营例会纪要.md"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_8607a8773a2a3c",
+     "quote": "仓储部申请购买自动打包机，预算增加 8 万元，林知远同意"
+    }
+   ]
+  },
+  {
+   "id": "n_9b632659ec",
+   "name": "仓储部",
+   "kind": "role",
+   "domain": "D_0a5b96cb30",
+   "summary": "提出自动打包机采购申请、办理补单手续的部门。",
+   "relevance": "support",
+   "status": "verified",
+   "files": [
+    {
+     "path": "06_会议/2025-06-18_运营例会纪要.md"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_8607a8773a2a3c",
+     "quote": "仓储部申请购买自动打包机"
+    }
+   ]
+  },
+  {
+   "id": "n_a193b58e52",
+   "name": "请购",
+   "kind": "process",
+   "domain": "D_e8b1338fbd",
+   "aliases": [
+    "请购单"
+   ],
+   "summary": "各部门采购前须填写请购单并办理初审受理的业务流程。",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_d8ee46bdbb",
+     "type": "rule",
+     "text": "采购请购：各部门采购前须填写请购单，写明用途、预算科目和预计金额；没有请购单的采购，财务部不予付款。",
+     "condition": "各部门采购前",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_a689efcb421162",
+       "role": "rule",
+       "quote": "各部门采购前须填写请购单，写明用途、预算科目和预计金额。没有请购单的采购，财务部不予付款。"
+      }
+     ]
+    },
+    {
+     "id": "p_78dd39cfc3",
+     "type": "procedure",
+     "text": "请购单审批受理流程：由申请人所在部门经理初审，采购部在 2 个工作日内受理。",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_a689efcb421162",
+       "role": "rule",
+       "quote": "请购单由申请人所在部门经理初审，采购部在 2 个工作日内受理。"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "03_财务/2025年度预算.xlsx",
+     "role": "data"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_a689efcb421162",
+     "role": "rule",
+     "quote": "各部门采购前须填写请购单，写明用途、预算科目和预计金额。"
+    }
+   ]
+  },
+  {
+   "id": "n_cf688b5c4e",
+   "name": "星屿灯具运营部共享盘",
+   "domain": "D_82d1abbc02",
+   "aliases": [
+    "共享盘"
+   ],
+   "summary": "运营部的共享文件目录，按 01_制度 至 06_会议 分类存放制度、采购、财务、仓储、客服和会议资料。",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "d_dea923e110",
+     "type": "definition",
+     "text": "星屿灯具运营部共享盘目录分为：01_制度（正式制度）、02_采购（请购、合同、供应商）、03_财务（预算、付款、月报）、04_仓储（库存、出入库）、05_客服（工单和退换货）、06_会议（运营例会纪要）。",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_d4502aff99f018",
+       "role": "defines",
+       "quote": "01_制度：正式制度，以带“现行”字样的最新版本为准\n- 02_采购：请购、合同、供应商\n- 03_财务：预算、付款、月报\n- 04_仓储：库存、出入库\n- 05_客服：工单和退换货\n- 06_会议：运营例会纪要，会上的决定从写明的日期起执行"
+      }
+     ]
+    },
+    {
+     "id": "c_efa91ea74d",
+     "type": "caveat",
+     "text": "星屿灯具运营部共享盘是虚构公司“星屿灯具”的示例资料，其中的人名、供应商和数字都是编造的。",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_d4502aff99f018",
+       "quote": "本目录是虚构公司“星屿灯具”的示例资料，人名、供应商和数字都是编造的。"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "说明.md"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_d4502aff99f018",
+     "quote": "本目录是虚构公司“星屿灯具”的示例资料"
+    }
+   ]
+  },
+  {
+   "id": "n_874ca5ac52",
+   "name": "正式制度",
+   "kind": "document",
+   "domain": "D_82d1abbc02",
+   "aliases": [
+    "制度"
+   ],
+   "summary": "共享盘 01_制度 目录中存放的正式制度文件。",
+   "relevance": "support",
+   "status": "verified",
+   "notes": [
+    {
+     "id": "r_dd6c0c6904",
+     "type": "rule",
+     "text": "共享盘 01_制度 目录中的正式制度，以带“现行”字样的最新版本为准。",
+     "condition": "查阅共享盘 01_制度 目录中的正式制度时",
+     "status": "verified",
+     "evidence": [
+      {
+       "segment": "s_d4502aff99f018",
+       "role": "rule",
+       "quote": "01_制度：正式制度，以带“现行”字样的最新版本为准"
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "path": "说明.md"
+    }
+   ],
+   "evidence": [
+    {
+     "segment": "s_d4502aff99f018",
+     "role": "defines",
+     "quote": "01_制度：正式制度，以带“现行”字样的最新版本为准"
+    }
+   ]
+  },
+  {
+   "id": "n_b9aef27cb8",
+   "name": "部门预算",
+   "domain": "D_878c99523c",
+   "relevance": "support"
+  },
+  {
+   "id": "n_74d8ad5b0f",
+   "name": "部门",
+   "domain": "D_878c99523c",
+   "relevance": "support"
+  }
+ ],
+ "edges": [
+  {
+   "id": "e_6a8f35186b",
+   "source": "n_38bfaf85d1",
+   "target": "n_35dbde0d18",
+   "name": "按采购周期计算",
+   "inverse_name": "用于计算安全库存",
+   "category": "depends_on",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_bb4acc3cdcb882",
+     "role": "rule",
+     "quote": "安全库存 = 近 90 天日均出库量 × 采购周期（天）× 1.2"
+    }
+   ]
+  },
+  {
+   "id": "e_fadd9995b1",
+   "source": "n_3460f04524",
+   "target": "n_92b9c3a37d",
+   "name": "以账面库存为基础计算",
+   "inverse_name": "用于计算可用库存",
+   "category": "depends_on",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_bb4acc3cdcb882",
+     "role": "rule",
+     "quote": "可用库存 = 账面库存 − 已锁定数量"
+    }
+   ]
+  },
+  {
+   "id": "e_1609d22552",
+   "source": "n_3460f04524",
+   "target": "n_ad92a2a855",
+   "name": "扣除已锁定数量",
+   "inverse_name": "从可用库存中扣除",
+   "category": "depends_on",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_bb4acc3cdcb882",
+     "role": "rule",
+     "quote": "可用库存 = 账面库存 − 已锁定数量"
+    }
+   ]
+  },
+  {
+   "id": "e_1927c38821",
+   "source": "n_3460f04524",
+   "target": "n_4063455ecf",
+   "name": "低于安全库存时触发提交",
+   "inverse_name": "由可用库存低于安全库存触发",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_bb4acc3cdcb882",
+     "role": "rule",
+     "quote": "可用库存低于安全库存时，仓库在当天提交补货请购单"
+    }
+   ]
+  },
+  {
+   "id": "e_b1fd0ec535",
+   "source": "n_1804c064af",
+   "target": "n_60b2a090cb",
+   "name": "负责审批",
+   "inverse_name": "由客服主管审批",
+   "category": "participates",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_c3055947264b4d",
+     "role": "rule",
+     "quote": "单笔退款 500 元以下由客服主管审批"
+    }
+   ]
+  },
+  {
+   "id": "e_56115ebcfc",
+   "source": "n_fb2cb63fcb",
+   "target": "n_60b2a090cb",
+   "name": "负责审批",
+   "inverse_name": "由运营总监审批",
+   "category": "participates",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_c3055947264b4d",
+     "role": "rule",
+     "quote": "500 元（含）以上由运营总监审批"
+    }
+   ]
+  },
+  {
+   "id": "e_90c81ae8f0",
+   "source": "n_dc88a15e2d",
+   "target": "n_88b3eed8da",
+   "name": "包含",
+   "inverse_name": "属于",
+   "category": "part_of",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_c3055947264b4d",
+     "role": "rule",
+     "quote": "仓库收到退货后 2 个工作日内质检"
+    }
+   ]
+  },
+  {
+   "id": "e_daf1a64c42",
+   "source": "n_88b3eed8da",
+   "target": "n_13ab7df8dd",
+   "name": "结果写回",
+   "inverse_name": "记录质检结果",
+   "category": "participates",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_c3055947264b4d",
+     "role": "rule",
+     "quote": "结果写回工单"
+    }
+   ]
+  },
+  {
+   "id": "e_9ac315b6a3",
+   "source": "n_88b3eed8da",
+   "target": "n_8b69eb2d0d",
+   "name": "precede",
+   "category": "precedes",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_c3055947264b4d",
+     "role": "rule",
+     "quote": "质检通过后 3 个工作日内原路退款"
+    }
+   ]
+  },
+  {
+   "id": "e_3eb98ae6d4",
+   "source": "n_8c8c8707a5",
+   "target": "n_dc88a15e2d",
+   "name": "属于",
+   "inverse_name": "包含",
+   "category": "subtype_of",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_c3055947264b4d",
+     "quote": "签收 7 天内无理由退货"
+    }
+   ]
+  },
+  {
+   "id": "e_46fd5aae63",
+   "source": "n_fc31fc023a",
+   "target": "n_dc88a15e2d",
+   "name": "属于",
+   "inverse_name": "包含",
+   "category": "subtype_of",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_c3055947264b4d",
+     "quote": "签收 15 天内有质量问题可以换货"
+    }
+   ]
+  },
+  {
+   "id": "e_9107d6d0f5",
+   "source": "n_c6f63b9e4a",
+   "target": "n_3ae8d4aa98",
+   "name": "规定",
+   "inverse_name": "由……规定",
+   "category": "references",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_9abee10b0e9f02",
+     "quote": "城市 | 住宿上限（元/晚） | 餐补（元/天）"
+    }
+   ]
+  },
+  {
+   "id": "e_37eb9042bc",
+   "source": "n_c6f63b9e4a",
+   "target": "n_2d266cd71b",
+   "name": "规定",
+   "inverse_name": "由……规定",
+   "category": "references",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_9abee10b0e9f02",
+     "quote": "城市 | 住宿上限（元/晚） | 餐补（元/天）"
+    }
+   ]
+  },
+  {
+   "id": "e_402c5f6e96",
+   "source": "n_1ff6dc8437",
+   "target": "n_8a06a325af",
+   "name": "需经",
+   "inverse_name": "审核",
+   "category": "participates",
+   "evidence": [
+    {
+     "segment": "s_56dd0ba95ad1fd",
+     "role": "rule",
+     "quote": "合同经法务审核后"
+    }
+   ]
+  },
+  {
+   "id": "e_92accf84be",
+   "source": "n_1ff6dc8437",
+   "target": "n_2841f8aa67",
+   "name": "需经其签署",
+   "inverse_name": "签署",
+   "category": "participates",
+   "evidence": [
+    {
+     "segment": "s_56dd0ba95ad1fd",
+     "role": "rule",
+     "quote": "由总经理或其书面授权人签署"
+    }
+   ]
+  },
+  {
+   "id": "e_ce14b8e4e0",
+   "source": "n_5a7aac0460",
+   "target": "n_3fa4f9392c",
+   "name": "核对",
+   "inverse_name": "被核对于",
+   "category": "participates",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_56dd0ba95ad1fd",
+     "role": "rule",
+     "quote": "付款前财务部核对三样单据：请购单、验收单、发票。"
+    }
+   ]
+  },
+  {
+   "id": "e_3a20951aab",
+   "source": "n_5a7aac0460",
+   "target": "n_565bb8c286",
+   "name": "核对",
+   "inverse_name": "被核对于",
+   "category": "participates",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_56dd0ba95ad1fd",
+     "role": "rule",
+     "quote": "付款前财务部核对三样单据：请购单、验收单、发票。"
+    }
+   ]
+  },
+  {
+   "id": "e_82ebe57662",
+   "source": "n_5a7aac0460",
+   "target": "n_db6d023c62",
+   "name": "核对",
+   "inverse_name": "被核对于",
+   "category": "participates",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_56dd0ba95ad1fd",
+     "role": "rule",
+     "quote": "付款前财务部核对三样单据：请购单、验收单、发票。"
+    }
+   ]
+  },
+  {
+   "id": "e_ec2531252c",
+   "source": "n_0936ff363d",
+   "target": "n_f94376a07e",
+   "name": "属于",
+   "inverse_name": "包含",
+   "category": "part_of",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_56dd0ba95ad1fd",
+     "role": "rule",
+     "quote": "1. 预付款不超过合同金额的 30%。"
+    }
+   ]
+  },
+  {
+   "id": "e_4d8cd41fcf",
+   "source": "n_4e5b3725b2",
+   "target": "n_f94376a07e",
+   "name": "属于",
+   "inverse_name": "包含",
+   "category": "part_of",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_56dd0ba95ad1fd",
+     "role": "rule",
+     "quote": "3. 质保金 5%，质保期满后支付。"
+    }
+   ]
+  },
+  {
+   "id": "e_b6a04579b8",
+   "source": "n_d7daf37c86",
+   "target": "n_ef0a30ef46",
+   "name": "在…上说明",
+   "inverse_name": "听取说明",
+   "category": "participates",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_1a41a16c03a24c",
+     "role": "rule",
+     "quote": "经办部门应在月度例会上说明"
+    }
+   ]
+  },
+  {
+   "id": "e_6965f6ff28",
+   "source": "n_38af4a987c",
+   "target": "n_3fa4f9392c",
+   "name": "初审",
+   "inverse_name": "由部门经理初审",
+   "category": "participates",
+   "cardinality": "1:N",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_a689efcb421162",
+     "role": "rule",
+     "quote": "请购单由申请人所在部门经理初审"
+    }
+   ]
+  },
+  {
+   "id": "e_7e410dbc16",
+   "source": "n_921cf01a30",
+   "target": "n_3fa4f9392c",
+   "name": "受理",
+   "inverse_name": "由采购部受理",
+   "category": "participates",
+   "cardinality": "1:N",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_a689efcb421162",
+     "role": "rule",
+     "quote": "采购部在 2 个工作日内受理"
+    }
+   ]
+  },
+  {
+   "id": "e_54ea1e678d",
+   "source": "n_3fa4f9392c",
+   "target": "n_0be1afb116",
+   "name": "按含税金额确定",
+   "inverse_name": "依据请购单含税金额确定",
+   "category": "depends_on",
+   "cardinality": "N:1",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_30d02abaf5f01c",
+     "role": "rule",
+     "quote": "审批权限按请购单的含税金额确定"
+    }
+   ]
+  },
+  {
+   "id": "e_360e301587",
+   "source": "n_69640cfa54",
+   "target": "n_f192e17381",
+   "name": "形成并保存",
+   "inverse_name": "由询价比价形成",
+   "category": "part_of",
+   "cardinality": "1:N",
+   "evidence": [
+    {
+     "segment": "s_0a990a8a4cac35",
+     "role": "rule",
+     "quote": "并保存比价表"
+    }
+   ]
+  },
+  {
+   "id": "e_81a807f8e5",
+   "source": "n_18ea9abc8c",
+   "target": "n_3fa4f9392c",
+   "name": "先采购后补",
+   "inverse_name": "由紧急采购后补",
+   "category": "references",
+   "cardinality": "N:M",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_4090433bc7ca85",
+     "role": "rule",
+     "quote": "可以先采购后补单，应在 5 个工作日内补齐请购单和审批"
+    }
+   ]
+  },
+  {
+   "id": "e_58e75f0b81",
+   "source": "n_e501b7e1d5",
+   "target": "n_79e410e21b",
+   "name": "使用",
+   "inverse_name": "被用于计算",
+   "category": "depends_on",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_01f5745e086241",
+     "role": "rule",
+     "quote": "预算执行率 = 已付款金额 ÷ 年度预算金额"
+    }
+   ]
+  },
+  {
+   "id": "e_65e9f25531",
+   "source": "n_e501b7e1d5",
+   "target": "n_013155666f",
+   "name": "除以年度预算金额",
+   "inverse_name": "作为预算执行率分母",
+   "category": "depends_on",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_01f5745e086241",
+     "role": "rule",
+     "quote": "预算执行率 = 已付款金额 ÷ 年度预算金额"
+    }
+   ]
+  },
+  {
+   "id": "e_4c590bdc49",
+   "source": "n_e53ba144a3",
+   "target": "n_13ab7df8dd",
+   "name": "基于工单统计",
+   "inverse_name": "被计入及时解决率统计",
+   "category": "depends_on",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_01f5745e086241",
+     "role": "rule",
+     "quote": "48 小时内解决的工单数 ÷ 当月受理的工单数"
+    }
+   ]
+  },
+  {
+   "id": "e_374ca217f0",
+   "source": "n_5d1f7a8aef",
+   "target": "n_8d88e182e8",
+   "name": "使用近 90 天日均出库成本",
+   "inverse_name": "出库成本用于计算库存周转天数",
+   "category": "depends_on",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_01f5745e086241",
+     "role": "rule",
+     "quote": "库存周转天数 = 平均库存金额 ÷ 近 90 天日均出库成本。"
+    }
+   ]
+  },
+  {
+   "id": "e_2b7891b207",
+   "source": "n_69640cfa54",
+   "target": "n_50e2f38e01",
+   "name": "需要取得",
+   "inverse_name": "用于",
+   "category": "depends_on",
+   "evidence": [
+    {
+     "segment": "s_88a9b3f253be60",
+     "quote": "单笔采购金额 2 万元以上，应取得两家以上供应商报价。"
+    }
+   ]
+  },
+  {
+   "id": "e_f9043e0d09",
+   "source": "n_921cf01a30",
+   "target": "n_a4dd13839f",
+   "name": "发布",
+   "inverse_name": "由采购部发布",
+   "category": "participates",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_cd08638b031a78",
+     "quote": "采购部，2025 年 7 月 14 日"
+    }
+   ]
+  },
+  {
+   "id": "e_a87ad6cc69",
+   "source": "n_a4dd13839f",
+   "target": "n_237e158312",
+   "name": "暂停与",
+   "inverse_name": "被通知暂停合作",
+   "category": "references",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_cd08638b031a78",
+     "quote": "关于暂停向北辰驱动采购的通知"
+    }
+   ]
+  },
+  {
+   "id": "e_42e9f3ca69",
+   "source": "n_966c5bcb33",
+   "target": "n_237e158312",
+   "name": "检出不合格",
+   "inverse_name": "被抽检不合格",
+   "category": "participates",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_cd08638b031a78",
+     "quote": "北辰驱动（S004）5 月、6 月连续两批驱动电源抽检不合格率超过 3%"
+    }
+   ]
+  },
+  {
+   "id": "e_dd3eb56ae3",
+   "source": "n_b39c4a70e8",
+   "target": "n_dafd6a92f2",
+   "name": "替代供应",
+   "inverse_name": "改由力合驱动供应",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_cd08638b031a78",
+     "quote": "驱动电源改由力合驱动（S007）供应。"
+    }
+   ]
+  },
+  {
+   "id": "e_93d5f9225f",
+   "source": "n_95315d3511",
+   "target": "n_237e158312",
+   "name": "复检",
+   "inverse_name": "由瑞安检测复检",
+   "category": "participates",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_cd08638b031a78",
+     "quote": "恢复合作需要通过瑞安检测（S006）的复检"
+    }
+   ]
+  },
+  {
+   "id": "e_cfd7dad430",
+   "source": "n_fb2cb63fcb",
+   "target": "n_237e158312",
+   "name": "批准恢复合作",
+   "inverse_name": "恢复合作由运营总监批准",
+   "category": "participates",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_cd08638b031a78",
+     "quote": "并由运营总监批准"
+    }
+   ]
+  },
+  {
+   "id": "e_88266028bc",
+   "source": "n_38bfaf85d1",
+   "target": "n_35dbde0d18",
+   "name": "依据",
+   "inverse_name": "被依据于",
+   "category": "depends_on",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_a91e8e5d0d932b",
+     "role": "rule",
+     "quote": "按安全库存公式重新计算，采购周期按力合驱动的 15 天计算"
+    }
+   ]
+  },
+  {
+   "id": "e_f9f5bf0bfa",
+   "source": "n_a17744b303",
+   "target": "n_b39c4a70e8",
+   "name": "采购自",
+   "inverse_name": "供应",
+   "category": "depends_on",
+   "evidence": [
+    {
+     "segment": "s_a91e8e5d0d932b",
+     "quote": "采购周期按力合驱动的 15 天计算"
+    }
+   ]
+  },
+  {
+   "id": "e_4a5b524276",
+   "source": "n_20d8e6c721",
+   "target": "n_88b3eed8da",
+   "name": "以质检通过为前提",
+   "inverse_name": "是退款的到账前提",
+   "category": "depends_on",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_60e861782ed2de",
+     "role": "rule",
+     "quote": "质检通过后 3 个工作日内原路退回"
+    }
+   ]
+  },
+  {
+   "id": "e_d04524ed75",
+   "source": "n_f192e17381",
+   "target": "n_3fa4f9392c",
+   "name": "与请购单一起存档",
+   "inverse_name": "与比价表一起存档",
+   "cardinality": "1:1",
+   "evidence": [
+    {
+     "segment": "s_e7459efde4759c",
+     "quote": "比价表与请购单一起存档"
+    }
+   ]
+  },
+  {
+   "id": "e_f762e2d802",
+   "source": "n_921cf01a30",
+   "target": "n_565bb8c286",
+   "name": "提前交齐",
+   "inverse_name": "由采购部交齐",
+   "category": "participates",
+   "cardinality": "1:N",
+   "evidence": [
+    {
+     "segment": "s_34bfc15f93e127",
+     "role": "rule",
+     "quote": "请采购部提前交齐验收单"
+    }
+   ]
+  },
+  {
+   "id": "e_cdabb709c1",
+   "source": "n_3fa4f9392c",
+   "target": "n_dfcbf28a35",
+   "name": "受约束于",
+   "inverse_name": "约束",
+   "category": "depends_on",
+   "cardinality": "N:1",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_49346404669129",
+     "role": "rule",
+     "quote": "抽查发现两笔 3 万元以上的请购单由运营总监审批，与现行制度不符"
+    }
+   ]
+  },
+  {
+   "id": "e_a4a7a4df0f",
+   "source": "n_013155666f",
+   "target": "n_2841f8aa67",
+   "name": "须经批准",
+   "inverse_name": "批准",
+   "category": "depends_on",
+   "cardinality": "N:1",
+   "evidence": [
+    {
+     "segment": "s_cec8f6924e4d21",
+     "role": "rule",
+     "quote": "预算调整须经总经理批准"
+    }
+   ]
+  },
+  {
+   "id": "e_c7095217e2",
+   "source": "n_4fd5897f65",
+   "target": "n_1c2d4286cb",
+   "name": "委托授权给",
+   "inverse_name": "被委托代理",
+   "category": "depends_on",
+   "cardinality": "N:1",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_cdde58425da1f9",
+     "quote": "岗位 | 姓名 | 代理人"
+    }
+   ]
+  },
+  {
+   "id": "e_496047f4be",
+   "source": "n_9b632659ec",
+   "target": "n_9f93dfc820",
+   "name": "申请购买",
+   "inverse_name": "由仓储部申请购买",
+   "category": "participates",
+   "cardinality": "1:1",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_8607a8773a2a3c",
+     "quote": "仓储部申请购买自动打包机"
+    }
+   ]
+  },
+  {
+   "id": "e_5e6fd4befd",
+   "source": "n_9f93dfc820",
+   "target": "n_32aa02b4f1",
+   "name": "经运营例会同意增加预算",
+   "inverse_name": "同意自动打包机预算增加",
+   "category": "participates",
+   "cardinality": "1:1",
+   "evidence": [
+    {
+     "segment": "s_8607a8773a2a3c",
+     "quote": "仓储部申请购买自动打包机，预算增加 8 万元，林知远同意"
+    }
+   ]
+  },
+  {
+   "id": "e_d5edeff89c",
+   "source": "n_013155666f",
+   "target": "n_2841f8aa67",
+   "name": "预算调整须经其批准",
+   "inverse_name": "批准预算调整",
+   "category": "depends_on",
+   "cardinality": "N:1",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_cec8f6924e4d21",
+     "role": "rule",
+     "quote": "预算调整须经总经理批准"
+    }
+   ]
+  },
+  {
+   "id": "e_ecbc4bf9a1",
+   "source": "n_cf688b5c4e",
+   "target": "n_874ca5ac52",
+   "name": "存放",
+   "inverse_name": "存放于",
+   "category": "part_of",
+   "status": "verified",
+   "evidence": [
+    {
+     "segment": "s_d4502aff99f018",
+     "quote": "01_制度：正式制度，以带“现行”字样的最新版本为准"
+    }
+   ]
+  },
+  {
+   "id": "e_3942a04c72",
+   "source": "n_baa20edba6",
+   "target": "n_42ad320a82",
+   "name": "库存台账每个物料一行，记录物料的账面库存等；流水表每行对应一个物料的出入库明细",
+   "category": "references",
+   "cardinality": "N:1",
+   "join": "出入库流水_2025Q3.物料编号 = 库存台账_2025-09.物料编号",
+   "evidence": [
+    {
+     "segment": "s_c72d2b00100d2e",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "e_af989bdeb5",
+   "source": "n_3fa4f9392c",
+   "target": "n_977ae6c373",
+   "name": "请购单与合同台账中的请购单号对应，可将请购单关联到合同",
+   "category": "references",
+   "join": "请购单_2025.请购单号 = 02_采购/合同台账_2025.csv.请购单号",
+   "evidence": [
+    {
+     "segment": "s_50e897c7c84667",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "e_d3ece38f27",
+   "source": "n_3fa4f9392c",
+   "target": "n_51f8ef34ab",
+   "name": "请购单上的供应商编号对应合格供应商名录中的供应商",
+   "category": "references",
+   "cardinality": "N:1",
+   "join": "请购单_2025.供应商编号 = 02_采购/合格供应商名录.csv.供应商编号",
+   "evidence": [
+    {
+     "segment": "s_50e897c7c84667",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "e_e6ade19af1",
+   "source": "n_3fa4f9392c",
+   "target": "n_977ae6c373",
+   "name": "请购单与合同台账中的供应商编号对应",
+   "category": "references",
+   "join": "请购单_2025.供应商编号 = 02_采购/合同台账_2025.csv.供应商编号",
+   "evidence": [
+    {
+     "segment": "s_50e897c7c84667",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "e_8a72c2cc60",
+   "source": "n_3fa4f9392c",
+   "target": "n_1a189128a7",
+   "name": "请购单的品类与合格供应商名录中的品类取值相同",
+   "category": "references",
+   "join": "请购单_2025.品类 = 02_采购/合格供应商名录.csv.品类",
+   "evidence": [
+    {
+     "segment": "s_50e897c7c84667",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "e_9ef176d93c",
+   "source": "n_64ec157406",
+   "target": "n_1ff6dc8437",
+   "name": "付款流水的合同编号对应合同台账中的合同编号",
+   "category": "references",
+   "cardinality": "N:1",
+   "join": "付款流水_2025.合同编号 = 合同台账_2025.合同编号",
+   "evidence": [
+    {
+     "segment": "s_6ba1b8c95896cc",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "e_3de4e13406",
+   "source": "n_977ae6c373",
+   "target": "n_3fa4f9392c",
+   "name": "该合同所依据的请购单",
+   "category": "references",
+   "cardinality": "1:1",
+   "join": "合同台账_2025.请购单号 = 请购单_2025.请购单号",
+   "evidence": [
+    {
+     "segment": "s_5c772f3a5a276c",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "e_1fafae541c",
+   "source": "n_977ae6c373",
+   "target": "n_51f8ef34ab",
+   "name": "签订该合同的供应商",
+   "category": "references",
+   "cardinality": "N:1",
+   "join": "合同台账_2025.供应商编号 = 合格供应商名录.供应商编号",
+   "evidence": [
+    {
+     "segment": "s_5c772f3a5a276c",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "e_c7e686a727",
+   "source": "n_3ef4ff2346",
+   "target": "n_3fa4f9392c",
+   "name": "按品类关联请购单的物料品类",
+   "category": "references",
+   "cardinality": "N:M",
+   "join": "合格供应商名录.品类 = 02_采购/请购单_2025.csv.品类",
+   "evidence": [
+    {
+     "segment": "s_ee428bef185bca",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "e_8e42933a6d",
+   "source": "n_82aef95763",
+   "target": "n_b9aef27cb8",
+   "name": "按部门关联部门预算",
+   "category": "references",
+   "cardinality": "N:1",
+   "join": "差旅报销_2025Q3.部门 = 03_财务/2025年度预算.xlsx / 部门预算.部门",
+   "evidence": [
+    {
+     "segment": "s_30e8c569ec11ca",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "e_f8861c26dc",
+   "source": "n_013155666f",
+   "target": "n_74d8ad5b0f",
+   "name": "按部门对应，本表每部门一行，对方表多行报销记录",
+   "category": "references",
+   "cardinality": "1:N",
+   "join": "部门预算.部门 = 差旅报销_2025Q3.部门",
+   "evidence": [
+    {
+     "segment": "s_c3b6fbf5685cc0",
+     "role": "data"
+    }
+   ]
+  },
+  {
+   "id": "e_dc1b38a570",
+   "source": "n_4063455ecf",
+   "target": "n_3fa4f9392c",
+   "name": "是一种",
+   "category": "subtype_of"
+  },
+  {
+   "id": "e_025ae61c2e",
+   "source": "n_5a7aac0460",
+   "target": "n_1d72c35057",
+   "name": "是一种",
+   "category": "subtype_of"
+  }
+ ],
+ "sources": [
+  {
+   "path": "01_制度/合同与付款管理办法.md",
+   "role": "policy",
+   "domain": "D_e8b1338fbd",
+   "summary": "规定采购合同的签订条件与签署权限、付款前的单据核对条件、预付款与质保金等付款节奏，以及逾期付款的说明要求。",
+   "title": "合同与付款管理办法",
+   "applies": "内部制度；时间：自 2025 年 1 月 1 日起施行",
+   "sha256": "493bd41fdf990c00e565c21c2745330b0249f24b839566a7d1bc4ef44f56f111"
+  },
+  {
+   "path": "01_制度/差旅费用标准.md",
+   "role": "policy",
+   "domain": "D_878c99523c",
+   "summary": "规定各类城市的住宿费上限与餐补标准、可报销交通工具及超标情形、报销提交时限，以及出差期间已安排餐食时如何处理。",
+   "title": "差旅费用标准",
+   "applies": "内部制度；时间：自 2025 年 1 月 1 日起施行",
+   "sha256": "278fbfbb2e2be4d6916bde70feb2add63a66ee61564863814ee1d452da172924"
+  },
+  {
+   "path": "01_制度/库存管理细则.md",
+   "role": "policy",
+   "domain": "D_0a5b96cb30",
+   "summary": "规定安全库存的计算公式、可用库存的统计方法、低于安全库存时的补货请购要求，以及月度盘点和账实差异的处理。",
+   "title": "库存管理细则",
+   "applies": "内部制度",
+   "sha256": "6657eef08cc86d0a9bd7ab54eecc76e9924a986dd943c1967414cbe00a3d842f"
+  },
+  {
+   "path": "01_制度/运营指标口径.md",
+   "role": "policy",
+   "domain": "D_d43da99f12",
+   "summary": "统一预算执行率、工单及时解决率和库存周转天数三项运营指标的计算口径与统计范围。",
+   "title": "运营指标口径",
+   "applies": "内部制度；发布：运营部；时间：自 2025 年 1 月 1 日起使用",
+   "sha256": "27d542af3d6099d405564137ac3dcbf277922dfa4c81e837ab310f19eca1057c"
+  },
+  {
+   "path": "01_制度/退换货处理流程.md",
+   "role": "policy",
+   "domain": "D_a26eca6829",
+   "summary": "规定退换货的受理与时效、退货与换货条件、退款审批权限、质检与退款时限，以及已安装灯具的例外情形。",
+   "title": "退换货处理流程",
+   "applies": "内部制度",
+   "sha256": "366a56f8822bed39e203a104266627ab389dc6ccfe1adf184df1af3b315cb529"
+  },
+  {
+   "path": "01_制度/采购管理办法_2024版.docx",
+   "role": "policy",
+   "domain": "D_e8b1338fbd",
+   "summary": "规定采购的审批权限分级与询价要求，即不同金额采购由谁审批、多大金额需取得多家供应商报价。",
+   "title": "采购管理办法（2024 版）",
+   "applies": "内部制度；时间：自 2024 年 1 月 1 日起施行",
+   "sha256": "b8fdc8ae770df5744e5b66cb51cf272a4a9dc28c9e75c91a48007689821ad264"
+  },
+  {
+   "path": "01_制度/采购管理办法_2025版_现行.docx",
+   "role": "policy",
+   "domain": "D_e8b1338fbd",
+   "summary": "规定公司采购的请购、审批权限、询价、紧急采购和供应商准入等流程要求，是采购业务执行的制度依据。",
+   "title": "采购管理办法（2025 版）",
+   "applies": "内部制度；适用：本单位各部门的采购请购与审批，涉及申请人所在部门、采购部和财务部；时间：自 2025 年 3 月 1 日起施行，《采购管理办法（2024 版）》同时废止",
+   "sha256": "bfb527bdc609ebb168c64a3da7bb2b6fcb669aeadd8613dcd74f36b03d0fe1ca"
+  },
+  {
+   "path": "02_采购/供应商暂停通知_北辰驱动.md",
+   "role": "record",
+   "domain": "D_e8b1338fbd",
+   "summary": "通知各部门因抽检不合格暂停向北辰驱动采购，并明确已签合同、替代供应商和恢复合作的条件。",
+   "title": "关于暂停向北辰驱动采购的通知",
+   "applies": "内部制度；发布：采购部；适用：各部门；暂停期间不得向北辰驱动（S004）下新订单，已签合同按原条款履行、到货全检，驱动电源改由力合驱动（S007）供应；时间：自 2025 年 7 月 15 日起暂停合作；通知落款日期为 2025 年 7 月 14 日",
+   "sha256": "0a97b7e9e5cd000c7c98596a216a9921ea1dfee055450d6dcb739910960eae0a"
+  },
+  {
+   "path": "02_采购/合同台账_2025.csv",
+   "role": "data",
+   "domain": "D_e8b1338fbd",
+   "summary": "汇总2025年已签订合同的请购单、供应商、金额与状态，用于合同执行跟踪与对账。",
+   "sha256": "9c5be4b4b45491a240ca77cfaeb2b36179d45463062da07c57b6539c2d64ad59"
+  },
+  {
+   "path": "02_采购/合格供应商名录.csv",
+   "role": "data",
+   "domain": "D_e8b1338fbd",
+   "summary": "维护合格供应商的名录、品类、状态与采购周期，为采购时选择供应商提供依据。",
+   "sha256": "bdde62afa6d904aa4a2226b7f82efaa6814431bbbfc6af4c9ed175f2031b160c"
+  },
+  {
+   "path": "02_采购/询价比价模板说明.md",
+   "role": "template",
+   "domain": "D_e8b1338fbd",
+   "summary": "说明询价比价表的填写口径与存档要求，指导采购人员完成供应商报价比较。",
+   "title": "比价表怎么填",
+   "applies": "参考资料",
+   "sha256": "48a5b1c719fd89c2fb7f19d54e3ed2ee6d17a3a01fbfe6068b831def7105ed38"
+  },
+  {
+   "path": "02_采购/请购单_2025.csv",
+   "role": "data",
+   "domain": "D_e8b1338fbd",
+   "summary": "记录各年度请购单的申请部门、供应商、金额、审批人与状态，用于请购审批跟踪与统计。",
+   "sha256": "0cd5dba984d459171222cde9a2b8e706a87ab21e2df33e0c8d985e35d2e89ded"
+  },
+  {
+   "path": "03_财务/2025年8月财务月报.docx",
+   "role": "report",
+   "domain": "D_e8b1338fbd",
+   "summary": "记录当月预算执行率、临近付款期限的合同提醒以及审批抽查发现的问题，供财务与采购部门跟进",
+   "title": "2025年8月财务月报",
+   "applies": "内部制度；发布：财务部",
+   "sha256": "94d1142a732c9d11510c0017f1f7b33ac9bf32210903506f5b1cd4d532cae6c3"
+  },
+  {
+   "path": "03_财务/2025年度预算.xlsx",
+   "role": "data",
+   "domain": "D_878c99523c",
+   "summary": "给出各部门年度预算额度、单位口径与预算调整审批规则及调整记录",
+   "title": "2025年度预算",
+   "applies": "内部制度；适用：本单位各部门（产品部、运营部、仓储部、客服部）的年度预算及预算调整；时间：2025年度；预算调整须经总经理批准，调整记录见“预算调整”表",
+   "sha256": "3cde80f8f28e78d86d208f0bd6dcfd890901fdb1995ae182902500b725482f97"
+  },
+  {
+   "path": "03_财务/付款流水_2025.csv",
+   "role": "data",
+   "domain": "D_878c99523c",
+   "summary": "逐笔记录年度合同付款情况，关联付款单号、合同编号、款项类型与金额，用于核对合同付款",
+   "sha256": "b500ec50abe2c643e196ae87e32ebcd9e7aa134649794ae5aa95a98b5892fec1"
+  },
+  {
+   "path": "03_财务/差旅报销_2025Q3.csv",
+   "role": "data",
+   "domain": "D_878c99523c",
+   "summary": "记录员工差旅报销明细，含城市、晚数、住宿费、餐补及提交时间，用于差旅费用核算",
+   "sha256": "1f8474a0bdcf5402a6e10824adf4037ddeb25ef9b77bebbbc7bdab7cc70e6e92"
+  },
+  {
+   "path": "04_仓储/8月盘点差异说明.md",
+   "role": "record",
+   "domain": "D_0a5b96cb30",
+   "summary": "说明仓储盘点中账面与实盘数量差异的原因及后续处理措施",
+   "sha256": "93d61a736ecf538c5378ccc91900ccf1642e2dd059d5f97c8b1f400f028ede03"
+  },
+  {
+   "path": "04_仓储/出入库流水_2025Q3.csv",
+   "role": "data",
+   "domain": "D_0a5b96cb30",
+   "summary": "逐笔记录物料出入库流水，含日期、物料编号、类型与数量，用于库存数量核算",
+   "sha256": "aef21c873f51d74e63e700b6f78a45e38302ca68c8fec76f59cccb243a2d3c84"
+  },
+  {
+   "path": "04_仓储/库存台账_2025-09.csv",
+   "role": "data",
+   "domain": "D_0a5b96cb30",
+   "summary": "按物料列示账面库存、已锁定数量、待检数量及主供应商，供库存与可用量核查。",
+   "sha256": "f702b50ab9536447738f62513d6eeb9420b6cb9e7254e5f0c27da84cf4af2724"
+  },
+  {
+   "path": "05_客服/工单_2025-08.csv",
+   "role": "data",
+   "domain": "D_a26eca6829",
+   "summary": "登记客服工单的受理时间、类型、涉及物料、处理状态、解决时间与退款金额，用于客服处理与售后统计。",
+   "sha256": "f7bcf81e27d1b23ae9d13f1e5cc477a7a7a1dbde664be6daeb6428c761b1b3a8"
+  },
+  {
+   "path": "05_客服/常见问题与话术.md",
+   "domain": "D_a26eca6829",
+   "summary": "客服人员处理照明产品售后咨询时的标准答复口径，涵盖灯具故障处理、退货条件与退款时限。",
+   "title": "常见问题与话术",
+   "applies": "参考资料",
+   "sha256": "dc9ffc9f3074f6df88828d65a54c116059286495c6b5a60db3ebb84c24180886"
+  },
+  {
+   "path": "06_会议/2025-06-18_运营例会纪要.md",
+   "role": "minutes",
+   "domain": "D_d43da99f12",
+   "summary": "记录运营例会决定的自动打包机预算、补单期限调整与供应商抽检跟进事项。",
+   "title": "运营例会纪要",
+   "applies": "内部制度；时间：补单期限由 5 个工作日缩短为 3 个工作日，自 2025 年 7 月 1 日起执行，制度下次修订…",
+   "sha256": "b44bb8f74e93a0b8c559c713008510c4bada3e44039883f48d8acef6a773688b"
+  },
+  {
+   "path": "06_会议/2025-09-10_运营例会纪要.md",
+   "role": "minutes",
+   "domain": "D_d43da99f12",
+   "summary": "记录运营例会关于预算执行率口径统一、运营总监审批代理与驱动电源安全库存重算的决定。",
+   "title": "运营例会纪要 2025-09-10",
+   "applies": "内部制度；适用：本单位对外汇报与内部预警的预算执行率口径使用，涉及运营部与财务部",
+   "sha256": "f917c5f853a8aba29f8bda82c0141d1c4f824919ee57fd8d9a8a0394f29b8b41"
+  },
+  {
+   "path": "06_会议/岗位与代理.md",
+   "domain": "D_c033df789a",
+   "summary": "列示各岗位的任职人与代理人及代理权限范围，用于审批代理关系确认。",
+   "title": "岗位与代理",
+   "applies": "内部制度",
+   "sha256": "ff79e226c9ba4c53616af62fe6bce55e44dd32a24c6376ce28ee62e0eb8e47a3"
+  },
+  {
+   "path": "说明.md",
+   "domain": "D_d43da99f12",
+   "summary": "说明星屿灯具运营部共享盘的目录结构与取用规则，指出制度以现行版本为准、会议决定自写明日期起执行。",
+   "title": "星屿灯具 运营部共享盘",
+   "applies": "参考资料；适用：星屿灯具运营部共享盘",
+   "sha256": "b22df08098b75dc728f721e759bd8db6f2f7a0485c46018c8524e246d05bf77d"
+  }
+ ],
+ "segments": [
+  {
+   "id": "s_56dd0ba95ad1fd",
+   "source": "01_制度/合同与付款管理办法.md",
+   "locator": "lines:1-17",
+   "title": "合同与付款管理办法",
+   "text": "合同与付款管理办法\n\n自 2025 年 1 月 1 日起施行。\n\n一、合同\n\n金额 1 万元（含）以上的采购必须签订书面合同。合同经法务审核后，由总经理或其书面授权人签署。\n\n二、付款条件\n\n付款前财务部核对三样单据：请购单、验收单、发票。三者的供应商、数量和金额一致才能付款。\n\n三、付款节奏\n\n1. 预付款不超过合同金额的 30%。\n2. 验收合格并收到发票后 30 天内付至 95%。\n3. 质保金 5%，质保期满后支付。"
+  },
+  {
+   "id": "s_1a41a16c03a24c",
+   "source": "01_制度/合同与付款管理办法.md",
+   "locator": "lines:19-21",
+   "title": "四、逾期",
+   "heading_path": [
+    "合同与付款管理办法"
+   ],
+   "text": "四、逾期\n\n因我方原因逾期付款的，经办部门应在月度例会上说明。"
+  },
+  {
+   "id": "s_9abee10b0e9f02",
+   "source": "01_制度/差旅费用标准.md",
+   "locator": "lines:1-13",
+   "title": "差旅费用标准",
+   "text": "差旅费用标准\n\n自 2025 年 1 月 1 日起施行。\n\n| 城市 | 住宿上限（元/晚） | 餐补（元/天） |\n| --- | --- | --- |\n| 北京、上海、广州、深圳 | 500 | 100 |\n| 省会城市 | 380 | 80 |\n| 其他城市 | 300 | 80 |\n\n- 高铁二等座、飞机经济舱可报销。提前 3 天以内购买的全价机票需部门经理说明原因。\n- 出差结束后 10 个工作日内提交报销，超过 30 天不再受理。\n- 主办方已安排餐食的，当天不发餐补。"
+  },
+  {
+   "id": "s_bb4acc3cdcb882",
+   "source": "01_制度/库存管理细则.md",
+   "locator": "lines:1-13",
+   "title": "库存管理细则",
+   "text": "库存管理细则\n\n安全库存\n\n安全库存 = 近 90 天日均出库量 × 采购周期（天）× 1.2。\n\n可用库存低于安全库存时，仓库在当天提交补货请购单。可用库存 = 账面库存 − 已锁定数量，不含待检品和残次品。\n\n盘点\n\n每月最后一个工作日盘点。账实差异率超过 1% 的物料，由仓库主管在 3 个工作日内写明原因。\n\n差异率 = |实盘数量 − 账面数量| ÷ 账面数量。"
+  },
+  {
+   "id": "s_01f5745e086241",
+   "source": "01_制度/运营指标口径.md",
+   "locator": "lines:1-15",
+   "title": "运营指标口径",
+   "text": "运营指标口径\n\n发布人：运营部。自 2025 年 1 月 1 日起使用。\n\n预算执行率\n\n预算执行率 = 已付款金额 ÷ 年度预算金额。只统计已经付款的部分，已签合同但没有付款的金额不计入。\n\n工单及时解决率\n\n工单及时解决率 = 48 小时内解决的工单数 ÷ 当月受理的工单数。状态为“已撤销”的工单不计入分母。\n\n库存周转天数\n\n库存周转天数 = 平均库存金额 ÷ 近 90 天日均出库成本。"
+  },
+  {
+   "id": "s_c3055947264b4d",
+   "source": "01_制度/退换货处理流程.md",
+   "locator": "lines:1-9",
+   "title": "退换货处理流程",
+   "text": "退换货处理流程\n\n1. 客服登记工单，核对订单号和购买日期。\n2. 签收 7 天内无理由退货，商品应不影响二次销售；签收 15 天内有质量问题可以换货。\n3. 单笔退款 500 元以下由客服主管审批，500 元（含）以上由运营总监审批。\n4. 仓库收到退货后 2 个工作日内质检，结果写回工单。\n5. 质检通过后 3 个工作日内原路退款。\n\n灯具已安装的，不适用无理由退货。质量问题不受此限。"
+  },
+  {
+   "id": "s_e0b4f2a31f453c",
+   "source": "01_制度/采购管理办法_2024版.docx",
+   "locator": "paragraphs:1-2",
+   "title": "采购管理办法（2024 版）",
+   "text": "采购管理办法（2024 版）\n\n文件编号：XY-CG-2024。自 2024 年 1 月 1 日起施行。"
+  },
+  {
+   "id": "s_e2475668337828",
+   "source": "01_制度/采购管理办法_2024版.docx",
+   "locator": "paragraphs:3-5",
+   "title": "第一章 审批权限",
+   "text": "第一章 审批权限\n\n单笔采购金额 5 万元以下由部门经理审批。\n\n单笔采购金额 5 万元（含）以上由总经理审批。"
+  },
+  {
+   "id": "s_88a9b3f253be60",
+   "source": "01_制度/采购管理办法_2024版.docx",
+   "locator": "paragraphs:6-7",
+   "title": "第二章 询价",
+   "text": "第二章 询价\n\n单笔采购金额 2 万元以上，应取得两家以上供应商报价。"
+  },
+  {
+   "id": "s_43692828c09b42",
+   "source": "01_制度/采购管理办法_2025版_现行.docx",
+   "locator": "paragraphs:1-2",
+   "title": "采购管理办法（2025 版）",
+   "text": "采购管理办法（2025 版）\n\n文件编号：XY-CG-2025。自 2025 年 3 月 1 日起施行，《采购管理办法（2024 版）》同时废止。"
+  },
+  {
+   "id": "s_a689efcb421162",
+   "source": "01_制度/采购管理办法_2025版_现行.docx",
+   "locator": "paragraphs:3-5",
+   "title": "第一章 请购",
+   "text": "第一章 请购\n\n各部门采购前须填写请购单，写明用途、预算科目和预计金额。没有请购单的采购，财务部不予付款。\n\n请购单由申请人所在部门经理初审，采购部在 2 个工作日内受理。"
+  },
+  {
+   "id": "s_30d02abaf5f01c",
+   "source": "01_制度/采购管理办法_2025版_现行.docx",
+   "locator": "paragraphs:6-7;table:1;paragraphs:8",
+   "title": "第二章 审批权限",
+   "text": "第二章 审批权限\n\n审批权限按请购单的含税金额确定：\n\n| 含税金额 | 审批人 | 时限 |\n| --- | --- | --- |\n| 1 万元以下 | 部门经理 | 1 个工作日 |\n| 1 万元（含）至 3 万元 | 运营总监 | 2 个工作日 |\n| 3 万元（含）以上 | 总经理 | 3 个工作日 |\n\n同一供应商 30 天内的多笔请购应合并计算金额，不得拆分以规避审批。"
+  },
+  {
+   "id": "s_0a990a8a4cac35",
+   "source": "01_制度/采购管理办法_2025版_现行.docx",
+   "locator": "paragraphs:9-10",
+   "title": "第三章 询价",
+   "text": "第三章 询价\n\n预计金额 2 万元以上的采购，应取得三家以上供应商报价，并保存比价表。独家供应的，由运营总监书面说明理由。"
+  },
+  {
+   "id": "s_4090433bc7ca85",
+   "source": "01_制度/采购管理办法_2025版_现行.docx",
+   "locator": "paragraphs:11-12",
+   "title": "第四章 紧急采购",
+   "text": "第四章 紧急采购\n\n产线停工或安全事故所需物资可以先采购后补单，应在 5 个工作日内补齐请购单和审批。"
+  },
+  {
+   "id": "s_552cfad3dfb49d",
+   "source": "01_制度/采购管理办法_2025版_现行.docx",
+   "locator": "paragraphs:13-14",
+   "title": "第五章 供应商",
+   "text": "第五章 供应商\n\n只能向合格供应商名录中状态为“合格”的供应商采购。状态为“暂停”的供应商，恢复前不得下新订单。"
+  },
+  {
+   "id": "s_cd08638b031a78",
+   "source": "02_采购/供应商暂停通知_北辰驱动.md",
+   "locator": "lines:1-11",
+   "title": "关于暂停向北辰驱动采购的通知",
+   "text": "关于暂停向北辰驱动采购的通知\n\n各部门：\n\n北辰驱动（S004）5 月、6 月连续两批驱动电源抽检不合格率超过 3%，自 2025 年 7 月 15 日起暂停合作。\n\n- 暂停期间不得下新订单。已签合同按原条款履行，到货一律全检。\n- 驱动电源改由力合驱动（S007）供应。\n- 恢复合作需要通过瑞安检测（S006）的复检，并由运营总监批准。\n\n采购部，2025 年 7 月 14 日"
+  },
+  {
+   "id": "s_5c772f3a5a276c",
+   "source": "02_采购/合同台账_2025.csv",
+   "title": "合同台账_2025",
+   "text": "| 合同编号 | 请购单号 | 供应商编号 | 合同金额_元 | 签订日期 | 状态 |\n| --- | --- | --- | --- | --- | --- |\n| HT2025001 | QG2025001 | S003 | 29600 | 2025-03-12 | 已完成 |\n| HT2025002 | QG2025003 | S007 | 24800 | 2025-03-19 | 已完成 |\n| HT2025003 | QG2025004 | S005 | 46800 | 2025-03-23 | 已完成 |\n| HT2025004 | QG2025007 | S002 | 46800 | 2025-04-03 | 已完成 |\n| HT2025005 | QG2025008 | S004 | 72000 | 2025-04-06 | 已完成 |\n| HT2025006 | QG2025009 | S001 | 31500 | 2025-04-10 | 已完成 |\n| HT2025007 | QG2025010 | S006 | 72000 | 2025-04-14 | 已完成 |\n| HT2025008 | QG2025012 | S002 | 46800 | 2025-04-21 | 已完成 |\n| HT2025009 | QG2025013 | S007 | 18500 | 2025-04-24 | 已完成 |\n| HT2025010 | QG2025014 | S004 | 46800 | 2025-04-28 | 已完成 |\n| HT2025011 | QG2025015 | S001 | 46800 | 2025-05-02 | 已完成 |\n| HT2025012 | QG2025017 | S005 | 24800 | 2025-05-09 | 已完成 |\n| HT2025013 | QG2025018 | S001 | 72000 | 2025-05-12 | 已完成 |\n| HT2025014 | QG2025019 | S001 | 31500 | 2025-05-16 | 已完成 |\n| HT2025015 | QG2025020 | S006 | 24800 | 2025-05-20 | 已完成 |\n| HT2025016 | QG2025021 | S004 | 24800 | 2025-05-23 | 已完成 |\n| HT2025017 | QG2025024 | S005 | 46800 | 2025-06-03 | 已完成 |\n| HT2025018 | QG2025025 | S004 | 31500 | 2025-06-07 | 已完成 |\n| HT2025019 | QG2025027 | S005 | 31500 | 2025-06-14 | 已完成 |\n| HT2025020 | QG2025030 | S006 | 46800 | 2025-06-25 | 已完成 |\n| HT2025021 | QG2025031 | S005 | 24800 | 2025-06-28 | 履行中 |\n| HT2025022 | QG2025032 | S006 | 72000 | 2025-07-02 | 履行中 |\n| HT2025023 | QG2025034 | S007 | 18500 | 2025-07-09 | 履行中 |\n| HT2025024 | QG2025036 | S006 | 118000 | 2025-07-16 | 履行中 |\n| HT2025025 | QG2025037 | S005 | 18500 | 2025-07-20 | 履行中 |\n| HT2025026 | QG2025038 | S006 | 118000 | 2025-07-23 | 履行中 |\n| HT2025027 | QG2025039 | S003 | 31500 | 2025-07-27 | 履行中 |\n| HT2025028 | QG2025040 | S003 | 72000 | 2025-07-31 | 履行中 |"
+  },
+  {
+   "id": "s_ee428bef185bca",
+   "source": "02_采购/合格供应商名录.csv",
+   "title": "合格供应商名录",
+   "text": "| 供应商编号 | 供应商名称 | 品类 | 状态 | 准入日期 | 采购周期_天 |\n| --- | --- | --- | --- | --- | --- |\n| S001 | 明澈光电 | 光源 | 合格 | 2023-05-10 | 12 |\n| S002 | 海棠五金 | 结构件 | 合格 | 2022-11-03 | 9 |\n| S003 | 远帆包装 | 包材 | 合格 | 2024-02-18 | 5 |\n| S004 | 北辰驱动 | 驱动电源 | 暂停 | 2023-08-22 | 18 |\n| S005 | 青木物流 | 物流 | 合格 | 2024-06-01 | 2 |\n| S006 | 瑞安检测 | 检测服务 | 合格 | 2024-09-12 | 7 |\n| S007 | 力合驱动 | 驱动电源 | 合格 | 2025-04-08 | 15 |"
+  },
+  {
+   "id": "s_e7459efde4759c",
+   "source": "02_采购/询价比价模板说明.md",
+   "locator": "lines:1-6",
+   "title": "比价表怎么填",
+   "text": "比价表怎么填\n\n- 三家报价都换算成含税单价再比较，运费单独列一行。\n- 报价有效期短于 15 天的，写在备注里。\n- 选择的不是最低价时，必须写明理由。\n- 比价表与请购单一起存档，文件名用请购单号开头。"
+  },
+  {
+   "id": "s_50e897c7c84667",
+   "source": "02_采购/请购单_2025.csv",
+   "title": "请购单_2025",
+   "text": "共 48 行数据，10 列。\n- 请购单号：文本，每行不同\n- 申请日期：日期，每行不同，2025-03-06 至 2025-08-22\n- 申请部门：文本，取值：产品部、客服部、运营部、仓储部\n- 部门经理：文本，取值：沈一舟、温岚、顾念、罗川\n- 供应商编号：文本，取值：S006、S004、S005、S003、S007、S002、S001\n- 品类：文本，取值：驱动电源、检测服务、物流、包材、结构件、光源\n- 含税金额_元：数值，2800 至 118000\n- 审批人：文本，取值：总经理、部门经理、运营总监\n- 状态：文本，取值：已批准、审批中\n- 紧急采购：文本，取值：否、是\n\n前 5 行：\n\n| 请购单号 | 申请日期 | 申请部门 | 部门经理 | 供应商编号 | 品类 | 含税金额_元 | 审批人 | 状态 | 紧急采购 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| QG2025001 | 2025-03-06 | 运营部 | 顾念 | S003 | 包材 | 29600 | 运营总监 | 已批准 | 否 |\n| QG2025002 | 2025-03-10 | 产品部 | 沈一舟 | S006 | 检测服务 | 6400 | 部门经理 | 已批准 | 否 |\n| QG2025003 | 2025-03-13 | 产品部 | 沈一舟 | S007 | 驱动电源 | 24800 | 运营总监 | 已批准 | 否 |\n| QG2025004 | 2025-03-17 | 产品部 | 沈一舟 | S005 | 物流 | 46800 | 总经理 | 已批准 | 否 |\n| QG2025005 | 2025-03-21 | 产品部 | 沈一舟 | S002 | 结构件 | 6400 | 部门经理 | 已批准 | 否 |"
+  },
+  {
+   "id": "s_41e63a3bfd7619",
+   "source": "03_财务/2025年8月财务月报.docx",
+   "locator": "paragraphs:1-2",
+   "title": "2025 年 8 月财务月报",
+   "text": "2025 年 8 月财务月报\n\n编制：财务部 方晓。"
+  },
+  {
+   "id": "s_28e2a256672df8",
+   "source": "03_财务/2025年8月财务月报.docx",
+   "locator": "paragraphs:3-5",
+   "title": "一、预算执行情况",
+   "text": "一、预算执行情况\n\n本月报中的预算执行率按“（已付款 + 已签合同未付款）÷ 年度预算”计算，用来提前发现超支。它与运营部公布的数字口径不同，引用时请注明。\n\n仓储部执行率上升较快，主要是自动打包机合同已经签订，尾款还没有支付。"
+  },
+  {
+   "id": "s_34bfc15f93e127",
+   "source": "03_财务/2025年8月财务月报.docx",
+   "locator": "paragraphs:6-7",
+   "title": "二、付款提醒",
+   "text": "二、付款提醒\n\n9 月有 4 笔合同到达 30 天付款期限，请采购部提前交齐验收单。"
+  },
+  {
+   "id": "s_49346404669129",
+   "source": "03_财务/2025年8月财务月报.docx",
+   "locator": "paragraphs:8-9",
+   "title": "三、问题",
+   "text": "三、问题\n\n抽查发现两笔 3 万元以上的请购单由运营总监审批，与现行制度不符，已请采购部说明。"
+  },
+  {
+   "id": "s_c3b6fbf5685cc0",
+   "source": "03_财务/2025年度预算.xlsx",
+   "locator": "sheet:部门预算!A1:D5",
+   "title": "部门预算",
+   "text": "| 部门 | 预算科目 | 年度预算（万元） | 负责人 |\n| --- | --- | --- | --- |\n| 产品部 | 打样与检测 | 36 | 沈一舟 |\n| 运营部 | 市场物料 | 42 | 顾念 |\n| 仓储部 | 设备与包材 | 58 | 罗川 |\n| 客服部 | 售后备件 | 24 | 温岚 |"
+  },
+  {
+   "id": "s_cec8f6924e4d21",
+   "source": "03_财务/2025年度预算.xlsx",
+   "locator": "sheet:说明!A1:A2",
+   "title": "说明",
+   "text": "| 本表金额单位为万元；请购单、合同台账和付款流水的金额单位为元。 |\n| --- |\n| 预算调整须经总经理批准，调整记录见“预算调整”表。 |"
+  },
+  {
+   "id": "s_88a0ab5494bf41",
+   "source": "03_财务/2025年度预算.xlsx",
+   "locator": "sheet:预算调整!A1:E3",
+   "title": "预算调整",
+   "text": "| 日期 | 部门 | 调整（万元） | 原因 | 批准人 |\n| --- | --- | --- | --- | --- |\n| 2025-06-20 | 仓储部 | 8 | 新增自动打包机 | 林知远 |\n| 2025-08-05 | 运营部 | -5 | 展会取消 | 林知远 |"
+  },
+  {
+   "id": "s_6ba1b8c95896cc",
+   "source": "03_财务/付款流水_2025.csv",
+   "title": "付款流水_2025",
+   "text": "| 付款单号 | 合同编号 | 付款日期 | 款项类型 | 付款金额_元 |\n| --- | --- | --- | --- | --- |\n| FK2025001 | HT2025001 | 2025-03-14 | 预付款 | 8880.0 |\n| FK2025002 | HT2025001 | 2025-04-15 | 验收款 | 19240.0 |\n| FK2025003 | HT2025002 | 2025-03-21 | 预付款 | 7440.0 |\n| FK2025004 | HT2025002 | 2025-04-22 | 验收款 | 16120.0 |\n| FK2025005 | HT2025003 | 2025-03-25 | 预付款 | 14040.0 |\n| FK2025006 | HT2025003 | 2025-04-26 | 验收款 | 30420.0 |\n| FK2025007 | HT2025004 | 2025-04-05 | 预付款 | 14040.0 |\n| FK2025008 | HT2025004 | 2025-05-07 | 验收款 | 30420.0 |\n| FK2025009 | HT2025005 | 2025-04-08 | 预付款 | 21600.0 |\n| FK2025010 | HT2025005 | 2025-05-10 | 验收款 | 46800.0 |\n| FK2025011 | HT2025006 | 2025-04-12 | 预付款 | 9450.0 |\n| FK2025012 | HT2025006 | 2025-05-14 | 验收款 | 20475.0 |\n| FK2025013 | HT2025007 | 2025-04-16 | 预付款 | 21600.0 |\n| FK2025014 | HT2025007 | 2025-05-18 | 验收款 | 46800.0 |\n| FK2025015 | HT2025008 | 2025-04-23 | 预付款 | 14040.0 |\n| FK2025016 | HT2025008 | 2025-05-25 | 验收款 | 30420.0 |\n| FK2025017 | HT2025009 | 2025-04-26 | 预付款 | 5550.0 |\n| FK2025018 | HT2025009 | 2025-05-28 | 验收款 | 12025.0 |\n| FK2025019 | HT2025010 | 2025-04-30 | 预付款 | 14040.0 |\n| FK2025020 | HT2025010 | 2025-06-01 | 验收款 | 30420.0 |\n| FK2025021 | HT2025011 | 2025-05-04 | 预付款 | 14040.0 |\n| FK2025022 | HT2025011 | 2025-06-05 | 验收款 | 30420.0 |\n| FK2025023 | HT2025012 | 2025-05-11 | 预付款 | 7440.0 |\n| FK2025024 | HT2025012 | 2025-06-12 | 验收款 | 16120.0 |\n| FK2025025 | HT2025013 | 2025-05-14 | 预付款 | 21600.0 |\n| FK2025026 | HT2025013 | 2025-06-15 | 验收款 | 46800.0 |\n| FK2025027 | HT2025014 | 2025-05-18 | 预付款 | 9450.0 |\n| FK2025028 | HT2025014 | 2025-06-19 | 验收款 | 20475.0 |\n| FK2025029 | HT2025015 | 2025-05-22 | 预付款 | 7440.0 |\n| FK2025030 | HT2025015 | 2025-06-23 | 验收款 | 16120.0 |\n| FK2025031 | HT2025016 | 2025-05-25 | 预付款 | 7440.0 |\n| FK2025032 | HT2025016 | 2025-06-26 | 验收款 | 16120.0 |\n| FK2025033 | HT2025017 | 2025-06-05 | 预付款 | 14040.0 |\n| FK2025034 | HT2025017 | 2025-07-07 | 验收款 | 30420.0 |\n| FK2025035 | HT2025018 | 2025-06-09 | 预付款 | 9450.0 |\n| FK2025036 | HT2025018 | 2025-07-11 | 验收款 | 20475.0 |\n| FK2025037 | HT2025019 | 2025-06-16 | 预付款 | 9450.0 |\n| FK2025038 | HT2025019 | 2025-07-18 | 验收款 | 20475.0 |\n| FK2025039 | HT2025020 | 2025-06-27 | 预付款 | 14040.0 |\n| FK2025040 | HT2025020 | 2025-07-29 | 验收款 | 30420.0 |\n| FK2025041 | HT2025021 | 2025-06-30 | 预付款 | 7440.0 |\n| FK2025042 | HT2025022 | 2025-07-04 | 预付款 | 21600.0 |\n| FK2025043 | HT2025023 | 2025-07-11 | 预付款 | 5550.0 |\n| FK2025044 | HT2025024 | 2025-07-18 | 预付款 | 35400.0 |\n| FK2025045 | HT2025025 | 2025-07-22 | 预付款 | 5550.0 |\n| FK2025046 | HT2025026 | 2025-07-25 | 预付款 | 35400.0 |\n| FK2025047 | HT2025027 | 2025-07-29 | 预付款 | 9450.0 |\n| FK2025048 | HT2025028 | 2025-08-02 | 预付款 | 21600.0 |"
+  },
+  {
+   "id": "s_30e8c569ec11ca",
+   "source": "03_财务/差旅报销_2025Q3.csv",
+   "title": "差旅报销_2025Q3",
+   "text": "| 报销单号 | 姓名 | 部门 | 城市 | 晚数 | 住宿费_元 | 餐补_元 | 出差结束日 | 提交日 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| BX001 | 温岚 | 客服部 | 上海 | 2 | 960 | 300 | 2025-07-11 | 2025-07-18 |\n| BX002 | 罗川 | 仓储部 | 合肥 | 1 | 420 | 160 | 2025-07-24 | 2025-07-30 |\n| BX003 | 顾念 | 运营部 | 深圳 | 3 | 1470 | 400 | 2025-08-15 | 2025-09-20 |\n| BX004 | 沈一舟 | 产品部 | 佛山 | 2 | 560 | 240 | 2025-08-28 | 2025-09-03 |\n| BX005 | 方晓 | 财务部 | 北京 | 1 | 480 | 200 | 2025-09-05 | 2025-09-12 |"
+  },
+  {
+   "id": "s_ea79932eb4ec67",
+   "source": "04_仓储/8月盘点差异说明.md",
+   "locator": "lines:1-11",
+   "title": "8 月盘点差异说明",
+   "text": "8 月盘点差异说明\n\n盘点日期：2025 年 8 月 29 日。填写人：罗川。\n\n| 物料编号 | 账面数量 | 实盘数量 | 原因 |\n| --- | --- | --- | --- |\n| M02 | 412 | 398 | 14 件不合格品已退回，系统没有及时扣减 |\n| M05 | 655 | 655 | 无差异 |\n| M06 | 1,020 | 1,004 | 打包损耗没有登记 |\n\n处理：从 9 月起，打包损耗每天登记一次。"
+  },
+  {
+   "id": "s_c72d2b00100d2e",
+   "source": "04_仓储/出入库流水_2025Q3.csv",
+   "title": "出入库流水_2025Q3",
+   "text": "| 流水号 | 日期 | 物料编号 | 类型 | 数量 |\n| --- | --- | --- | --- | --- |\n| L0001 | 2025-07-02 | M01 | 入库 | 192 |\n| L0071 | 2025-07-02 | M06 | 入库 | 364 |\n| L0015 | 2025-07-03 | M02 | 入库 | 206 |\n| L0029 | 2025-07-03 | M03 | 入库 | 325 |\n| L0043 | 2025-07-04 | M04 | 入库 | 293 |\n| L0057 | 2025-07-04 | M05 | 入库 | 352 |\n| L0016 | 2025-07-07 | M02 | 出库 | 98 |\n| L0058 | 2025-07-07 | M05 | 出库 | 150 |\n| L0002 | 2025-07-08 | M01 | 出库 | 132 |\n| L0030 | 2025-07-08 | M03 | 出库 | 84 |\n| L0044 | 2025-07-08 | M04 | 出库 | 115 |\n| L0072 | 2025-07-09 | M06 | 出库 | 108 |\n| L0003 | 2025-07-13 | M01 | 出库 | 132 |\n| L0017 | 2025-07-13 | M02 | 出库 | 42 |\n| L0031 | 2025-07-13 | M03 | 出库 | 98 |\n| L0059 | 2025-07-14 | M05 | 出库 | 100 |\n| L0045 | 2025-07-15 | M04 | 出库 | 161 |\n| L0073 | 2025-07-16 | M06 | 出库 | 216 |\n| L0060 | 2025-07-19 | M05 | 出库 | 100 |\n| L0004 | 2025-07-20 | M01 | 出库 | 198 |\n| L0018 | 2025-07-20 | M02 | 出库 | 98 |\n| L0074 | 2025-07-20 | M06 | 出库 | 252 |\n| L0032 | 2025-07-21 | M03 | 出库 | 56 |\n| L0046 | 2025-07-21 | M04 | 出库 | 138 |\n| L0019 | 2025-07-25 | M02 | 出库 | 98 |\n| L0033 | 2025-07-25 | M03 | 出库 | 56 |\n| L0047 | 2025-07-25 | M04 | 出库 | 115 |\n| L0075 | 2025-07-26 | M06 | 出库 | 252 |\n| L0005 | 2025-07-27 | M01 | 出库 | 165 |\n| L0061 | 2025-07-28 | M05 | 出库 | 100 |\n| L0020 | 2025-07-31 | M02 | 入库 | 336 |\n| L0048 | 2025-07-31 | M04 | 入库 | 262 |\n| L0076 | 2025-07-31 | M06 | 入库 | 418 |\n| L0006 | 2025-08-01 | M01 | 入库 | 152 |\n| L0034 | 2025-08-02 | M03 | 入库 | 420 |\n| L0062 | 2025-08-03 | M05 | 入库 | 224 |\n| L0021 | 2025-08-07 | M02 | 出库 | 42 |\n| L0063 | 2025-08-07 | M05 | 出库 | 125 |\n| L0077 | 2025-08-07 | M06 | 出库 | 216 |\n| L0007 | 2025-08-08 | M01 | 出库 | 198 |\n| L0035 | 2025-08-08 | M03 | 出库 | 42 |\n| L0049 | 2025-08-09 | M04 | 出库 | 92 |\n| L0078 | 2025-08-12 | M06 | 出库 | 252 |\n| L0064 | 2025-08-13 | M05 | 出库 | 175 |\n| L0008 | 2025-08-14 | M01 | 出库 | 231 |\n| L0036 | 2025-08-14 | M03 | 出库 | 98 |\n| L0050 | 2025-08-14 | M04 | 出库 | 92 |\n| L0022 | 2025-08-15 | M02 | 出库 | 98 |\n| L0009 | 2025-08-18 | M01 | 出库 | 132 |\n| L0065 | 2025-08-18 | M05 | 出库 | 75 |\n| L0079 | 2025-08-19 | M06 | 出库 | 144 |\n| L0023 | 2025-08-20 | M02 | 出库 | 56 |\n| L0037 | 2025-08-20 | M03 | 出库 | 56 |\n| L0051 | 2025-08-21 | M04 | 出库 | 92 |\n| L0052 | 2025-08-24 | M04 | 出库 | 161 |\n| L0066 | 2025-08-25 | M05 | 出库 | 75 |\n| L0024 | 2025-08-26 | M02 | 出库 | 70 |\n| L0038 | 2025-08-26 | M03 | 出库 | 56 |\n| L0010 | 2025-08-27 | M01 | 出库 | 198 |\n| L0080 | 2025-08-27 | M06 | 出库 | 144 |\n| L0025 | 2025-08-30 | M02 | 入库 | 392 |\n| L0081 | 2025-08-30 | M06 | 入库 | 211 |\n| L0039 | 2025-08-31 | M03 | 入库 | 264 |\n| L0067 | 2025-08-31 | M05 | 入库 | 372 |\n| L0053 | 2025-09-01 | M04 | 入库 | 395 |\n| L0011 | 2025-09-02 | M01 | 入库 | 353 |\n| L0012 | 2025-09-05 | M01 | 出库 | 198 |\n| L0054 | 2025-09-05 | M04 | 出库 | 69 |\n| L0068 | 2025-09-05 | M05 | 出库 | 100 |\n| L0026 | 2025-09-08 | M02 | 出库 | 42 |\n| L0040 | 2025-09-08 | M03 | 出库 | 56 |\n| L0082 | 2025-09-08 | M06 | 出库 | 180 |\n| L0083 | 2025-09-11 | M06 | 出库 | 108 |\n| L0041 | 2025-09-12 | M03 | 出库 | 56 |\n| L0055 | 2025-09-12 | M04 | 出库 | 138 |\n| L0069 | 2025-09-12 | M05 | 出库 | 125 |\n| L0013 | 2025-09-14 | M01 | 出库 | 198 |\n| L0027 | 2025-09-14 | M02 | 出库 | 84 |\n| L0014 | 2025-09-18 | M01 | 出库 | 99 |\n| L0056 | 2025-09-18 | M04 | 出库 | 138 |\n| L0070 | 2025-09-18 | M05 | 出库 | 125 |\n| L0084 | 2025-09-18 | M06 | 出库 | 144 |\n| L0028 | 2025-09-19 | M02 | 出库 | 84 |\n| L0042 | 2025-09-20 | M03 | 出库 | 98 |"
+  },
+  {
+   "id": "s_516f383570fc73",
+   "source": "04_仓储/库存台账_2025-09.csv",
+   "title": "库存台账_2025-09",
+   "text": "| 物料编号 | 物料名称 | 主供应商 | 账面库存 | 已锁定数量 | 待检数量 |\n| --- | --- | --- | --- | --- | --- |\n| M01 | LED 光源板 | S001 | 569 | 29 | 4 |\n| M02 | 驱动电源 12W | S004 | 393 | 56 | 5 |\n| M03 | 驱动电源 24W | S007 | 327 | 13 | 23 |\n| M04 | 铝制灯臂 | S002 | 209 | 3 | 25 |\n| M05 | 灯罩 | S002 | 831 | 42 | 2 |\n| M06 | 外包装箱 | S003 | 780 | 41 | 8 |"
+  },
+  {
+   "id": "s_fdc9da266294c0",
+   "source": "05_客服/工单_2025-08.csv",
+   "title": "工单_2025-08",
+   "text": "共 60 行数据，8 列。\n- 工单号：文本，每行不同\n- 受理时间：日期，每行不同，2025-08-01 20:00:00 至 2025-08-28 21:00:00\n- 订单号：文本，每行不同\n- 类型：文本，取值：安装咨询、无理由退货、质量问题、物流破损\n- 涉及物料：文本，填写率 25%，取值：M04、M02、M03\n- 状态：文本，取值：已解决、已撤销、处理中\n- 解决时间：日期，填写率 78%，2025-08-04 00:00:00 至 2025-08-29 11:00:00\n- 退款金额_元：数值，0 至 899\n\n前 5 行：\n\n| 工单号 | 受理时间 | 订单号 | 类型 | 涉及物料 | 状态 | 解决时间 | 退款金额_元 |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| GD0001 | 2025-08-01 20:00:00 | DD25082601 | 物流破损 |  | 已解决 | 2025-08-04 00:00:00 | 0 |\n| GD0002 | 2025-08-02 07:00:00 | DD25082038 | 安装咨询 |  | 已解决 | 2025-08-04 05:00:00 | 0 |\n| GD0003 | 2025-08-02 18:00:00 | DD25085541 | 物流破损 |  | 已解决 | 2025-08-04 16:00:00 | 0 |\n| GD0004 | 2025-08-03 05:00:00 | DD25089572 | 安装咨询 |  | 已解决 | 2025-08-04 11:00:00 | 0 |\n| GD0005 | 2025-08-03 16:00:00 | DD25083246 | 无理由退货 |  | 已撤销 |  | 399 |"
+  },
+  {
+   "id": "s_60e861782ed2de",
+   "source": "05_客服/常见问题与话术.md",
+   "locator": "lines:1-9",
+   "title": "常见问题与话术",
+   "text": "常见问题与话术\n\n**灯不亮怎么办？** 先请客户检查电源和开关，再更换驱动电源。12W 型号 2025 年 5 月至 6 月生产的批次故障率偏高，直接安排换新，不必寄回检测。\n\n**多久内可以退货？** 签收后 10 天内都可以无理由退货，只要不影响二次销售。\n\n**已经安装了还能退吗？** 无理由退货不行，质量问题可以。\n\n**退款多久到账？** 质检通过后 3 个工作日内原路退回，不要承诺当天到账。"
+  },
+  {
+   "id": "s_8607a8773a2a3c",
+   "source": "06_会议/2025-06-18_运营例会纪要.md",
+   "locator": "lines:1-7",
+   "title": "运营例会纪要 2025-06-18",
+   "text": "运营例会纪要 2025-06-18\n\n参加：林知远（总经理）、顾念、沈一舟、罗川、温岚、方晓\n\n1. 仓储部申请购买自动打包机，预算增加 8 万元，林知远同意。\n2. 紧急采购补单拖得太久。**从 2025 年 7 月 1 日起，补单期限由 5 个工作日缩短为 3 个工作日**，制度下次修订时写入。\n3. 北辰驱动的抽检结果由采购部跟进，下次会议决定是否暂停合作。"
+  },
+  {
+   "id": "s_a91e8e5d0d932b",
+   "source": "06_会议/2025-09-10_运营例会纪要.md",
+   "locator": "lines:1-7",
+   "title": "运营例会纪要 2025-09-10",
+   "text": "运营例会纪要 2025-09-10\n\n参加：林知远、顾念、罗川、温岚、方晓\n\n1. 财务月报和运营周报的预算执行率差了十几个百分点。**决定：对外汇报统一用运营部口径（只算已付款），财务部口径只在内部预警时使用，并写明“含已签未付”。**\n2. 顾念 10 月 8 日至 17 日休假，期间运营总监的审批由林知远代理。\n3. 驱动电源 12W 库存偏紧。罗川按安全库存公式重新计算，采购周期按力合驱动的 15 天计算。"
+  },
+  {
+   "id": "s_cdde58425da1f9",
+   "source": "06_会议/岗位与代理.md",
+   "locator": "lines:1-9",
+   "title": "岗位与代理",
+   "text": "岗位与代理\n\n| 岗位 | 姓名 | 代理人 |\n| --- | --- | --- |\n| 总经理 | 林知远 | 顾念（仅限 3 万元以下事项） |\n| 运营总监 | 顾念 | 林知远 |\n| 仓库主管 | 罗川 | 无 |\n| 客服主管 | 温岚 | 顾念 |\n| 财务 | 方晓 | 无 |"
+  },
+  {
+   "id": "s_d4502aff99f018",
+   "source": "说明.md",
+   "locator": "lines:1-10",
+   "title": "星屿灯具 运营部共享盘",
+   "text": "星屿灯具 运营部共享盘\n\n本目录是虚构公司“星屿灯具”的示例资料，人名、供应商和数字都是编造的。\n\n- 01_制度：正式制度，以带“现行”字样的最新版本为准\n- 02_采购：请购、合同、供应商\n- 03_财务：预算、付款、月报\n- 04_仓储：库存、出入库\n- 05_客服：工单和退换货\n- 06_会议：运营例会纪要，会上的决定从写明的日期起执行"
+  }
+ ],
+ "disputes": [
+  {
+   "id": "x_5839a504d8",
+   "topic": "无理由退货的申请期限",
+   "text": "《退换货处理流程》规定，签收 7 天内可以申请无理由退货，且商品应不影响二次销售；灯具已安装的不适用无理由退货，质量问题不受此限。《常见问题与话术》规定，签收后 10 天内，只要不影响二次销售，就可以无理由退货；已安装的不能无理由退货，但质量问题可以。",
+   "sides": [
+    [
+     "r_0d99c945fb",
+     "p_8d3763e270"
+    ],
+    [
+     "r_f014c50f8e",
+     "r_d20acceabb"
+    ]
+   ]
+  }
+ ]
+}

@@ -10,6 +10,8 @@ from typing import Any
 
 import pytest
 
+from deepontology import i18n, manage
+from deepontology.build import pipeline
 from deepontology.cli import main
 from deepontology.model import Graph
 from deepontology.project import MAP_VARIABLE
@@ -61,6 +63,16 @@ def own_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Keep the saved keys of whoever runs the tests out of them."""
     monkeypatch.setenv("DEEPONTOLOGY_HOME", str(tmp_path / "user"))
     monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+
+
+@pytest.fixture(autouse=True)
+def chinese(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Most examples are Chinese, and too short to tell their language from."""
+    monkeypatch.setenv(i18n.VARIABLE, "zh")
+    i18n.use("zh")
+    i18n.work_in("zh")
+    for module in (pipeline, manage):
+        monkeypatch.setattr(module, "language_of_files", lambda root, paths: "zh")
 
 
 @pytest.fixture

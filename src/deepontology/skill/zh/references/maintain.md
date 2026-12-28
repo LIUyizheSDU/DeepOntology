@@ -15,6 +15,21 @@ deepontology build --stop
 
 停止正在运行的构建，已完成的部分都保留。
 
+## 处理互相矛盾的说法
+
+```bash
+deepontology conflicts --json
+deepontology fix prefer r_1a2b3c
+deepontology fix both x_1a2b3c
+```
+
+`conflicts` 列出互相矛盾的说法、两边的来源和 agent 暂按哪一种，加 `--all` 连可能有出入的一起列。以哪边为准由用户定：把两边的说法、文件和日期告诉用户，再记下答复。
+
+| 操作 | 用途 |
+| --- | --- |
+| `prefer` | 以这条为准，写条目 ID。下次建图后，另一边不再出现在图谱里 |
+| `both` | 两边都成立，写冲突 ID。以后不再提示 |
+
 ## 改正图谱里的错误
 
 ```bash

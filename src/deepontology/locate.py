@@ -25,6 +25,8 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Any
 
+from .i18n import w
+
 TEXT_SUFFIXES = {
     ".md",
     ".txt",
@@ -111,7 +113,7 @@ def _csv(path: Path, arg: str | None) -> str:
         chosen, note = body[start - 1 : end], False
     table = markdown_table([header, *chosen])
     if note:
-        table += f"\n\n（共 {len(body)} 行，只显示前 {MAX_TABLE_ROWS} 行）"
+        table += w("\n\n（共 {0} 行，只显示前 {1} 行）", len(body), MAX_TABLE_ROWS)
     return table
 
 
@@ -144,7 +146,7 @@ def _sheet(path: Path, arg: str | None) -> str:
             more = len(rows) > MAX_TABLE_ROWS + 1
             table = markdown_table(rows[: MAX_TABLE_ROWS + 1])
             if more:
-                table += f"\n\n（共 {len(rows) - 1} 行，只显示前 {MAX_TABLE_ROWS} 行）"
+                table += w("\n\n（共 {0} 行，只显示前 {1} 行）", len(rows) - 1, MAX_TABLE_ROWS)
             parts.append(table if arg else f"## {name}\n\n{table}")
         return "\n\n".join(parts)
     finally:
@@ -193,8 +195,8 @@ def _slides(path: Path, arg: str | None) -> str:
                 rows = [[c.text for c in row.cells] for row in shape.table.rows]
                 texts.append(markdown_table(rows))
         if slide.has_notes_slide and slide.notes_slide.notes_text_frame.text.strip():
-            texts.append("备注：" + slide.notes_slide.notes_text_frame.text)
-        parts.append(f"## 第 {number} 页\n\n" + "\n\n".join(texts))
+            texts.append(w("备注：") + slide.notes_slide.notes_text_frame.text)
+        parts.append(w("## 第 {0} 页\n\n", number) + "\n\n".join(texts))
     return "\n\n".join(parts)
 
 
@@ -207,7 +209,7 @@ def _pages(path: Path, arg: str | None) -> str:
     if start > count:
         raise LocatorError(f"document has {count} pages")
     return "\n\n".join(
-        f"## 第 {n} 页\n\n" + (reader.pages[n - 1].extract_text() or "").strip()
+        w("## 第 {0} 页\n\n", n) + (reader.pages[n - 1].extract_text() or "").strip()
         for n in range(start, min(end, count) + 1)
     )
 

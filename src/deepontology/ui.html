@@ -67,7 +67,7 @@ h1{font:600 18px var(--serif);margin:0;white-space:nowrap;overflow:hidden;text-o
 #rail .seg{display:flex;margin:0 4px 8px}#rail .seg button{flex:1}
 #rail details details,#rail details .it.file{margin-left:14px}
 .sec{border-top:1px solid var(--line-2);margin-top:0}.sec>summary{padding:10px 4px;color:var(--ink)}.sec[open]>summary{position:sticky;top:-16px;background:var(--surface);z-index:2}.sec>div{padding:0 2px 12px}
-.src{border:0;background:none;padding:2px 0;color:var(--accent-ink);font-size:12px}.src:hover{text-decoration:underline}.bar{display:flex;gap:6px;margin-bottom:8px}.bar .btn{padding:0 9px}.filter{width:100%;height:30px;margin:10px 0 4px;padding:0 10px;border:1px solid var(--line-2);border-radius:6px;background:var(--raised)}
+.src{border:0;background:none;padding:2px 0;text-align:left;color:var(--accent-ink);font-size:12px}.src:hover{text-decoration:underline}.bar{display:flex;gap:6px;margin-bottom:8px}.bar .btn{padding:0 9px}.filter{width:100%;height:30px;margin:10px 0 4px;padding:0 10px;border:1px solid var(--line-2);border-radius:6px;background:var(--raised)}
 #grip{position:absolute;right:0;top:0;bottom:0;width:7px;cursor:col-resize;z-index:3}#grip:hover{background:var(--accent-ring)}body.wide{grid-template-columns:0 minmax(0,1fr) 0}body.wide #rail,body.wide #side{visibility:hidden}
 details>summary{list-style:none;display:flex;align-items:center;gap:7px;padding:5px 8px;border-radius:6px;cursor:pointer;font-weight:600;color:var(--ink-2)}
 details>summary::-webkit-details-marker{display:none}details>summary::before{content:"›";width:8px;color:var(--ink-3);transition:transform .15s}details[open]>summary::before{transform:rotate(90deg)}
@@ -79,8 +79,6 @@ main{position:relative;min-width:0;overflow:hidden;background-image:linear-gradi
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
 .tools{position:absolute;top:12px;left:12px;right:12px;display:flex;flex-wrap:wrap;gap:8px;pointer-events:none}.tools>*{pointer-events:auto}
 .tools .row{display:flex;flex-wrap:wrap;gap:8px;width:100%;pointer-events:none}.tools .row>*{pointer-events:auto}
-.ask{display:flex;gap:6px;width:min(640px,100%);padding:5px;border-radius:10px;background:var(--surface);border:1px solid var(--line-3);box-shadow:0 6px 18px rgba(23,32,43,.08)}.ask:focus-within{border-color:var(--accent)}
-.ask input{flex:1;min-width:0;height:32px;padding:0 10px;border:0;background:none;font-size:14px}.ask input:focus{outline:0}
 .btn.main{height:32px;background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}.btn.main:hover{filter:brightness(1.1);color:var(--on-accent)}
 .logo{width:26px;height:26px;flex:none}.logo svg{display:block}
 .try{display:block;width:100%;margin:6px 0;padding:8px 12px;border:1px solid var(--line-2);border-radius:7px;background:var(--raised);text-align:left}.try:hover{border-color:var(--accent);color:var(--accent-ink)}
@@ -98,7 +96,7 @@ code{font:12px var(--mono);padding:1px 5px;border-radius:4px;background:var(--su
 .tag.good{background:var(--good-soft);color:var(--good)}.tag.warn{background:var(--warn-soft);color:var(--warn)}.tag.bad{background:var(--bad-soft);color:var(--bad)}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line-2);border:1px solid var(--line-2);border-radius:8px;overflow:hidden;margin:12px 0}
 .stats div{background:var(--surface);padding:8px 10px}.stats b{display:block;font:600 18px var(--serif)}
-.note{padding:9px 0;border-top:1px solid var(--line)}.note dl{margin:4px 0 0;display:grid;grid-template-columns:auto 1fr;gap:1px 10px;font-size:12px}.note dt{color:var(--ink-3)}.note dd{margin:0}
+.note{padding:9px 0;border-top:1px solid var(--line)}.facts{margin:4px 0 0;display:grid;grid-template-columns:auto 1fr;gap:1px 10px;font-size:12px}.facts dt{color:var(--ink-3)}.facts dd{margin:0}
 .q{display:block;width:100%;margin-top:6px;padding:5px 10px;border:0;border-left:2px solid var(--ochre);background:var(--ochre-soft);border-radius:0 5px 5px 0;text-align:left;font-size:12px;color:var(--ink-2)}
 .q:hover{color:var(--ink)}.q small{display:block}
 dialog{width:min(860px,92vw);max-height:86vh;padding:0;border:0;border-radius:10px;background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}dialog::backdrop{background:var(--backdrop)}
@@ -106,42 +104,116 @@ dialog{width:min(860px,92vw);max-height:86vh;padding:0;border:0;border-radius:10
 pre{margin:0;padding:16px 18px 24px;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.75 var(--sans)}mark{background:var(--mark);color:inherit}
 .cov{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:0;font-size:12px}.cov dd{margin:0;color:var(--ink-3)}
 .g{flex:none;width:10px;height:10px;display:inline-block}
-@media(max-width:1100px){body,body.wide{grid-template-columns:minmax(0,1fr) 340px}#rail,#grip,#wide{display:none}body.wide #side{visibility:visible}}
-@media(max-width:760px){body{grid-template:auto minmax(0,1fr) 42vh/minmax(0,1fr)}header{flex-wrap:wrap;padding:8px 12px}.find{width:100%}#hits{width:100%}#side{border-left:0;border-top:1px solid var(--line-2)}.legend{display:none}.tools{left:8px;right:8px;top:8px}.tools .row{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;pointer-events:auto}.tools .row>*{flex:none}#count{display:none}.find{order:9}}
+@media(max-width:1100px){body[data-view=map],body.wide{grid-template-columns:minmax(0,1fr) 340px}#rail,#grip,#wide{display:none}body.wide #side{visibility:visible}}
+@media(max-width:760px){body,body[data-view=map],body.wide,body:not([data-view=map]),body.shut:not([data-view=map]){grid-template:auto minmax(0,1fr) 42vh/minmax(0,1fr)}body.shut:not([data-view=map]){grid-template-rows:auto minmax(0,1fr)}#page{padding:0 14px 40px}.pair{grid-template-columns:1fr}header nav.views{height:38px;order:8;width:100%}header .logo{flex:none}h1{flex:1;min-width:0;font-size:16px}header .sp{display:none}header{flex-wrap:wrap;gap:8px;padding:8px 12px 0}.find{width:100%}#hits{width:100%}#side{border-left:0;border-top:1px solid var(--line-2)}.legend{display:none}.tools{left:8px;right:8px;top:8px}.tools .row{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;pointer-events:auto}.tools .row>*{flex:none}#count{display:none}header .find{order:9;margin-bottom:8px}}
+/* pages: ask and conflicts take the room of list and picture; details open beside them */
+#page{overflow:auto;padding:0 28px 80px}#page .in{max-width:920px;margin:0 auto}body[data-view=conflicts] #page .in{max-width:1080px}
+body:not([data-view=map]){grid-template-columns:minmax(0,1fr) var(--side,400px)}body:not([data-view=map]) #rail,body:not([data-view=map]) main{display:none}body[data-view=map] #page{display:none}
+body.shut:not([data-view=map]){grid-template-columns:minmax(0,1fr)}body.shut:not([data-view=map]) #side{display:none}
+nav.views{display:flex;gap:2px;height:100%}nav.views button{position:relative;border:0;background:none;padding:0 14px;color:var(--ink-2);font-size:14px}nav.views button:hover{color:var(--ink)}
+nav.views button[aria-current=page]{color:var(--ink);font-weight:600}nav.views button[aria-current=page]::after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:3px;background:var(--accent);border-radius:3px 3px 0 0}
+.n{display:inline-block;min-width:18px;margin-left:6px;padding:0 5px;border-radius:9px;background:var(--bad);color:var(--surface);font:600 11px/18px var(--sans);text-align:center}
+#page h2{font:600 30px/1.3 var(--serif);margin:0 0 6px}#page h3{font:600 17px var(--serif);margin:40px 0 12px;display:flex;align-items:baseline;gap:10px}#page h3 .src{font:12px var(--sans);margin-left:auto}
+.hero{padding:36px 0 0}.hero.small{padding:26px 0 0}.hero p{color:var(--ink-2);font-size:14px;max-width:68ch;margin:0 0 22px}
+.ask{display:flex;gap:6px;padding:7px;border-radius:12px;background:var(--surface);border:1px solid var(--line-2)}.ask:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.ask input{flex:1;min-width:0;height:32px;padding:0 10px;border:0;background:none;font-size:14px}.ask input:focus{outline:0}.ask .btn{height:32px;padding:0 16px}
+.tries{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}.tries button{padding:5px 12px;border:1px solid var(--line-2);border-radius:16px;background:none;color:var(--ink-2);text-align:left}.tries button:hover{border-color:var(--accent);color:var(--accent-ink);background:var(--surface)}
+.card{background:var(--surface);border:1px solid var(--line-2);border-radius:10px;padding:16px 18px;margin:0 0 14px}.card>p{margin:4px 0 12px;color:var(--ink-2)}.card .top{display:flex;gap:10px;align-items:baseline}.card .top b{font:600 16px var(--serif)}.card .top .tag{margin:0}
+.card.at{box-shadow:0 0 0 2px var(--accent-ring)}
+.sides{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.one{display:flex;flex-direction:column;padding:12px 14px;border:1px solid var(--line-2);border-radius:8px;background:var(--raised)}.one .say{font-size:14px;line-height:1.65}.one .say+.say{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line-2)}
+.one .from{margin-top:auto;padding-top:10px;font-size:12px;color:var(--ink-3)}.one .from b{display:block;color:var(--ink-2);font-weight:600}.one .btn{align-self:flex-start;margin-top:10px}
+.one.yes{border-color:var(--good);background:var(--good-soft)}.one.no{opacity:.55}.one.no .say{text-decoration:line-through;text-decoration-color:var(--ink-4)}
+.one.now{border-color:var(--accent)}.nowtag{margin:0 0 8px;font-size:12px;font-weight:600;color:var(--accent-ink)}
+.pair em{margin-right:8px;padding:1px 7px;border-radius:9px;background:var(--accent-soft);color:var(--accent-ink);font-style:normal;font-size:12px}
+.foot{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin-top:12px}.foot .fix{flex:1;margin:0}
+.pair{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;width:100%;padding:12px 16px;margin:0 0 8px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface);text-align:left}.pair:hover{border-color:var(--accent)}.pair small{grid-column:1/-1}.pair i{font-style:normal;color:var(--bad);font-weight:600}
+.pair span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.areas{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}.area{padding:12px 14px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface);text-align:left}.area:hover{border-color:var(--accent)}.area b{display:block;font-size:14px}.area p{margin:2px 0 6px;font-size:12px;color:var(--ink-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.found{padding:14px 0;border-top:1px solid var(--line-2)}.found:first-of-type{border-top:0;padding-top:0}.found .say{font-size:16px;line-height:1.65}
+.warnbox{display:flex;gap:10px;align-items:center;width:100%;margin:12px 0 4px;padding:9px 12px;border:1px solid var(--bad-soft);border-radius:8px;background:var(--bad-soft);color:var(--bad);text-align:left}.warnbox b{flex:1}
+.like{margin:6px 0 0 12px;padding-left:12px;border-left:2px solid var(--line-2)}
+button.tag{border:0;font:inherit;font-size:12px}
 .sc{width:100%;border-collapse:collapse;margin:10px 0;font-size:12px}.sc th,.sc td{padding:5px 6px 5px 0;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}.sc th:first-child,.sc td:first-child{text-align:left}.sc th{color:var(--ink-3);font-weight:400}.sc td b{font-size:14px}
 .body{white-space:pre-wrap;padding:10px 12px;background:var(--raised);border-radius:7px;margin:8px 0}.mk{font-size:12px;color:var(--ink-3);margin-top:3px}.mk i{font-style:normal;font-weight:700;margin-right:2px}.mk .y{color:var(--good)}.mk .x{color:var(--bad)}.mk span{margin-right:12px}
 .it.task>small{font-variant-numeric:tabular-nums}.up{color:var(--good)}.down{color:var(--bad)}
 </style></head><body>
-<header><span class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9.5 8v15M22.5 8v15" stroke="#f0b13c" stroke-width="1.6" stroke-dasharray="2 1.3"/><path d="M16 17 30 23.5 16 30 2 23.5z" fill="#f0b13c"/><path d="M16 1.5 30 8 16 14.5 2 8z" fill="#1f5fd0"/><g fill="#fff"><circle cx="9.5" cy="8" r="1.6"/><circle cx="16" cy="5" r="1.6"/><circle cx="22.5" cy="8" r="1.6"/><circle cx="16" cy="11" r="1.6"/></g></svg></span><h1 id="title"></h1><small id="count"></small><span class="sp"></span>
-<div class="find"><input id="q" type="search" placeholder="搜索节点、文件、规定原文…（按 / 聚焦）" aria-label="搜索" autocomplete="off"><div id="hits" hidden></div></div>
-<button class="btn" id="fixes" hidden></button><button class="btn" id="theme">深色</button></header>
-<nav id="rail" aria-label="目录"></nav>
-<main><canvas id="cv" role="img" aria-label="双层图谱：上层本体，下层文件"></canvas>
-<div class="tools"><form class="ask" id="ask" hidden><input id="task" type="text" placeholder="写一个任务，看 agent 会收到什么" aria-label="任务描述" autocomplete="off"><button class="btn main">试一下</button></form><div class="row"><div class="seg" id="mode"></div><div class="seg" id="scope"></div><button class="btn" id="all" aria-pressed="false">显示全部上下连线</button></div></div>
+<header><span class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9.5 8v15M22.5 8v15" stroke="#f0b13c" stroke-width="1.6" stroke-dasharray="2 1.3"/><path d="M16 17 30 23.5 16 30 2 23.5z" fill="#f0b13c"/><path d="M16 1.5 30 8 16 14.5 2 8z" fill="#1f5fd0"/><g fill="#fff"><circle cx="9.5" cy="8" r="1.6"/><circle cx="16" cy="5" r="1.6"/><circle cx="22.5" cy="8" r="1.6"/><circle cx="16" cy="11" r="1.6"/></g></svg></span><h1 id="title"></h1><nav class="views" id="views"></nav><span class="sp"></span>
+<div class="find"><input id="q" type="search" autocomplete="off"><div id="hits" hidden></div></div>
+<button class="btn" id="fixes" hidden></button><button class="btn" id="lang"></button><button class="btn" id="theme"></button></header>
+<section id="page"></section><nav id="rail"></nav>
+<main><canvas id="cv" role="img"></canvas>
+<div class="tools"><div class="row"><div class="seg" id="mode"></div><div class="seg" id="scope"></div><button class="btn" id="all" aria-pressed="false"></button></div></div>
 <div class="legend" id="legend"></div>
-<div class="zoom"><button class="btn" id="zin" aria-label="放大">+</button><button class="btn" id="zout" aria-label="缩小">−</button><button class="btn" id="wide" aria-label="收起两侧栏" title="收起/展开两侧栏">⇔</button><button class="btn" id="fit" aria-label="适应窗口" title="适应窗口">⤢</button></div>
-<div id="tip" hidden></div><div id="grip" title="拖动调整详情栏宽度"></div></main>
-<aside id="side" aria-label="详情"></aside><dialog id="dlg"></dialog>
+<div class="zoom"><button class="btn" id="zin">+</button><button class="btn" id="zout">−</button><button class="btn" id="wide">⇔</button><button class="btn" id="fit">⤢</button></div>
+<div id="tip" hidden></div><div id="grip"></div></main>
+<aside id="side"></aside><dialog id="dlg"></dialog>
 <script>
 const DATA=/*DATA*/null;
 </script>
 <script>
+const WORDS={
+'首页':'Home','冲突':'Conflicts','地图':'Map','上一个':'Back','总览':'Overview','在地图上看':'Show on the map','关闭':'Close','试查':'Try',
+'试查：看看 agent 会收到什么':'Test a query: see what an agent receives','输入 agent 可能会查的问题或任务，在本机查图谱，不调用模型。用来检查图谱有没有给对内容。':'Enter a question or task an agent might look up. The map is searched on this computer, without a model. Use it to check that the map gives the right content.','例如：一个问题，或整段任务描述':'For example a question, or a whole task description',
+'实体':'Entity','流程':'Process','指标':'Metric','角色':'Role','事件':'Event','单据':'Document','概念':'Concept',
+'待确认':'Unconfirmed','已核实':'Verified','说法不一':'Files differ','可能有出入':'May differ','核心':'Core',
+'制度':'Policy','模板':'Template','记录':'Record','报告':'Report','纪要':'Minutes','示例':'Example','草稿':'Draft','代码':'Code','数据':'Data','其他':'Other',
+'组成':'Part of','引用':'Reference','参与':'Takes part','先后':'Sequence','分类':'Type of','同一':'Same as','依赖':'Depends on',
+'规定':'Rules','口径':'Metrics','定义':'Definitions','注意':'Remarks',
+'内部制度':'Internal policy','合同或协议':'Contract or agreement','外部法规或政府文件':'Law or government document','参考资料':'Reference material','发布：':'Issued by: ','适用：':'Applies to: ','时间：':'Date: ',
+'条件':'Condition','数值':'Value','例外':'Except','{0} 条':'{0}','{0} 个':'{0} nodes','{0} 处':'{0}','{0} 份文件':'{0} files','{0} 条知识':'{0} statements','{0} 处引用':'cited {0}×','（{0}）':' ({0})','《{0}》':'{0}',
+'查看原文段落':'Open the source passage','收起依据':'Hide sources','依据':'Sources','依据 {0} 处 · {1}':'{0} source(s) · {1}','依据 {0} 处 · {1} 等 {2} 份文件':'{0} sources · {1} and others, {2} files',
+'这条有误':'This is wrong','已标为有误':'Marked as wrong','相近的说法 {0} 条':'{0} similar','再显示 {0} 条':'Show {0} more','没有匹配的条目':'Nothing matches','在这 {0} 条知识里筛选':'Filter these {0} statements',
+'看两边的说法':'See both sides','有 {0} 处说法对不上':'{0} contradiction(s) to settle','去看':'Open',
+'正在读取…':'Loading…','读取失败（{0}）':'Could not load ({0})','读取失败，服务可能已停止':'Could not load. The server may have stopped.',
+'也叫：{0}':'Also called: {0}','关系':'Relations','来自文件':'From files','相关文件':'related','数据表':'Tables','表格':'Table','（{0} 行）':' ({0} rows)','属性':'Attributes','列：{0}':'column: {0}','节点本身的依据':'Sources of the node itself',
+'关联方式：{0}':'Joined by: {0}','两端':'Both ends','文件':'Files','未解析':'Not parsed','文件在建图后有变化':'Changed since the build','这一版才是现行版本':'This is the current version','正文标题：{0}':'Title in the text: {0}',
+'没有节点提到这份文件。它的原文仍可以搜索和阅读。':'No node mentions this file. Its text can still be searched and read.','这份文件没有读出内容，图谱里没有它的信息。':'Nothing could be read from this file, so the map knows nothing about it.',
+'支撑的节点':'Supports these nodes','相关':'related','原文段落':'Passages','被引 {0}':'cited {0}×','未引用':'not cited',
+'只关联':'linked','未提到':'not mentioned','未读出':'unreadable','被引用':'cited','未归类':'Unsorted',
+'支撑 {0} 个节点':'supports {0} nodes','关联 {0} 个节点':'linked to {0} nodes',
+'节点':'Nodes','知识':'Statements','被引用文件':'Cited files',
+'怎么看这张图':'Reading the map','上层是业务里的事物和它们的关系，下层是它们的来源文件。上下两层同一位置是同一项业务。':'The upper layer shows the things your business deals with and how they relate. The lower layer shows the files they come from. The same spot on both layers is the same area of business.',
+'点上层节点：查看它的规定、关系，以及连到下层的来源文件。':'Click a node above to see its rules, relations and source files.','点下层文件：反过来看它支撑了哪些节点。':'Click a file below to see which nodes it supports.','点引用的原句：打开原文段落，引句会高亮。':'Click a quote to open the passage with the quote highlighted.','拖动平移，滚轮缩放。放大后会显示更多名称。':'Drag to move, scroll to zoom. Zooming in shows more names.',
+'文件的覆盖情况':'How the files are used','有原句支撑图谱里的知识':'a sentence of theirs supports the map','节点指向它，例如成套记录和数据表':'a node points to them, such as tables or monthly records','能搜到原文，但没有节点指向它':'can be searched, but no node points to them','加密、损坏或没有文字':'encrypted, damaged or without text',
+'知识最多的节点':'Nodes with the most statements','支撑节点最多的文件':'Files that support the most nodes',
+'文件里说法不一的地方':'Where your files differ','不处理也不影响使用：agent 会看到各种说法和暂按哪一种。选定之后，就只给出这一条。':'The map works without this: agents see every version and which one to use for now. Once you choose, they get only that one.','暂按这条':'Used for now','agent 暂按这条：{0}。':'Agents use this one for now: {0}.','没有默认：{0}。agent 会看到全部说法。':'No default: {0}. Agents see every version.','{0} 处待处理':'{0} to settle','逐条处理':'Go through them','对不上':'vs','有出入':'or','按业务浏览':'Browse by area','打开地图':'Open the map','{0} 个节点 · {1} 份文件':'{0} nodes · {1} files',
+'正在匹配…':'Looking…','展开':'Show','读这份表格时的提醒 {0} 条':'{0} remarks on reading this table','离线网页只按字词匹配，点上面的示例可以看到 agent 实际收到的内容。':'This offline page only matches words. Click an example above to see what an agent really receives.','核对出处':'Check the sources','属于“{0}”':'Part of "{0}"','没有直接对应的说法，可以从下面的文件看起。':'No statement answers this directly. Start with the files below.','建议看的文件':'Files to open','相关的业务内容':'Related nodes','agent 会收到':'What the agent receives','{0} token':'{0} tokens','复制':'Copy','已复制':'Copied','复制失败，请手动选择':'Copying failed, please select the text','回到结果':'Back to the answer',
+'说法不一的地方':'Where files differ','不处理也不影响使用：agent 会看到各种说法和暂按哪一种。选定以哪条为准，下次建图后就只给出这一条；几条都对就点“都成立”。':'The map works without this: agents see every version and which one to use for now. Choose the one that holds, and after the next build they get only that one. If all are right, click "All hold".','agent 会看到各种说法和暂按哪一种。用 deepontology ui 在本机打开自己的图谱，可以在这里选定以哪条为准。':'Agents see every version and which one to use for now. Open your own map with deepontology ui to choose here which one holds.',
+'互相矛盾':'Contradictory','已选定':'Settled','以这条为准':'This one holds','都成立':'All hold','几条都保留，不再提示':'All are kept, no more warning','查看“{0}”':'Open "{0}"',
+'这些说法数字或做法不同，但文件里没有写明原因，可能只是适用情形不同。':'These statements give different figures or steps, and the files do not say why. They may simply be about different cases.','还有 {0} 组相近的说法没有比较。用 deepontology config set limits.conflicts 提高上限后重新建图。':'{0} more groups of similar statements were not compared. Raise limits.conflicts with deepontology config set, then build again.',
+'没有保存，服务可能已停止':'Not saved. The server may have stopped.','{0} 条修正待生效':'{0} correction(s) waiting','{0} 条修正':'{0} correction(s)','以这条为准：{0}（不采用：{1}）':'This one holds: {0} (not used: {1})','都成立：{0}':'All hold: {0}',
+'合并：“{1}”并入“{0}”':'Merge: "{1}" into "{0}"','分开：“{0}”和“{1}”是两回事':'Separate: "{0}" and "{1}" are different things','改名：“{0}”改为“{1}”':'Rename: "{0}" to "{1}"','删除节点：{0}':'Remove node: {0}','条目有误：{0}':'Wrong: {0}','现行版本：{0}':'Current version: {0}','（下次建图生效）':' (applies from the next build)','撤销':'Undo',
+'保存':'Save','取消':'Cancel','修正这个节点：':'Correct this node:','改名':'Rename','新名称':'New name','并入另一个节点':'Merge into another node','要并入的节点':'Node to merge into','不该有这个节点':'Remove it','修正':'Corrections','在工作区里运行后生效，只重做受影响的部分。':'in the workspace applies them. Only the affected parts are redone.',
+'查看这份文件':'Open this file','引句没有在这一段中定位到':'The quote was not found in this passage','这一段没有文字':'This passage has no text',
+'业务知识':'Knowledge','原文件':'Files','{0} 份，上层的知识引用这里的原句':'{0} files, quoted by the layer above','{0} 个节点，按业务分区':'{0} nodes, grouped by area','在图上突出这个业务域':'Highlight this area on the map',
+'搜索原文失败':'The search failed','知识条目':'Statements','前 40 条':'first 40','没有找到':'Nothing found','知识和文件':'Knowledge and files','只看知识':'Knowledge only','只看文件':'Files only','核心节点':'Core nodes','全部节点':'All nodes','显示全部上下连线':'Show all links',
+'浅色':'Light','深色':'Dark','搜索节点、文件、规定（按 / 聚焦）':'Search nodes, files, rules (press /)','搜索':'Search','双层图谱：上层是业务知识，下层是文件':'Map in two layers: knowledge above, files below','目录':'Contents','详情':'Details','放大':'Zoom in','缩小':'Zoom out','收起或展开两侧栏':'Hide or show the side panels','适应窗口':'Fit','拖动调整详情栏宽度':'Drag to resize the details',
+'题目':'Tasks','题 {0}':'Task {0}','题目和得分':'Tasks and scores','按题平均':'averaged by task','通过率':'pass rate','各遍':'runs','总 token':'tokens','用时':'time','未完成':'unfinished','{0} 秒':'{0} s','{0}（{1} 题）':'{0} ({1} tasks)','{0} 题':'{0} tasks','查看全部题目':'All tasks','需要的文件':'Files needed','开场清单已列出':'listed at the start','在相关文件夹里':'in a listed folder','开场没有列出':'not listed','{0}（不在图谱里）':'{0} (not in the map)','图谱推荐的节点':'Nodes the map proposed','图谱给 agent 的开场信息':'What the agent was told first','agent 怎样查图谱':'How the agent used the map','{0} 遍':'{0} runs','第 {0} 遍，查了 {1} 次':'Run {0}, {1} calls','查看节点':'Node','读原文':'Read','要交的成果':'Expected output','评分细则':'Rubric','评分理由':'Reasons','{0}，第 {1} 遍（通过）：{2}':'{0}, run {1} (passed): {2}','{0}，第 {1} 遍（未通过）：{2}':'{0}, run {1} (failed): {2}','没有写理由':'no reason given','按题号或题面筛选':'Filter by number or text','按题号':'By number','按得分差':'By difference',
+};
+</script>
+<script>
 "use strict";
+/* Every text a reader sees goes through t(); the Chinese sentence is the key of its translation. */
+let store={};try{store=localStorage}catch{}
+let EN_=(store['do2-lang']||DATA.lang)==='en';
+const t=(s,...a)=>((EN_&&WORDS[s])||s).replace(/\{(\d)\}/g,(_,i)=>a[i]);
+const num=n=>n.toLocaleString(EN_?'en':'zh'),UNSORTED=t('未归类');
 const $=s=>document.querySelector(s), L=DATA.labels, reduced=matchMedia('(prefers-reduced-motion:reduce)');
 const N=new Map(DATA.nodes.map(n=>[n.id,n])),E=new Map(DATA.edges.map(e=>[e.id,e])),F=new Map(DATA.files.map(f=>[f.path,f])),D=new Map(DATA.domains.map(d=>[d.id,d]));
-const T=new Map((DATA.tasks||[]).map(t=>[t.id,t])),pct=v=>v==null?'—':Math.round(v*100)+'%',wan=v=>v==null?'—':Math.round(v/1e4)+' 万';
+const T=new Map((DATA.tasks||[]).map(t=>[t.id,t])),pct=v=>v==null?'—':Math.round(v*100)+'%',wan=v=>v==null?'—':EN_?(v/1e6).toFixed(1)+'M':Math.round(v/1e4)+' 万';
 const push=(m,k,v)=>m.has(k)?m.get(k).push(v):m.set(k,[v]);
 const adj=new Map(),nf=new Map(),fn=new Map();
 for(const e of E.values()){push(adj,e.s,e);if(e.t!==e.s)push(adj,e.t,e)}
 for(const [n,f,c] of DATA.links){push(nf,n,[f,c]);push(fn,f,[n,c])}
 const base=p=>p.split('/').pop(), KINDS={entity:'--object',process:'--action',role:'--ochre',document:'--accent',metric:'--metric',event:'--bad',concept:'--term'};
 const stateOf=f=>f.cited?'':f.linked?'只关联':f.parsed?'未提到':'未读出';
-const NOTE={caveat:'注意',rule:'规定',metric:'口径',procedure:'流程',definition:'定义'};
+const NOTE={rule:'规定',metric:'口径',procedure:'流程',definition:'定义',caveat:'注意'},X=new Map(DATA.disputes.map(d=>[d.id,d]));
 function el(p,tag,text,cls){const x=document.createElement(tag);if(text!=null)x.textContent=text;if(cls)x.className=cls;p?.append(x);return x}
 function btn(p,text,fn,cls){const b=el(p,'button',text,cls);b.type='button';b.onclick=fn;return b}
 async function load(kind,id){
-  if(DATA.items)return ({item:DATA.items,segment:DATA.texts,task:DATA.details})[kind][id];
-  const r=await fetch('/'+kind+'?q='+encodeURIComponent(id));if(!r.ok)throw Error('读取失败（'+r.status+'）');return r.json();
+  if(DATA.items)return ({item:DATA.items,segment:DATA.texts,task:DATA.details,ask:DATA.asks})[kind][id];
+  const r=await fetch('/'+kind+'?q='+encodeURIComponent(id));if(!r.ok)throw Error(t('读取失败（{0}）',r.status));return r.json();
 }
 
 /* ---------- layout: a domain owns the same tile on both layers ---------- */
@@ -191,7 +263,7 @@ const FP=new Map();
 {const by=new Map();for(const f of F.values())push(by,f.domain,f);for(const [d,fs] of by){fs.sort((a,b)=>a.path.localeCompare(b.path));for(const [k,v] of spread(fs.map(f=>f.path),tiles.get(d),[]))FP.set(k,v)}}
 
 /* ---------- view state and projection ---------- */
-const hasCore=DATA.nodes.some(n=>n.core);
+const hasCore=DATA.nodes.some(n=>n.core),coreEdges=DATA.edges.filter(e=>N.get(e.s).core&&N.get(e.t).core).length;
 const G={mode:'both',scope:hasCore&&N.size>80?'core':'all',all:false,t:1,a:[1,1],k:1,tx:0,ty:0,sel:null,hover:null};
 const cv=$('#cv'),ctx=cv.getContext('2d');let css={},raf=0,VW=0,VH=0;
 const col=v=>css[v]||(css[v]=getComputedStyle(document.documentElement).getPropertyValue(v).trim());
@@ -237,7 +309,7 @@ function shape(kind,x,y,r){
 }
 let marks=[];
 function draw(){
-  const dpr=devicePixelRatio||1;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,VW,VH);
+  if(!VW||!VH)return;const dpr=devicePixelRatio||1;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,VW,VH);
   const fo=focus(),P=layout(G.scope),show=new Set(P.keys()),labels=[];marks=[];
   if(fo&&G.sel.type!=='domain')for(const i of fo.n)show.add(i);
   const at=new Map(),fat=new Map();
@@ -249,9 +321,9 @@ function draw(){
     quad({x0:-6,y0:-6,x1:W+6,y1:H+6});ctx.fillStyle=col('--surface');ctx.globalAlpha=A*.55;ctx.fill();ctx.globalAlpha=A;ctx.strokeStyle=col('--plane-line');ctx.lineWidth=1;ctx.stroke();
     for(const [id,t] of tiles){quad(t);ctx.fillStyle=col(l?'--ochre-soft':'--accent-soft');ctx.globalAlpha=A*(fo?.d.has(id)?1.6:.6)*.62;ctx.fill();ctx.globalAlpha=A;
       const p=proj(t.x0+10,t.y0+10,l),q=proj(t.x1,t.y0+10,l);
-      if(l===0||G.mode==='files'){const size=Math.max(10,Math.min(14,12*Math.sqrt(G.k)+2));labels.push({x:p[0],y:p[1]+4,text:D.get(id)?.name||'未归类',w:q[0]-p[0]-6,size,color:l?'--ochre':'--accent-ink',bold:1,left:1,a:A})}
+      if(l===0||G.mode==='files'){const size=Math.max(10,Math.min(14,12*Math.sqrt(G.k)+2));labels.push({x:p[0],y:p[1]+4,text:D.get(id)?.name||UNSORTED,w:q[0]-p[0]-6,size,color:l?'--ochre':'--accent-ink',bold:1,left:1,a:A})}
       marks.push({type:'domain',id,l,box:[t.x0,t.y0,t.x1,t.y1]})}
-    if(G.mode==='both'&&G.t>.5){const p=proj(-6,-6,l);ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.font='600 14px '+col('--serif');ctx.fillStyle=col(l?'--ochre':'--accent-ink');const s=l?'证据层':'本体层';ctx.fillText(s,p[0],p[1]-9);ctx.font='12px '+col('--sans');ctx.fillStyle=col('--ink-3');if(VW>560)ctx.fillText(l?F.size+' 份文件，上层的知识引用这里的原文':P.size+' 个节点，按业务域分区',p[0]+52,p[1]-9)}
+    if(G.mode==='both'&&G.t>.5){const p=proj(-6,-6,l);ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.font='600 14px '+col('--serif');ctx.fillStyle=col(l?'--ochre':'--accent-ink');const s=t(l?'原文件':'业务知识');ctx.fillText(s,p[0],p[1]-9);const sw=ctx.measureText(s).width+12;ctx.font='12px '+col('--sans');ctx.fillStyle=col('--ink-3');if(VW>560)ctx.fillText(l?t('{0} 份，上层的知识引用这里的原句',num(F.size)):t('{0} 个节点，按业务分区',num(P.size)),p[0]+sw,p[1]-9)}
     ctx.globalAlpha=1;
   };
   const files=()=>{
@@ -272,8 +344,9 @@ function draw(){
   };
   const nodes=()=>{
     const A=G.a[0];if(A<.02)return;
+    const shownEdges=G.scope==='all'?E.size:coreEdges;
     for(const e of fo&&G.sel.type==='node'?fo.e:E.values()){const p=at.get(e.s),q=at.get(e.t);if(!p||!q)continue;const hot=fo?.e.has(e),both=fo?.n.has(e.s)&&fo?.n.has(e.t);
-      ctx.globalAlpha=A*(hot?.9:fo?(both?.3:.05):G.scope==='all'?.2:.42);ctx.strokeStyle=col(hot?'--accent':'--r-struct');ctx.lineWidth=hot?1.7:.9;ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.stroke();
+      ctx.globalAlpha=A*(hot?.9:fo?(both?.3:.05):Math.max(.1,Math.min(.42,60/shownEdges)*Math.min(1.6,Math.max(1,G.k))));ctx.strokeStyle=col(hot?'--accent':'--r-struct');ctx.lineWidth=hot?1.7:.9;ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.stroke();
       if(hot){const x=(p[0]+q[0])/2,y=(p[1]+q[1])/2,a=Math.atan2(q[1]-p[1],q[0]-p[0]);ctx.fillStyle=col('--accent');ctx.beginPath();ctx.moveTo(x+Math.cos(a)*6,y+Math.sin(a)*6);ctx.lineTo(x+Math.cos(a+2.5)*5,y+Math.sin(a+2.5)*5);ctx.lineTo(x+Math.cos(a-2.5)*5,y+Math.sin(a-2.5)*5);ctx.fill();
         if(fo.e.size<=14)labels.push({x,y:y-9,text:e.name,w:110,size:10.5,color:'--ink-3',a:A,pri:1})}
       if(hot||!fo&&G.scope==='core')marks.push({type:'edge',id:e.id,line:[p[0],p[1],q[0],q[1]]})}
@@ -286,11 +359,12 @@ function draw(){
   };
   plane(1);files();plane(0);if(fo||G.all)links();nodes();
   /* Greedy labels: the selection first, then important nodes, never overlapping. */
-  const used=[];labels.sort((a,b)=>(b.pri||0)-(a.pri||0)||(b.bold||0)-(a.bold||0)||(b.rank||0)-(a.rank||0));
+  /* On a wide view only the names that matter most are written; zooming in shows more. */
+  let room=Math.round(VW*VH/(G.k>1.3?9000:24000));const used=[];labels.sort((a,b)=>(b.pri||0)-(a.pri||0)||(b.bold||0)-(a.bold||0)||(b.rank||0)-(a.rank||0));
   for(const l of labels){
     if(l.a<.3||l.x<-80||l.x>VW+80||l.y<0||l.y>VH)continue;ctx.font=(l.bold?'600 ':'')+l.size+'px '+col('--sans');
-    let s=l.text,w=ctx.measureText(s).width;if(w>l.w){if(l.w<24)continue;while(s.length>1&&w>l.w){s=s.slice(0,-1);w=ctx.measureText(s+'…').width}s+='…'}
-    const b=[l.left?l.x:l.x-w/2,l.y-7,l.left?l.x+w:l.x+w/2,l.y+7];if(used.some(u=>u[0]<b[2]+3&&u[2]>b[0]-3&&u[1]<b[3]&&u[3]>b[1]))continue;used.push(b);
+    const free=!l.pri&&!l.bold;if(free&&room<=0)continue;let s=l.text,w=ctx.measureText(s).width;if(w>l.w){if(l.w<24)continue;while(s.length>1&&w>l.w){s=s.slice(0,-1);w=ctx.measureText(s+'…').width}s+='…'}
+    const b=[l.left?l.x:l.x-w/2,l.y-7,l.left?l.x+w:l.x+w/2,l.y+7];const gx=free?12:3,gy=free?5:0;if(used.some(u=>u[0]<b[2]+gx&&u[2]>b[0]-gx&&u[1]<b[3]+gy&&u[3]>b[1]-gy))continue;used.push(b);if(free)room--;
     ctx.globalAlpha=l.a;ctx.textAlign='left';ctx.textBaseline='middle';ctx.lineWidth=3;ctx.lineJoin='round';ctx.strokeStyle=col('--surface');ctx.strokeText(s,b[0],l.y);ctx.fillStyle=col(l.color);ctx.fillText(s,b[0],l.y);
   }
   ctx.globalAlpha=1;
@@ -305,8 +379,8 @@ function pick(x,y){
   return null;
 }
 function describe(m){
-  if(m.type==='node'){const n=N.get(m.id);return [n.name,L.kind[n.kind]+' · '+n.notes+' 条知识 · '+(nf.get(m.id)?.length||0)+' 份文件']}
-  if(m.type==='file'){const f=F.get(m.id);return [base(m.id),(L.source[f.role]||'文件')+' · '+(f.linked||f.cited?(f.cited?'支撑 ':'关联 ')+(fn.get(m.id)?.length||0)+' 个节点':stateOf(f))]}
+  if(m.type==='node'){const n=N.get(m.id);return [n.name,[t(L.kind[n.kind]),t('{0} 条知识',n.notes),t('{0} 份文件',nf.get(m.id)?.length||0)].join(' · ')]}
+  if(m.type==='file'){const f=F.get(m.id);return [base(m.id),t(L.source[f.role]||'文件')+' · '+(f.linked||f.cited?t(f.cited?'支撑 {0} 个节点':'关联 {0} 个节点',fn.get(m.id)?.length||0):t(stateOf(f)))]}
   const e=E.get(m.id);return [N.get(e.s).name+' → '+N.get(e.t).name,e.name];
 }
 const ptr=new Map();let moved=0,pinch=0;
@@ -325,200 +399,327 @@ cv.onpointerleave=()=>{$('#tip').hidden=true;if(G.hover){G.hover=null;redraw()}}
 function zoom(x,y,f){fit.id++;G.moved=1;const k=Math.max(.1,Math.min(8,G.k*f));f=k/G.k;G.tx=x-(x-G.tx)*f;G.ty=y-(y-G.ty)*f;G.k=k;redraw()}
 cv.addEventListener('wheel',e=>{e.preventDefault();zoom(e.offsetX,e.offsetY,Math.exp(-e.deltaY*(e.deltaMode?.05:.0015)))},{passive:false});
 
-/* ---------- details ---------- */
-let cur=null;const past=[];
+/* ---------- views: ask, conflicts, map ---------- */
+let V='',Q='',cur=null;const past=[],asks=new Map(Object.entries(DATA.asks||{})),live=!DATA.items;
+const openOnes=kind=>DATA.disputes.filter(d=>d.kind===kind&&!decided(d)).length;
+function tabs(){
+  const p=$('#views');p.replaceChildren();
+  for(const [k,name] of [['home','首页'],['conflicts','冲突'],['map','地图']]){
+    if(k==='conflicts'&&!DATA.disputes.length)continue;
+    const b=btn(p,t(name),()=>{if(k==='home')Q='';show(k)});if(V===k)b.setAttribute('aria-current','page');
+    const n=k==='conflicts'?openOnes('conflict'):0;if(n)el(b,'span',n,'n')}
+}
+function hash(){
+  const s=G.sel,h=V==='map'?(s?s.type+'='+encodeURIComponent(s.id):'map'):V==='conflicts'?'conflicts':Q?'ask='+encodeURIComponent(Q):'';
+  history.replaceState(null,'',h?'#'+h:location.pathname+location.search);
+}
+function show(v,keep){
+  const other=V!==v;V=v;document.body.dataset.view=v;if(!keep&&other&&v!=='map')G.sel=null;
+  if(v==='map'){rail();reveal()}tabs();page();side();hash();
+}
+function page(){if(V==='map')return;const p=$('#page');p.replaceChildren();p.scrollTop=0;(V==='conflicts'?conflicts:home)(el(p,'div',null,'in'))}
+
 /* Bring a chosen element into view when it was picked outside the picture. */
 function centre(s){
   const p=s.type==='node'?pos(s.id):s.type==='file'?FP.get(s.id):null;if(!p||!VW)return;const l=s.type==='file'?1:0;if(G.a[l]<.5)return;
   const q=proj(p[0],p[1],l);if(q[0]<60||q[0]>VW-60||q[1]<70||q[1]>VH-60){fit.id++;G.moved=1;G.tx+=VW/2-q[0];G.ty+=VH/2-q[1]}
 }
-function select(s,hash=true,back=false){
+function select(s,back=false){
   if(!back&&G.sel&&(s?.id!==G.sel.id)){past.push(G.sel);if(past.length>50)past.shift()}
-  if(s&&(s.type==='task'||s.type==='ask')&&G.mode!=='both'||s&&G.mode==='graph'&&s.type==='file'||s&&G.mode==='files'&&(s.type==='node'||s.type==='edge')){G.mode='both';controls();fit()}
+  if(V==='map'&&s&&((s.type==='task'||s.type==='ask')&&G.mode!=='both'||G.mode==='graph'&&s.type==='file'||G.mode==='files'&&(s.type==='node'||s.type==='edge'))){G.mode='both';controls();fit()}
   if(s)centre(s);
-  G.sel=s;cur=null;if(hash)history.replaceState(null,'',s?'#'+s.type+'='+encodeURIComponent(s.id):location.pathname+location.search);
-  redraw();reveal();side();
+  G.sel=s;cur=null;hash();redraw();if(V==='map')reveal();side();
 }
-function bar(p){const b=el(p,'div',null,'bar');if(past.length)btn(b,'← 上一个',()=>select(past.pop(),true,true),'btn');btn(b,'总览',()=>{past.length=0;select(null,true,true)},'btn')}
+const onMap=s=>()=>{show('map',true);select(s)};
+function bar(p){
+  const b=el(p,'div',null,'bar'),s=G.sel;if(past.length)btn(b,'← '+t('上一个'),()=>select(past.pop(),true),'btn');
+  if(V==='map')btn(b,t('总览'),()=>{past.length=0;select(null,true)},'btn');else{btn(b,t('在地图上看'),onMap(s),'btn');btn(b,t('关闭'),()=>{past.length=0;select(null,true)},'btn')}
+}
 const go=(type,id)=>()=>select({type,id});
+
+/* ---------- pieces ---------- */
 function glyph(p,kind){const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','-6 -6 12 12');s.setAttribute('class','g');const d={entity:'M-5-5H5V5H-5z',process:'M-5.500 0-2.700-4.800H2.700L5.500 0 2.700 4.800H-2.700z',metric:'M0-6 6 0 0 6-6 0z',event:'M0-5.500 5.500 4.500H-5.500z',document:'M-4-5.500H4V5.500H-4z',file:'M-4-5.500H1.500L4-3V5.500H-4z'}[kind]||'M0-5A5 5 0 1 0 0 5 5 5 0 1 0 0-5z',q=document.createElementNS(s.namespaceURI,'path');q.setAttribute('d',d);q.style.fill=kind==='file'?'none':'var('+KINDS[kind]+')';if(kind==='file')q.style.stroke='var(--ochre)';s.append(q);p.append(s)}
 function item(p,kind,text,sub,fn,cls=''){const b=btn(p,null,fn,'it '+cls);glyph(b,kind);el(b,'span',text).title=text;if(sub!=null)el(b,'small',sub);return b}
-function more(p,list,count,add){list.slice(0,count).forEach(x=>add(p,x));if(list.length>count){const b=btn(p,'再显示 '+(list.length-count)+' 条',()=>{b.remove();list.slice(count).forEach(x=>add(p,x))},'btn')}}
-const h3=(p,t,n)=>{const h=el(p,'h3',t);if(n!=null)el(h,'small',n)};
+function more(p,list,count,add){list.slice(0,count).forEach(x=>add(p,x));if(list.length>count){const b=btn(p,t('再显示 {0} 条',list.length-count),()=>{b.remove();list.slice(count).forEach(x=>add(p,x))},'btn')}}
+const h3=(p,text,n)=>{const h=el(p,'h3',text);if(n!=null)el(h,'small',n);return h};
 /* A section stays open or closed by type while moving between elements. */
 const opened=new Map([['节点',1],['支撑的节点',1],['两端',1]]);
 function section(p,name,n,fill,open){
-  const d=el(p,'details',null,'sec'),h=el(d,'summary');el(h,'span',name);if(n!=null)el(h,'small',n);let done=false;
+  const d=el(p,'details',null,'sec'),h=el(d,'summary');el(h,'span',t(name));if(n!=null)el(h,'small',n);let done=false;
   const run=()=>{if(d.open&&!done){done=true;fill(el(d,'div'))}};d.open=opened.has(name)?!!opened.get(name):!!open;run();
   h.onclick=()=>opened.set(name,d.open?0:1);d.ontoggle=run;return d;
 }
-function quote(p,r){const b=btn(p,r.quote?'“'+r.quote+'”':'查看原文段落',()=>openText(r.segment,r.quote),'q');el(b,'small',base(r.file)+(r.title?' · '+r.title:''))}
+function quote(p,r,said){const q=(r.quote||'').replace(/\*\*/g,'');const b=btn(p,said&&plain(r.quote)===plain(said)?null:q?(EN_?'"'+q+'"':'“'+q+'”'):t('查看原文段落'),()=>openText(r.segment,r.quote),'q');el(b,'small',base(r.file)+(r.title?' · '+r.title:''))}
+function facts(p,n){
+  /* What the sentence says already is not said again. */
+  const said=plain(n.text),fresh=v=>v&&!said.includes(plain(v))?v:'';
+  const rows=[['条件',fresh(n.condition)],['数值',fresh(n.value)?/^[\d\s.,:%~≤≥<>=\-–—]+$/.test(n.value)&&n.unit?n.value+' '+n.unit:n.value:''],['例外',(n.exceptions||[]).join(EN_?'; ':'；')]].filter(r=>r[1]);
+  if(rows.length){const d=el(p,'dl',null,'facts');for(const [k,v] of rows){el(d,'dt',t(k));el(d,'dd',v)}}
+}
 function note(p,n){
-  const b=el(p,'div',null,'note');if(n.status!=='verified')el(b,'span',L.status[n.status],'tag '+(n.status==='disputed'?'bad':'warn'));b.append(n.text);
-  const rows=[['条件',n.condition],['数值',n.value?[n.value,n.unit].filter(Boolean).join(' '):''],['例外',(n.exceptions||[]).join('；')]].filter(r=>r[1]);
-  if(rows.length){const d=el(b,'dl');for(const [k,v] of rows){el(d,'dt',k);el(d,'dd',v)}}
-  if(n.evidence.length){const t=btn(b,'',()=>{const x=b.querySelectorAll('.q');if(x.length)x.forEach(q=>q.remove());else n.evidence.forEach(r=>quote(b,r));name()},'src'),name=()=>{const on=b.querySelector('.q'),f=[...new Set(n.evidence.map(r=>base(r.file)))];t.textContent=on?'收起依据':'依据 '+n.evidence.length+' 处 · '+f[0]+(f.length>1?' 等 '+f.length+' 份文件':'')};name()}
-  if(DATA.key){const x=isFixed('wrong',n.text);if(x)fixLine(b,x,'已标为有误');else btn(b,'这条有误',()=>record(b,'wrong',[n.id]),'src')}
+  const b=el(p,'div',null,'note');
+  if(n.disputes)btn(b,t(n.status==='disputed'?'说法不一':'可能有出入'),()=>openDispute(n.disputes[0]),'tag bad').title=t('看两边的说法');
+  else if(n.status!=='verified')el(b,'span',t(L.status[n.status]),'tag '+(n.status==='disputed'?'bad':'warn'));
+  b.append(n.text);facts(b,n);
+  if(n.evidence.length){const s=btn(b,'',()=>{const x=b.querySelectorAll(':scope>.q');if(x.length)x.forEach(q=>q.remove());else n.evidence.forEach(r=>quote(b,r));name()},'src'),name=()=>{const on=b.querySelector(':scope>.q'),f=[...new Set(n.evidence.map(r=>base(r.file)))];s.textContent=on?t('收起依据'):f.length>1?t('依据 {0} 处 · {1} 等 {2} 份文件',n.evidence.length,f[0],f.length):t('依据 {0} 处 · {1}',n.evidence.length,f[0])};name()}
+  if(DATA.key){const x=isFixed('wrong',n.text);if(x)fixLine(b,x,t('已标为有误'));else btn(b,t('这条有误'),()=>record(b,'wrong',[n.id]),'src')}
+  if(n.alike?.length){const s=btn(b,t('相近的说法 {0} 条',n.alike.length),()=>{const x=b.querySelector(':scope>.like');if(x)x.remove();else{const l=el(b,'div',null,'like');n.alike.forEach(o=>note(l,o))}},'src')}
+}
+/* Statements come sorted by weight; those that say much the same hang under the first of them. */
+function grouped(list){const by=new Map(),out=[];for(const n of list){const x={...n};delete x.alike;by.set(n.id,x);const lead=n.like&&by.get(n.like);if(lead)(lead.alike||=[]).push(x);else out.push(x)}return out}
+/* Remarks on how to read a table are many and matter only when that table is used: one line per file. */
+function byFile(list){
+  const files=new Map(),out=[];
+  for(const n of list){const f=[...new Set(n.evidence.map(r=>r.file))];if(n.type==='caveat'&&n.status==='proposed'&&!n.disputes&&f.length)push(files,f[0],n);else out.push(n)}
+  if(list.length<=6)return list;
+  for(const [file,l] of [...files].sort((a,b)=>b[1].length-a[1].length))if(l.length<3)out.push(...l);else out.push({file,list:l});
+  return out;
+}
+function remark(p,x){
+  if(!x.file)return note(p,x);const b=el(p,'div',null,'note'),s=btn(null,'',()=>{const o=b.querySelector(':scope>.like');if(o)o.remove();else more(el(b,'div',null,'like'),x.list,10,note);name()},'src'),name=()=>{s.textContent=t(b.querySelector(':scope>.like')?'收起':'展开')};
+  el(b,'div',t('读这份表格时的提醒 {0} 条',x.list.length));el(b,'span',base(x.file)+' ','muted');b.append(s);name();
 }
 function notes(p,list){
-  if(!list.length)return;const box=el(null,'div'),paint=v=>{box.replaceChildren();const ws=v.split(/\s+/).map(norm).filter(Boolean);let first=true;
+  if(!list.length)return;const box=el(null,'div'),paint=v=>{box.replaceChildren();const ws=v.split(/\s+/).map(norm).filter(Boolean);let left=2;
     for(const k in NOTE){const l=list.filter(n=>n.type===k&&ws.every(w=>norm([n.text,n.condition,n.value].join(' ')).includes(w)));if(!l.length)continue;
-      if(ws.length){h3(box,NOTE[k],l.length);more(box,l,20,note)}else section(box,NOTE[k],l.length,q=>more(q,l,8,note),list.length<=6||first&&list.length<=20);first=false}
-    if(!box.childNodes.length)el(box,'p','没有匹配的条目','muted')};
-  if(list.length>12){const i=el(p,'input',null,'filter');i.type='search';i.placeholder='在这 '+list.length+' 条知识里筛选';i.setAttribute('aria-label',i.placeholder);i.oninput=()=>paint(i.value)}
+      if(ws.length){h3(box,t(NOTE[k]),l.length);more(box,l,20,note)}else{section(box,NOTE[k],l.length,q=>more(q,byFile(grouped(l)),5,remark),list.length<=6||left>0);left--}}
+    if(!box.childNodes.length)el(box,'p',t('没有匹配的条目'),'muted')};
+  if(list.length>12){const i=el(p,'input',null,'filter');i.type='search';i.placeholder=t('在这 {0} 条知识里筛选',list.length);i.setAttribute('aria-label',i.placeholder);i.oninput=()=>paint(i.value)}
   p.append(box);paint('');
 }
 const tone=s=>s==='verified'?'good':s==='disputed'?'bad':'warn';
+const amount=n=>t('{0} 条',n);
+
+/* ---------- details at the side ---------- */
 async function side(){
-  const p=$('#side'),s=G.sel;p.scrollTop=0;if(!s)return overview(p);if(s.type==='domain')return domain(p,s.id);
-  if(s.type==='task')return taskView(p,s.id);if(s.type==='ask')return askView(p,s.id);
+  const p=$('#side'),s=G.sel;document.body.classList.toggle('shut',V!=='map'&&!s);p.scrollTop=0;if(!s)return V==='map'?overview(p):p.replaceChildren();if(s.type==='domain')return domain(p,s.id);
+  if(s.type==='task')return taskView(p,s.id);if(s.type==='ask')return askSide(p,s.id);
   /* Never leave the previous element's details under the new selection. */
-  if(!DATA.items){p.replaceChildren();bar(p);el(p,'h2',s.type==='edge'?E.get(s.id).name:s.type==='file'?base(s.id):N.get(s.id).name);el(p,'p','正在读取…','muted')}
-  let d;try{d=await load('item',s.id)}catch(e){if(G.sel===s){p.replaceChildren();el(p,'p',e.message||'读取失败，服务可能已停止')}return}
+  if(!DATA.items){p.replaceChildren();bar(p);el(p,'h2',s.type==='edge'?E.get(s.id).name:s.type==='file'?base(s.id):N.get(s.id).name);el(p,'p',t('正在读取…'),'muted')}
+  let d;try{d=await load('item',s.id)}catch(e){if(G.sel===s){p.replaceChildren();el(p,'p',e.message||t('读取失败，服务可能已停止'))}return}
   if(G.sel!==s)return;cur=d;p.replaceChildren();bar(p);if(s.type==='edge')redraw();
   ({node:nodeView,edge:edgeView,file:fileView})[s.type](p,d);
 }
+function disputed(p,list){
+  const ids=new Set(list.flatMap(n=>n.disputes||[]).filter(i=>X.has(i)&&!decided(X.get(i))));if(!ids.size)return;
+  const b=btn(p,null,()=>openDispute([...ids][0]),'warnbox');el(b,'b',t('有 {0} 处说法对不上',ids.size));el(b,'span',t('去看')+' →');
+}
 function nodeView(p,d){
   const n=N.get(d.id),es=adj.get(n.id)||[],fs=[...(nf.get(n.id)||[])].sort((a,b)=>b[1]-a[1]);
-  el(p,'h2',n.name);el(p,'span',L.kind[n.kind],'tag');el(p,'span',n.core?'核心':'支撑','tag');el(p,'span',L.status[n.status],'tag '+tone(n.status));
+  el(p,'h2',n.name);el(p,'span',t(L.kind[n.kind]),'tag');if(n.core)el(p,'span',t('核心'),'tag');el(p,'span',t(L.status[n.status]),'tag '+tone(n.status));
   const dm=D.get(n.domain);if(dm)btn(p,dm.name,go('domain',dm.id),'src');
-  if(d.summary)el(p,'p',d.summary);if(d.description)el(p,'p',d.description);if(d.aliases)el(p,'p','也叫：'+d.aliases.join('、'),'muted');
-  nodeFixes(p,n);notes(p,d.notes);
+  if(d.summary)el(p,'p',d.summary);if(d.description)el(p,'p',d.description);if(d.aliases)el(p,'p',t('也叫：{0}',d.aliases.join(EN_?', ':'、')),'muted');
+  disputed(p,d.notes);notes(p,d.notes);
   if(es.length)section(p,'关系',es.length,q=>more(q,es,12,(q,e)=>{const out=e.s===n.id,o=N.get(out?e.t:e.s);item(q,o.kind,o.name,(out?'→ ':'← ')+e.name,go('edge',e.id),'flat')}),d.notes.length<=6);
-  if(fs.length)section(p,'来自文件',fs.length,q=>more(q,fs,12,(q,[f,c])=>item(q,'file',base(f),c?c+' 处引用':'相关文件',go('file',f),'flat')));
-  if(d.data)section(p,'数据表',d.data.length,q=>{for(const x of d.data){const v=el(q,'div',null,'note');el(v,'b',(x.table||'表格')+(x.rows?'（'+x.rows+' 行）':''));if(x.note)el(v,'div',x.note);el(v,'div',x.files.length>1?x.files.length+' 份文件':base(x.files[0]),'muted')}});
-  if(d.attributes)section(p,'属性',d.attributes.length,q=>more(q,d.attributes,12,(q,a)=>{const v=el(q,'div',null,'note');el(v,'b',a.name+(a.unit?'（'+a.unit+'）':''));el(v,'div',[(a.values||[]).join('、'),a.description,a.column&&a.column!==a.name?'列：'+a.column:''].filter(Boolean).join('；'),'muted')}));
+  if(fs.length)section(p,'来自文件',fs.length,q=>more(q,fs,12,(q,[f,c])=>item(q,'file',base(f),c?t('{0} 处引用',c):t('相关文件'),go('file',f),'flat')));
+  if(d.data)section(p,'数据表',d.data.length,q=>{for(const x of d.data){const v=el(q,'div',null,'note');el(v,'b',(x.table||t('表格'))+(x.rows?t('（{0} 行）',num(x.rows)):''));if(x.note)el(v,'div',x.note);el(v,'div',x.files.length>1?t('{0} 份文件',x.files.length):base(x.files[0]),'muted')}});
+  if(d.attributes)section(p,'属性',d.attributes.length,q=>more(q,d.attributes,12,(q,a)=>{const v=el(q,'div',null,'note');el(v,'b',a.name+(a.unit?t('（{0}）',a.unit):''));el(v,'div',[(a.values||[]).join(EN_?', ':'、'),a.description,a.column&&a.column!==a.name?t('列：{0}',a.column):''].filter(Boolean).join(EN_?'; ':'；'),'muted')}));
   if(d.evidence.length)section(p,'节点本身的依据',d.evidence.length,q=>more(q,d.evidence,4,quote));
+  nodeFixes(p,n);
 }
 function edgeView(p,d){
-  const e=E.get(d.id);el(p,'h2',N.get(e.s).name+' '+e.name+' '+N.get(e.t).name);if(d.category)el(p,'span',L.category[d.category],'tag');el(p,'span',L.status[e.status],'tag '+tone(e.status));
-  if(d.summary)el(p,'p',d.summary);if(d.join)el(p,'p','关联方式：'+d.join);h3(p,'两端');for(const i of[e.s,e.t])item(p,N.get(i).kind,N.get(i).name,null,go('node',i),'flat');
-  notes(p,d.notes);if(d.evidence.length){h3(p,'依据',d.evidence.length);more(p,d.evidence,6,quote)}
+  const e=E.get(d.id);el(p,'h2',N.get(e.s).name+' '+e.name+' '+N.get(e.t).name);if(d.category)el(p,'span',t(L.category[d.category]),'tag');el(p,'span',t(L.status[e.status]),'tag '+tone(e.status));
+  if(d.summary)el(p,'p',d.summary);if(d.join)el(p,'p',t('关联方式：{0}',d.join));h3(p,t('两端'));for(const i of[e.s,e.t])item(p,N.get(i).kind,N.get(i).name,null,go('node',i),'flat');
+  disputed(p,d.notes);notes(p,d.notes);if(d.evidence.length){h3(p,t('依据'),d.evidence.length);more(p,d.evidence,6,quote)}
 }
+/* Origins are stored as "kind；发布：…；适用：…"; the labels are translated here. */
+const applies=s=>s.split('；').map(x=>{const i=x.indexOf('：'),k=i>0&&i<4?x.slice(0,i):'';return ['发布','适用','时间'].includes(k)?t(k+'：')+x.slice(i+1):t(x)}).join(EN_?'; ':'；');
 function fileView(p,d){
-  const f=F.get(d.id);el(p,'h2',base(f.path));el(p,'span',L.source[f.role]||'文件','tag');if(!f.parsed)el(p,'span','未解析','tag bad');if(d.stale)el(p,'span','文件在建图后有变化','tag warn');
-  if(DATA.key&&d.version_group){const x=isFixed('current',f.path);if(x)fixLine(p,x);else{const a=el(p,'div',null,'acts');btn(a,'这一版才是现行版本',()=>record(a,'current',[f.path]),'src')}}
-  el(p,'p',f.path,'muted');if(d.issue)el(p,'p',d.issue);if(d.title)el(p,'p','正文标题：'+d.title);if(d.applies)el(p,'p',d.applies);if(d.summary)el(p,'p',d.summary);
-  const ns=[...(fn.get(f.path)||[])].sort((a,b)=>b[1]-a[1]);if(!ns.length)el(p,'p',f.parsed?'没有节点提到这份文件。它的原文仍可以搜索和阅读。':'这份文件没有读出内容，图谱里没有它的信息。','muted');
-  else section(p,'支撑的节点',ns.length,p=>more(p,ns,12,(q,[i,c])=>item(q,N.get(i).kind,N.get(i).name,c?c+' 处':'相关',go('node',i),'flat')));
-  if(d.segments.length)section(p,'原文段落',d.segments.length,p=>more(p,d.segments,15,(q,s)=>{const c=s.owners.reduce((a,o)=>a+o[1],0);item(q,'file',s.title||s.locator,c?'被引 '+c:'未引用',()=>openText(s.id,''),'flat')}),d.segments.length<=5);
+  const f=F.get(d.id);el(p,'h2',base(f.path));el(p,'span',t(L.source[f.role]||'文件'),'tag');if(!f.parsed)el(p,'span',t('未解析'),'tag bad');if(d.stale)el(p,'span',t('文件在建图后有变化'),'tag warn');
+  if(DATA.key&&d.version_group){const x=isFixed('current',f.path);if(x)fixLine(p,x);else{const a=el(p,'div',null,'acts');btn(a,t('这一版才是现行版本'),()=>record(a,'current',[f.path]),'src')}}
+  el(p,'p',f.path,'muted');if(d.issue)el(p,'p',d.issue);if(d.title)el(p,'p',t('正文标题：{0}',d.title));if(d.applies)el(p,'p',applies(d.applies));if(d.summary)el(p,'p',d.summary);
+  const ns=[...(fn.get(f.path)||[])].sort((a,b)=>b[1]-a[1]);if(!ns.length)el(p,'p',t(f.parsed?'没有节点提到这份文件。它的原文仍可以搜索和阅读。':'这份文件没有读出内容，图谱里没有它的信息。'),'muted');
+  else section(p,'支撑的节点',ns.length,p=>more(p,ns,12,(q,[i,c])=>item(q,N.get(i).kind,N.get(i).name,c?t('{0} 处',c):t('相关'),go('node',i),'flat')));
+  if(d.segments.length)section(p,'原文段落',d.segments.length,p=>more(p,d.segments,15,(q,s)=>{const c=s.owners.reduce((a,o)=>a+o[1],0);item(q,'file',s.title||s.locator,c?t('被引 {0}',c):t('未引用'),()=>openText(s.id,''),'flat')}),d.segments.length<=5);
 }
 const SEEN={list:'开场清单已列出',folder:'在相关文件夹里','':'开场没有列出'},TOOL={overview:'总览',search:'搜索',get_node:'查看节点',read:'读原文'};
 async function taskView(p,id){
-  const t=T.get(id);p.replaceChildren();bar(p);el(p,'h2','题 '+id);el(p,'span',t.set,'tag');el(p,'span',t.level,'tag');el(p,'div',t.text,'body');
+  const k=T.get(id);p.replaceChildren();bar(p);el(p,'h2',t('题 {0}',id));el(p,'span',k.set,'tag');el(p,'span',k.level,'tag');el(p,'div',k.text,'body');
   let d;try{d=await load('task',id)}catch(e){el(p,'p',e.message);return}if(G.sel?.id!==id)return;
   const runs=DATA.groups.map((_,g)=>d.runs.filter(r=>r.group===g)),avg=(a,f)=>a.length?a.reduce((s,r)=>s+f(r),0)/a.length:null,rate=r=>r.passed.filter(Boolean).length/r.passed.length;
-  const tb=el(p,'table',null,'sc'),hr=el(tb,'tr');for(const h of ['','通过率','各遍','总 token','用时'])el(hr,'th',h);
-  DATA.groups.forEach((g,i)=>{const r=el(tb,'tr'),a=runs[i];el(r,'td',g);el(el(r,'td'),'b',pct(avg(a,rate)));el(r,'td',a.map(x=>pct(rate(x))).join(' / ')||'未完成');el(r,'td',wan(avg(a,x=>x.tokens)));el(r,'td',a.length?Math.round(avg(a,x=>x.seconds)).toLocaleString()+' 秒':'—')});
-  section(p,'需要的文件',d.inputs.length,q=>more(q,d.inputs,12,(q,x)=>{if(x.path)item(q,'file',x.name,SEEN[x.seen],go('file',x.path),'flat').title=x.path;else el(q,'p',x.name+'（不在图谱里）','muted')}),true);
-  const ns=d.nodes.filter(i=>N.has(i));if(ns.length)section(p,'图谱推荐的节点',ns.length,q=>{for(const i of ns)item(q,N.get(i).kind,N.get(i).name,N.get(i).notes+' 条',go('node',i),'flat')});
+  const tb=el(p,'table',null,'sc'),hr=el(tb,'tr');for(const h of ['','通过率','各遍','总 token','用时'])el(hr,'th',h&&t(h));
+  DATA.groups.forEach((g,i)=>{const r=el(tb,'tr'),a=runs[i];el(r,'td',g);el(el(r,'td'),'b',pct(avg(a,rate)));el(r,'td',a.map(x=>pct(rate(x))).join(' / ')||t('未完成'));el(r,'td',wan(avg(a,x=>x.tokens)));el(r,'td',a.length?t('{0} 秒',num(Math.round(avg(a,x=>x.seconds)))):'—')});
+  section(p,'需要的文件',d.inputs.length,q=>more(q,d.inputs,12,(q,x)=>{if(x.path)item(q,'file',x.name,t(SEEN[x.seen]),go('file',x.path),'flat').title=x.path;else el(q,'p',t('{0}（不在图谱里）',x.name),'muted')}),true);
+  const ns=d.nodes.filter(i=>N.has(i));if(ns.length)section(p,'图谱推荐的节点',ns.length,q=>{for(const i of ns)item(q,N.get(i).kind,N.get(i).name,amount(N.get(i).notes),go('node',i),'flat')});
   section(p,'图谱给 agent 的开场信息',null,q=>el(q,'div',d.overview,'body'));
-  const st=runs.flat().filter(r=>r.steps.length);if(st.length)section(p,'agent 怎样查图谱',st.length+' 遍',q=>st.forEach((r,i)=>{el(q,'p','第 '+(i+1)+' 遍，查了 '+r.steps.length+' 次','muted');for(const [k,a] of r.steps){const v=el(q,'div',null,'note');el(v,'b',(TOOL[k]||k)+' ');v.append(a)}}));
+  const st=runs.flat().filter(r=>r.steps.length);if(st.length)section(p,'agent 怎样查图谱',t('{0} 遍',st.length),q=>st.forEach((r,i)=>{el(q,'p',t('第 {0} 遍，查了 {1} 次',i+1,r.steps.length),'muted');for(const [k,a] of r.steps){const v=el(q,'div',null,'note');el(v,'b',t(TOOL[k]||k)+' ');v.append(a)}}));
   if(d.outputs.length)section(p,'要交的成果',d.outputs.length,q=>{for(const o of d.outputs)el(q,'p',o)});
   section(p,'评分细则',d.rubrics.length,q=>d.rubrics.forEach((x,i)=>{const v=el(q,'div',null,'note');v.append((i+1)+'. '+x.text);const m=el(v,'div',null,'mk');
     DATA.groups.forEach((g,k)=>{if(!runs[k].length)return;const s=el(m,'span',g+' ');for(const r of runs[k])el(s,'i',r.passed[i]?'✓':'✗',r.passed[i]?'y':'x')});
-    const why=btn(v,'评分理由',()=>{const o=v.querySelector('.body');if(o)o.remove();else el(v,'div',DATA.groups.flatMap((g,k)=>runs[k].map((r,n)=>g+'，第 '+(n+1)+' 遍（'+(r.passed[i]?'通过':'未通过')+'）：'+(r.reasons[i]||'没有写理由'))).join('\n\n'),'body')},'src')}),true);
+    btn(v,t('评分理由'),()=>{const o=v.querySelector('.body');if(o)o.remove();else el(v,'div',DATA.groups.flatMap((g,k)=>runs[k].map((r,n)=>t(r.passed[i]?'{0}，第 {1} 遍（通过）：{2}':'{0}，第 {1} 遍（未通过）：{2}',g,n+1,r.reasons[i]||t('没有写理由')))).join('\n\n'),'body')},'src')}),true);
 }
 function domain(p,id){
-  const d=D.get(id)||{name:'未归类'},ns=[...N.values()].filter(n=>n.domain===id).sort((a,b)=>b.core-a.core||b.weight-a.weight),fs=[...F.values()].filter(f=>f.domain===id);
+  const d=D.get(id)||{name:t('未归类')},ns=[...N.values()].filter(n=>n.domain===id).sort((a,b)=>b.core-a.core||b.weight-a.weight),fs=[...F.values()].filter(f=>f.domain===id);
   p.replaceChildren();bar(p);el(p,'h2',d.name);if(d.summary)el(p,'p',d.summary);
-  section(p,'节点',ns.length,p=>more(p,ns,20,(q,n)=>item(q,n.kind,n.name,n.notes+' 条',go('node',n.id),'flat')));section(p,'文件',fs.length,p=>more(p,fs,20,(q,f)=>item(q,'file',base(f.path),stateOf(f),go('file',f.path),'flat')));
+  section(p,'节点',ns.length,p=>more(p,ns,20,(q,n)=>item(q,n.kind,n.name,amount(n.notes),go('node',n.id),'flat')));section(p,'文件',fs.length,p=>more(p,fs,20,(q,f)=>item(q,'file',base(f.path),t(stateOf(f)),go('file',f.path),'flat')));
 }
 function overview(p){
-  p.replaceChildren();if(live){el(p,'h2','给它一个任务');el(p,'p','图谱会挑出相关的节点和文件，右侧显示 agent 实际收到的内容。');for(const t of examples())btn(p,t,()=>select({type:'ask',id:t}),'try')}
-  el(p,'h2','本体与证据');el(p,'p','上层是业务里的事物和它们的关系，下层是工作区里的文件。上下两层同一位置是同一个业务域。');
+  p.replaceChildren();el(p,'h2',t('怎么看这张图'));el(p,'p',t('上层是业务里的事物和它们的关系，下层是它们的来源文件。上下两层同一位置是同一项业务。'));
   const s=el(p,'div',null,'stats'),total=Object.values(DATA.notes).reduce((a,b)=>a+b,0),cited=DATA.files.filter(f=>f.cited).length;
-  for(const [v,l] of [[N.size,'节点'],[E.size,'关系'],[total,'条知识'],[F.size,'文件'],[cited,'被引用文件'],[DATA.segments,'原文段落']]){const x=el(s,'div');el(x,'b',v.toLocaleString());el(x,'small',l)}
-  h3(p,'怎么看');const o=el(p,'ol');o.style.paddingLeft='20px';for(const t of ['点上层节点：查看它的规定、关系，以及连到下层的来源文件。','点下层文件：反过来看它支撑了哪些节点。','点引用的原句：打开原文段落，引句会高亮。','拖动平移，滚轮缩放。放大后会显示更多名称。'])el(o,'li',t);
-  if(T.size){h3(p,'题目和得分','按题平均');const t=el(p,'table',null,'sc'),h=el(t,'tr');for(const x of ['',...DATA.groups.map(g=>g+'通过率'),...DATA.groups.map(g=>g+' token')])el(h,'th',x);
-    for(const k of new Set([...T.values()].map(x=>x.set))){const a=[...T.values()].filter(x=>x.set===k&&x.score.every(v=>v!=null)),m=f=>a.reduce((s,x)=>s+f(x),0)/a.length,r=el(t,'tr');if(!a.length)continue;el(r,'td',k+'（'+a.length+' 题）');DATA.groups.forEach((_,i)=>el(r,'td',(m(x=>x.score[i])*100).toFixed(1)+'%'));DATA.groups.forEach((_,i)=>el(r,'td',wan(m(x=>x.tokens[i]))))}
+  for(const [v,l] of [[N.size,'节点'],[E.size,'关系'],[total,'知识'],[F.size,'文件'],[cited,'被引用文件'],[DATA.segments,'原文段落']]){const x=el(s,'div');el(x,'b',num(v));el(x,'small',t(l))}
+  const o=el(p,'ol');o.style.paddingLeft='20px';for(const x of ['点上层节点：查看它的规定、关系，以及连到下层的来源文件。','点下层文件：反过来看它支撑了哪些节点。','点引用的原句：打开原文段落，引句会高亮。','拖动平移，滚轮缩放。放大后会显示更多名称。'])el(o,'li',t(x));
+  if(T.size){h3(p,t('题目和得分'),t('按题平均'));const tb=el(p,'table',null,'sc'),h=el(tb,'tr');for(const x of ['',...DATA.groups.map(g=>g+' '+t('通过率')),...DATA.groups.map(g=>g+' token')])el(h,'th',x);
+    for(const k of new Set([...T.values()].map(x=>x.set))){const a=[...T.values()].filter(x=>x.set===k&&x.score.every(v=>v!=null)),m=f=>a.reduce((s,x)=>s+f(x),0)/a.length,r=el(tb,'tr');if(!a.length)continue;el(r,'td',t('{0}（{1} 题）',k,a.length));DATA.groups.forEach((_,i)=>el(r,'td',(m(x=>x.score[i])*100).toFixed(1)+'%'));DATA.groups.forEach((_,i)=>el(r,'td',wan(m(x=>x.tokens[i]))))}
     if(DATA.tasksNote)el(p,'p',DATA.tasksNote,'muted');
-    btn(p,'查看全部题目',()=>{tab='tasks';rail()},'btn')}
-  h3(p,'知识类型');for(const k in NOTE)if(DATA.notes[k])el(p,'span',NOTE[k]+' '+DATA.notes[k].toLocaleString(),'tag');
+    btn(p,t('查看全部题目'),()=>{tab='tasks';rail()},'btn')}
   const st=[['被引用',DATA.files.filter(f=>f.cited).length,'有原句支撑图谱里的知识'],['只关联',DATA.files.filter(f=>!f.cited&&f.linked).length,'节点指向它，例如成套记录和数据表'],['未提到',DATA.files.filter(f=>!f.cited&&!f.linked&&f.parsed).length,'能搜到原文，但没有节点指向它'],['未读出',DATA.files.filter(f=>!f.cited&&!f.linked&&!f.parsed).length,'加密、损坏或没有文字']];
-  h3(p,'文件的覆盖情况');const tb=el(p,'dl',null,'cov');for(const [k,v,w] of st)if(v){el(tb,'dt',k+' '+v);el(tb,'dd',w)}
-  h3(p,'知识最多的节点');for(const n of [...N.values()].sort((a,b)=>b.notes-a.notes).slice(0,8))item(p,n.kind,n.name,n.notes+' 条',go('node',n.id),'flat');
-  h3(p,'支撑节点最多的文件');for(const [f,ns] of [...fn].sort((a,b)=>b[1].length-a[1].length).slice(0,6))item(p,'file',base(f),ns.length+' 个',go('file',f),'flat');
+  h3(p,t('文件的覆盖情况'));const tb=el(p,'dl',null,'cov');for(const [k,v,w] of st)if(v){el(tb,'dt',t(k)+' '+v);el(tb,'dd',t(w))}
+  h3(p,t('知识最多的节点'));for(const n of [...N.values()].sort((a,b)=>b.notes-a.notes).slice(0,8))item(p,n.kind,n.name,amount(n.notes),go('node',n.id),'flat');
+  h3(p,t('支撑节点最多的文件'));for(const [f,ns] of [...fn].sort((a,b)=>b[1].length-a[1].length).slice(0,6))item(p,'file',base(f),t('{0} 个',ns.length),go('file',f),'flat');
 }
-/* ---------- ask: what an agent receives for a task ---------- */
-const live=!DATA.items,asks=new Map();
-async function askView(p,q){
-  $('#task').value=q;p.replaceChildren();bar(p);el(p,'h2','agent 会收到什么');el(p,'div',q,'body');
-  if(!asks.has(q)){const w=el(p,'p','正在匹配…','muted');try{asks.set(q,await load('ask',q))}catch(e){w.textContent=e.message||'读取失败，服务可能已停止';return}if(G.sel?.id!==q)return;w.remove();redraw()}
-  const d=asks.get(q),st=el(p,'div',null,'stats');for(const [v,l] of [[d.nodes.length,'节点'],[d.files.length,'文件'],[d.tokens,'token']]){const x=el(st,'div');el(x,'b',v.toLocaleString());el(x,'small',l)}
-  if(d.nodes.length)section(p,'命中的节点',d.nodes.length,b=>{for(const i of d.nodes)item(b,N.get(i).kind,N.get(i).name,N.get(i).notes+' 条',go('node',i),'flat')},true);
+
+/* ---------- first page: a question, and what still has to be decided ---------- */
+function askFor(q){Q=q;G.sel=null;show('home',true)}
+function tryBox(p){
+  const f=el(p,'form',null,'ask'),i=el(f,'input');i.type='text';i.autocomplete='off';i.value=Q;i.placeholder=t('例如：一个问题，或整段任务描述');i.setAttribute('aria-label',t('试查：看看 agent 会收到什么'));el(f,'button',t('试查'),'btn');
+  f.onsubmit=e=>{e.preventDefault();const v=i.value.trim();if(v)askFor(v)};
+  if(DATA.examples.length){const b=el(p,'div',null,'tries');for(const x of DATA.examples)if(x!==Q)btn(b,x,()=>askFor(x))}
+}
+function home(p){
+  if(Q){const top=el(p,'div',null,'hero');btn(top,'← '+t('首页'),()=>{Q='';show('home')},'src');h3(top,t('试查：看看 agent 会收到什么'));tryBox(top);return answer(p,Q)}
+  const h=el(p,'div',null,'hero');el(h,'h2',DATA.workspace.name);if(DATA.workspace.summary)el(h,'p',DATA.workspace.summary);
+  const open=DATA.disputes.filter(d=>!decided(d)).sort((a,b)=>(b.kind==='conflict')-(a.kind==='conflict'));
+  if(open.length){const s=h3(p,t('文件里说法不一的地方'),t('{0} 处待处理',open.length));btn(s,t('逐条处理')+' →',()=>show('conflicts'),'src');
+    el(p,'p',t('不处理也不影响使用：agent 会看到各种说法和暂按哪一种。选定之后，就只给出这一条。'),'muted');
+    const say=(b,d,n)=>{const v=el(b,'span');if(d.default===n)el(v,'em',t('暂按这条'));v.append([...new Set(d.sides[n].notes.map(x=>x.text))].join(' '))};
+    for(const d of open.slice(0,3)){const b=btn(p,null,()=>openDispute(d.id),'pair');el(b,'small',d.topic);say(b,d,0);el(b,'i',t(d.kind==='conflict'?'对不上':'有出入'));say(b,d,1)}}
+  h3(p,t('试查：看看 agent 会收到什么'));el(p,'p',t('输入 agent 可能会查的问题或任务，在本机查图谱，不调用模型。用来检查图谱有没有给对内容。'),'muted');tryBox(p);
+  if(D.size){const s=h3(p,t('按业务浏览'));btn(s,t('打开地图')+' →',()=>show('map'),'src');const g=el(p,'div',null,'areas'),nn=new Map(),ff=new Map();for(const n of N.values())nn.set(n.domain,(nn.get(n.domain)||0)+1);for(const x of F.values())ff.set(x.domain,(ff.get(x.domain)||0)+1);
+    for(const d of [...D.values()].sort((a,b)=>(nn.get(b.id)||0)-(nn.get(a.id)||0))){if(!nn.get(d.id)&&!ff.get(d.id))continue;const b=btn(g,null,go('domain',d.id),'area');el(b,'b',d.name);el(b,'p',d.summary);el(b,'small',t('{0} 个节点 · {1} 份文件',nn.get(d.id)||0,ff.get(d.id)||0))}}
+}
+const COMMON=new Set('what when which who whom whose where how many much long does did has have had can could should would must may the and for from with within into are was were is be been being our your their its this that these those need needs get got per any all'.split(' '));
+let words=null;
+function cut(x){const o=new Set(),s=x.normalize('NFKC').toLowerCase().replace(/(\d),(?=\d)/g,'$1');for(const w of s.match(/[a-z]{3,}|\d+(?:\.\d+)?/g)||[])if(!COMMON.has(w))o.add(w.replace(/(?<=..)s$/,'').slice(0,6));for(const w of s.match(/[\u4e00-\u9fff]+/g)||[])for(let i=0;i<w.length-1;i++)o.add(w.slice(i,i+2));return o}
+/* Without a server, statements are found by the words they share with the question. */
+function guess(q){
+  if(!words){words={df:new Map(),all:[]};for(const [owner,d] of Object.entries(DATA.items))for(const n of d.notes||[]){const has=cut([n.text,n.condition||'',N.get(owner)?.name||''].join(' '));has.forEach(w=>words.df.set(w,(words.df.get(w)||0)+1));words.all.push({n:{...n,owner},has})}}
+  const ask=[...cut(q)].filter(w=>words.df.has(w)),worth=w=>Math.log(1+words.all.length/words.df.get(w)),sum=ask.reduce((a,w)=>a+worth(w),0),got=[];
+  for(const {n,has} of words.all){const hit=ask.filter(w=>has.has(w)),share=hit.reduce((a,w)=>a+worth(w),0)/(sum||1);if(share>=.3)got.push([share,n])}
+  got.sort((a,b)=>b[0]-a[0]);const seen=new Set(),best=got.map(x=>x[1]).filter(n=>!seen.has(n.text)&&seen.add(n.text)).slice(0,8);
+  return {leads:best.slice(0,3),files:[...new Set(best.flatMap(n=>n.evidence.map(r=>r.file)))],nodes:[...new Set(best.map(n=>n.owner))].filter(i=>N.has(i)),text:''};
+}
+async function answer(p,q){
+  const box=el(p,'div');
+  if(!asks.has(q)){const w=el(box,'p',t('正在匹配…'),'muted');try{asks.set(q,live?await load('ask',q):guess(q))}catch(e){w.textContent=e.message||t('读取失败，服务可能已停止');return}if(Q!==q||V!=='home')return;w.remove()}
+  const d=asks.get(q);
+  if(d.text){const s=h3(box,t('agent 会收到'),d.tool+' · '+t('{0} token',num(d.tokens)));btn(s,t('在地图上看')+' →',onMap({type:'ask',id:q}),'src');
+    el(box,'div',d.text,'body');const c=btn(box,t('复制'),async()=>{try{await navigator.clipboard.writeText(d.text);c.textContent=t('已复制')}catch{c.textContent=t('复制失败，请手动选择')}},'btn')}
+  else el(box,'p',t('离线网页只按字词匹配，点上面的示例可以看到 agent 实际收到的内容。'),'muted');
+  if(d.leads.length){h3(box,t('核对出处'));for(const n of d.leads){const v=el(box,'div',null,'found'),s=el(v,'div',null,'say');if(n.disputes)btn(s,t(n.status==='disputed'?'说法不一':'可能有出入'),()=>openDispute(n.disputes[0]),'tag bad');else if(n.status!=='verified')el(s,'span',t(L.status[n.status]),'tag warn');s.append(n.text);facts(v,n);n.evidence.slice(0,1).forEach(r=>quote(v,r,n.text));
+      const o=N.get(n.owner);if(o)btn(el(v,'div',null,'acts'),t('属于“{0}”',o.name),go('node',o.id),'src')}}
+  else el(box,'p',t('没有直接对应的说法，可以从下面的文件看起。'),'muted');
+  if(d.files.length){h3(box,t('建议看的文件'),d.files.length);more(box,d.files,6,(b,f)=>item(b,'file',base(f),(f.includes('/')?f.slice(0,f.lastIndexOf('/')):''),go('file',f),'flat').title=f)}
+  if(d.nodes.length){h3(box,t('相关的业务内容'),d.nodes.length);for(const i of d.nodes)item(box,N.get(i).kind,N.get(i).name,amount(N.get(i).notes),go('node',i),'flat')}
+}
+function askSide(p,q){
+  const d=asks.get(q);p.replaceChildren();bar(p);el(p,'div',q,'body');if(!d)return;btn(p,'← '+t('回到结果'),()=>askFor(q),'btn');
+  if(d.nodes.length)section(p,'相关的业务内容',d.nodes.length,b=>{for(const i of d.nodes)item(b,N.get(i).kind,N.get(i).name,amount(N.get(i).notes),go('node',i),'flat')},true);
   if(d.files.length)section(p,'建议看的文件',d.files.length,b=>more(b,d.files,8,(b,f)=>item(b,'file',base(f),null,go('file',f),'flat').title=f),true);
-  section(p,'agent 收到的原文',d.tokens+' token',b=>{const c=btn(b,'复制',async()=>{try{await navigator.clipboard.writeText(d.text);c.textContent='已复制'}catch{c.textContent='复制失败，请手动选择'}},'btn');el(b,'div',d.text,'body')},true);
 }
-$('#ask').hidden=!live;$('#ask').onsubmit=e=>{e.preventDefault();const v=$('#task').value.trim();if(v){$('#task').blur();select({type:'ask',id:v})}};
-/* Example tasks made from the most important processes and metrics. */
-function examples(){
-  const top=(k,n)=>[...N.values()].filter(x=>x.kind===k).sort((a,b)=>b.weight-a.weight).slice(0,n);
-  return [...top('process',2).map(n=>'办理'+n.name+'要走哪些步骤，由谁批准'),...top('metric',1).map(n=>n.name+'怎么计算，数据在哪里')];
+
+/* ---------- conflicts: a person decides which side holds ---------- */
+let kindNow='conflict',atNow='';
+const plain=x=>x.normalize('NFKC').toLowerCase().replace(/\s/g,'');
+function decided(d){return fixed.find(x=>x.dispute===d.id)}
+function openDispute(id){const d=X.get(id);if(!d)return;kindNow=d.kind;atNow=id;show('conflicts',true)}
+function conflicts(p){
+  const h=el(p,'div',null,'hero small');el(h,'h2',t('说法不一的地方'));
+  el(h,'p',t(DATA.key?'不处理也不影响使用：agent 会看到各种说法和暂按哪一种。选定以哪条为准，下次建图后就只给出这一条；几条都对就点“都成立”。':'agent 会看到各种说法和暂按哪一种。用 deepontology ui 在本机打开自己的图谱，可以在这里选定以哪条为准。'));
+  const bar=el(p,'div',null,'seg'),box=el(p,'div');bar.style.margin='0 0 16px';
+  const paint=()=>{
+    bar.replaceChildren();const done=DATA.disputes.filter(decided),lists={conflict:DATA.disputes.filter(d=>d.kind==='conflict'),unclear:DATA.disputes.filter(d=>d.kind==='unclear'),done};
+    for(const [k,name] of [['conflict','互相矛盾'],['unclear','可能有出入'],['done','已选定']]){if(!lists[k].length)continue;const b=btn(bar,t(name),()=>{kindNow=k;atNow='';paint()});el(b,'small',lists[k].length);b.setAttribute('aria-pressed',kindNow===k)}
+    if(!lists[kindNow].length)kindNow=Object.keys(lists).find(k=>lists[k].length)||'conflict';
+    box.replaceChildren();const l=[...lists[kindNow]].sort((a,b)=>(b.id===atNow)-(a.id===atNow));if(kindNow==='unclear')el(box,'p',t('这些说法数字或做法不同，但文件里没有写明原因，可能只是适用情形不同。'),'muted');
+    more(box,l,12,card);if(DATA.uncompared)el(box,'p',t('还有 {0} 组相近的说法没有比较。用 deepontology config set limits.conflicts 提高上限后重新建图。',num(DATA.uncompared)),'muted')};
+  paint();
+}
+function card(p,d,at){
+  const c=el(null,'article',null,'card'+(d.id===atNow?' at':''));at?at.replaceWith(c):p.append(c);const x=decided(d);
+  const top=el(c,'div',null,'top');el(top,'b',d.topic);if(d.kind==='conflict')el(top,'span',t('互相矛盾'),'tag bad');else el(top,'span',t('可能有出入'),'tag warn');
+  if(d.text)el(c,'p',d.text);const g=el(c,'div',null,'sides'),again=()=>{card(p,d,c);tabs()};
+  const hold=x?.kind==='prefer'?new Set(x.args.slice(0,x.args.indexOf('')).map(plain)):null;
+  const change=(action,kind,args)=>{c.querySelectorAll('button').forEach(b=>b.disabled=true);post(action,kind,args).then(again,e=>{again();el(document.querySelector('.card.at')||p,'p',e.message,'tag bad')})};
+  if(!x&&d.default==null)el(c,'p',t('没有默认：{0}。agent 会看到全部说法。',d.why),'muted');
+  for(const [n,s] of d.sides.entries()){
+    const yes=hold&&s.notes.some(n=>hold.has(plain(n.text))),o=el(g,'div',null,'one'+(hold?yes?' yes':' no':x?' yes':d.default===n?' now':''));
+    if(!x&&d.default===n)el(o,'div',t('agent 暂按这条：{0}。',d.why),'nowtag');
+    for(const n of s.notes){const v=el(o,'div',null,'say');v.append(n.text);facts(v,n);n.quotes.slice(0,1).forEach(r=>quote(v,r,n.text))}
+    const w=el(o,'div',null,'from');for(const f of s.files.slice(0,3)){el(w,'b',f.title?t('《{0}》',f.title.replace(/^《|》$/g,'')):base(f.path));if(f.applies)el(w,'div',applies(f.applies));btn(w,f.path,go('file',f.path),'src')}
+    if(DATA.key&&!x)btn(o,t('以这条为准'),()=>change('fix','prefer',[d.id,s.notes[0].id]),'btn');
+  }
+  const f=el(c,'div',null,'foot');
+  if(x)fixLine(f,x,t(x.kind==='both'?'几条都保留，不再提示':'已选定'),()=>change('undo',x.kind,x.args));
+  else if(DATA.key)btn(f,t('都成立'),()=>change('fix','both',[d.id]),'src');
+  for(const i of new Set(d.sides.flatMap(s=>s.notes.map(n=>n.owner))))if(N.has(i))btn(f,t('查看“{0}”',N.get(i).name),go('node',i),'src');
 }
 
 /* ---------- corrections: recorded here, applied by the next build ---------- */
-let fixed=[];
+let fixed=DATA.fixes||[];
 const isFixed=(kind,...args)=>fixed.find(x=>x.kind===kind&&x.args.every((a,i)=>i>=args.length||a===args[i]));
 async function post(action,kind,args){
-  let r,d;try{r=await fetch('/'+action,{method:'POST',headers:{'X-Key':DATA.key,'Content-Type':'application/json'},body:JSON.stringify({kind,args})});d=await r.json()}catch{throw Error('没有保存，服务可能已停止')}
+  let r,d;try{r=await fetch('/'+action,{method:'POST',headers:{'X-Key':DATA.key,'X-Lang':EN_?'en':'zh','Content-Type':'application/json'},body:JSON.stringify({kind,args})});d=await r.json()}catch{throw Error(t('没有保存，服务可能已停止'))}
   if(!r.ok)throw Error(d.error);fixed=d;badge();
 }
-function badge(){const b=$('#fixes'),n=fixed.filter(x=>x.pending).length;b.hidden=!fixed.length;b.textContent=n?n+' 条修正待生效':fixed.length+' 条修正'}
+function badge(){const b=$('#fixes'),n=fixed.filter(x=>x.pending).length;b.hidden=!fixed.length;b.textContent=n?t('{0} 条修正待生效',n):t('{0} 条修正',fixed.length)}
 function record(p,kind,args,action='fix'){
   const lock=on=>p.querySelectorAll('button').forEach(b=>b.disabled=on);lock(true);
   return post(action,kind,args).then(()=>side(),e=>{lock(false);p.querySelector('.err')?.remove();el(p,'p',e.message,'err tag bad')});
 }
-function fixLine(p,x,text=x.text){const b=el(p,'div',null,'fix');el(b,'span',text+(x.pending?'（下次建图生效）':''));return btn(b,'撤销',()=>record(b,x.kind,x.args,'undo'),'src')}
+function fixText(x){
+  const a=x.args,cut=s=>s.length>60?s.slice(0,59)+'…':s,j=l=>l.map(cut).join(EN_?'; ':'；');
+  if(x.kind==='prefer'){const i=a.indexOf('');return t('以这条为准：{0}（不采用：{1}）',j(a.slice(0,i)),j(a.slice(i+1)))}
+  return x.kind==='both'?t('都成立：{0}',j(a)):t({merge:'合并：“{1}”并入“{0}”',separate:'分开：“{0}”和“{1}”是两回事',rename:'改名：“{0}”改为“{1}”',drop:'删除节点：{0}',wrong:'条目有误：{0}',current:'现行版本：{0}'}[x.kind],...a);
+}
+function fixLine(p,x,text=fixText(x),undo){const b=el(p,'div',null,'fix');el(b,'span',text+(x.pending?t('（下次建图生效）'):''));return btn(b,t('撤销'),undo||(()=>record(b,x.kind,x.args,'undo')),'src')}
 function editor(p,label,names,save){
   p.querySelector('.edit')?.remove();const f=el(p,'form',null,'edit'),i=el(f,'input');i.placeholder=label;i.setAttribute('aria-label',label);
   if(names){const l=el(f,'datalist');l.id='names';for(const n of names)el(l,'option').value=n;i.setAttribute('list','names')}
-  el(f,'button','保存','btn main');btn(f,'取消',()=>f.remove(),'btn');f.onsubmit=e=>{e.preventDefault();if(i.value.trim())save(f,i.value.trim())};i.focus();
+  el(f,'button',t('保存'),'btn main');btn(f,t('取消'),()=>f.remove(),'btn');f.onsubmit=e=>{e.preventDefault();if(i.value.trim())save(f,i.value.trim())};i.focus();
 }
 function nodeFixes(p,n){
-  if(!DATA.key)return;for(const x of fixed)if(x.kind!=='wrong'&&x.kind!=='current'&&x.args.includes(n.name))fixLine(p,x);
-  const box=el(p,'div'),a=el(box,'div',null,'acts');
-  btn(a,'改名',()=>editor(box,'新名称',null,(f,v)=>record(f,'rename',[n.id,v])),'src');
-  btn(a,'并入另一个节点',()=>editor(box,'要并入的节点',[...N.values()].filter(x=>x!==n).map(x=>x.name),(f,v)=>record(f,'merge',[v,n.id])),'src');
-  btn(a,'不该有这个节点',()=>record(box,'drop',[n.id]),'src');
+  if(!DATA.key)return;for(const x of fixed)if(['merge','separate','rename','drop'].includes(x.kind)&&x.args.includes(n.name))fixLine(p,x);
+  const box=el(p,'div'),a=el(box,'div',null,'acts');a.style.marginTop='22px';el(a,'span',t('修正这个节点：'),'muted');
+  btn(a,t('改名'),()=>editor(box,t('新名称'),null,(f,v)=>record(f,'rename',[n.id,v])),'src');
+  btn(a,t('并入另一个节点'),()=>editor(box,t('要并入的节点'),[...N.values()].filter(x=>x!==n).map(x=>x.name),(f,v)=>record(f,'merge',[v,n.id])),'src');
+  btn(a,t('不该有这个节点'),()=>record(box,'drop',[n.id]),'src');
 }
 $('#fixes').onclick=()=>{
-  const d=$('#dlg');d.replaceChildren();const h=el(d,'div',null,'dh'),t=el(h,'div');el(t,'b','修正');t.append('在工作区里运行 ');el(t,'code','deepontology build');t.append(' 后生效，只重做受影响的部分。');btn(h,'关闭',()=>d.close(),'btn');
-  const b=el(d,'div');b.style.padding='8px 18px 18px';for(const x of fixed)fixLine(b,x).onclick=()=>post('undo',x.kind,x.args).then(()=>{d.close();side();if(fixed.length)$('#fixes').click()},e=>el(b,'p',e.message,'tag bad'));if(!d.open)d.showModal();
+  const d=$('#dlg');d.replaceChildren();const h=el(d,'div',null,'dh'),x=el(h,'div');el(x,'b',t('修正'));el(x,'code','deepontology build');x.append(' '+t('在工作区里运行后生效，只重做受影响的部分。'));btn(h,t('关闭'),()=>d.close(),'btn');
+  const b=el(d,'div');b.style.padding='8px 18px 18px';for(const x of fixed)fixLine(b,x).onclick=()=>post('undo',x.kind,x.args).then(()=>{d.close();tabs();page();side();if(fixed.length)$('#fixes').click()},e=>el(b,'p',e.message,'tag bad'));if(!d.open)d.showModal();
 };
-if(DATA.key)load('fixes','').then(x=>{fixed=x;badge();if(G.sel)side()},()=>{});
 
 /* Find a quote although line breaks and spaces differ. */
 function locate(text,q){const m=[];let s='';for(let i=0;i<text.length;i++)if(!/\s/.test(text[i])){s+=text[i];m.push(i)}const k=q.replace(/\s/g,''),i=k?s.indexOf(k):-1;return i<0?null:[m[i],m[i+k.length-1]+1]}
 async function openText(id,q){
-  const d=$('#dlg');d.replaceChildren();if(!d.open)d.showModal();let t;try{t=await load('segment',id)}catch(e){el(d,'p',e.message);return}
-  const h=el(d,'div',null,'dh'),b=el(h,'div');el(b,'b',base(t.file));el(b,'small',[...t.heading,t.title].filter((x,i,a)=>x&&a.indexOf(x)===i).join(' / ')+' · '+t.locator);btn(h,'在图上查看文件',()=>{d.close();select({type:'file',id:t.file})},'btn');btn(h,'关闭',()=>d.close(),'btn').focus();
-  const pre=el(d,'pre'),r=q&&locate(t.text,q);if(!r){if(q)el(b,'small',' 引句没有在这一段中定位到');pre.textContent=t.text||t.error||'这一段没有文字';d.scrollTop=0;return}
-  pre.append(t.text.slice(0,r[0]));const m=el(pre,'mark',t.text.slice(...r));pre.append(t.text.slice(r[1]));m.scrollIntoView({block:'center'});
+  const d=$('#dlg');d.replaceChildren();if(!d.open)d.showModal();let x;try{x=await load('segment',id)}catch(e){el(d,'p',e.message);return}
+  const h=el(d,'div',null,'dh'),b=el(h,'div');el(b,'b',base(x.file));el(b,'small',[...x.heading,x.title].filter((x,i,a)=>x&&a.indexOf(x)===i).join(' / ')+' · '+x.locator);btn(h,t('查看这份文件'),()=>{d.close();select({type:'file',id:x.file})},'btn');btn(h,t('关闭'),()=>d.close(),'btn').focus();
+  const pre=el(d,'pre'),r=q&&locate(x.text,q);if(!r){if(q)el(b,'small',' '+t('引句没有在这一段中定位到'));pre.textContent=x.text||x.error||t('这一段没有文字');d.scrollTop=0;return}
+  pre.append(x.text.slice(0,r[0]));const m=el(pre,'mark',x.text.slice(...r));pre.append(x.text.slice(r[1]));m.scrollIntoView({block:'center'});
 }
 $('#dlg').onclick=e=>{if(e.target===e.currentTarget)e.currentTarget.close()};
 
-/* ---------- rail, search, controls ---------- */
+/* ---------- list, search, controls ---------- */
 let tab='nodes',openNow=new Map();
-const sorted=(a,b)=>a.localeCompare(b,'zh',{numeric:true});
+const sorted=(a,b)=>a.localeCompare(b,EN_?'en':'zh',{numeric:true});
 function rail(){
-  const p=$('#rail');p.replaceChildren();openNow=new Map();const s=el(p,'div',null,'seg');for(const [k,t] of [['nodes','本体'],['files','文件'],...(T.size?[['tasks','题目']]:[])]){const b=btn(s,t,()=>{tab=k;rail();reveal()});b.setAttribute('aria-pressed',tab===k)}
+  const p=$('#rail');p.replaceChildren();openNow=new Map();const s=el(p,'div',null,'seg');for(const [k,x] of [['nodes','业务知识'],['files','文件'],...(T.size?[['tasks','题目']]:[])]){const b=btn(s,t(x),()=>{tab=k;rail();reveal()});b.setAttribute('aria-pressed',tab===k)}
   const group=(box,key,name,n,fill)=>{const d=el(box,'details'),h=el(d,'summary');el(h,'span',name).title=name;el(h,'small',n);const run=()=>{if(d.childNodes.length===1)fill(d);mark()};d.ontoggle=()=>{if(d.open)run()};openNow.set(key,()=>{d.open=true;run()});return d};
   if(tab==='tasks')return taskList(p);
   if(tab==='nodes')for(const id of tiles.keys()){const ns=[...N.values()].filter(n=>n.domain===id&&(n.core||G.scope==='all')).sort((a,b)=>b.weight-a.weight);if(!ns.length)continue;
-    group(p,id,D.get(id)?.name||'未归类',ns.length,d=>{btn(d,'在图上突出这个业务域',go('domain',id),'it muted');more(d,ns,60,(q,n)=>{item(q,n.kind,n.name,null,go('node',n.id)).dataset.id=n.id})})}
+    group(p,id,D.get(id)?.name||t('未归类'),ns.length,d=>{btn(d,t('在图上突出这个业务域'),go('domain',id),'it muted');more(d,ns,60,(q,n)=>{item(q,n.kind,n.name,null,go('node',n.id)).dataset.id=n.id})})}
   else{const tree=(box,list,depth)=>{const dirs=new Map(),own=[];for(const f of list){const a=f.path.split('/');a.length-1>depth?push(dirs,a[depth],f):own.push(f)}
       for(const [k,v] of [...dirs].sort((a,b)=>sorted(a[0],b[0])))group(box,v[0].path.split('/').slice(0,depth+1).join('/'),k,v.length,d=>tree(d,v,depth+1));
-      for(const f of own.sort((a,b)=>sorted(a.path,b.path))){const b=item(box,'file',base(f.path),stateOf(f),go('file',f.path),depth?'file':'');b.dataset.id=f.path}};tree(p,[...F.values()],0)}
+      for(const f of own.sort((a,b)=>sorted(a.path,b.path))){const b=item(box,'file',base(f.path),t(stateOf(f)),go('file',f.path),depth?'file':'');b.dataset.id=f.path}};tree(p,[...F.values()],0)}
 }
 let find='',byGap=false;
 function taskList(p){
-  const i=el(p,'input',null,'filter'),b=el(p,'div',null,'seg'),box=el(p,'div');i.type='search';i.placeholder='按题号或题面筛选';i.setAttribute('aria-label',i.placeholder);i.value=find;b.style.margin='8px 0';
-  const paint=()=>{b.replaceChildren();for(const [v,t] of [[false,'按题号'],[true,'按得分差']])btn(b,t,()=>{byGap=v;paint()}).setAttribute('aria-pressed',byGap===v);
-    box.replaceChildren();const ws=find.split(/\s+/).map(norm).filter(Boolean),gap=t=>t.score[0]==null||t.score[1]==null?0:t.score[1]-t.score[0];
-    for(const k of new Set([...T.values()].map(t=>t.set))){const l=[...T.values()].filter(t=>t.set===k&&ws.every(w=>norm(t.id+' '+t.text).includes(w))).sort((x,y)=>byGap&&gap(y)-gap(x)||x.id-y.id);if(!l.length)continue;
-      const d=el(box,'details'),h=el(d,'summary');d.open=true;el(h,'span',k);el(h,'small',l.length+' 题 · '+DATA.groups.join(' → '));
-      for(const t of l){const q=btn(d,null,go('task',t.id),'it flat task');el(q,'span',t.id+'  '+t.text).title=t.text;el(q,'small',pct(t.score[0])+' → '+pct(t.score[1]),gap(t)>.005?'up':gap(t)<-.005?'down':'');q.dataset.id=t.id}}
+  const i=el(p,'input',null,'filter'),b=el(p,'div',null,'seg'),box=el(p,'div');i.type='search';i.placeholder=t('按题号或题面筛选');i.setAttribute('aria-label',i.placeholder);i.value=find;b.style.margin='8px 0';
+  const paint=()=>{b.replaceChildren();for(const [v,x] of [[false,'按题号'],[true,'按得分差']])btn(b,t(x),()=>{byGap=v;paint()}).setAttribute('aria-pressed',byGap===v);
+    box.replaceChildren();const ws=find.split(/\s+/).map(norm).filter(Boolean),gap=x=>x.score[0]==null||x.score[1]==null?0:x.score[1]-x.score[0];
+    for(const k of new Set([...T.values()].map(x=>x.set))){const l=[...T.values()].filter(x=>x.set===k&&ws.every(w=>norm(x.id+' '+x.text).includes(w))).sort((x,y)=>byGap&&gap(y)-gap(x)||x.id-y.id);if(!l.length)continue;
+      const d=el(box,'details'),h=el(d,'summary');d.open=true;el(h,'span',k);el(h,'small',t('{0} 题',l.length)+' · '+DATA.groups.join(' → '));
+      for(const x of l){const q=btn(d,null,go('task',x.id),'it flat task');el(q,'span',x.id+'  '+x.text).title=x.text;el(q,'small',pct(x.score[0])+' → '+pct(x.score[1]),gap(x)>.005?'up':gap(x)<-.005?'down':'');q.dataset.id=x.id}}
     mark()};
   i.oninput=()=>{find=i.value.trim();paint()};paint();
 }
@@ -529,36 +730,49 @@ function reveal(){
   if(s.type==='node')openNow.get(N.get(s.id).domain)?.();else{const a=s.id.split('/');for(let i=1;i<a.length;i++)openNow.get(a.slice(0,i).join('/'))?.()}
   mark();$('#rail .it.on')?.scrollIntoView({block:'nearest'});
 }
-const norm=s=>s.normalize('NFKC').toLowerCase().replace(/\s/g,'');let asked=0;
+const norm=plain;let asked=0;
 async function search(){
-  const v=$('#q').value.trim(),box=$('#hits'),id=++asked;box.hidden=!v;if(!v)return;const ws=v.split(/\s+/).map(norm),hit=t=>ws.every(w=>t.includes(w)),close=f=>()=>{box.hidden=true;f()};box.replaceChildren();
+  const v=$('#q').value.trim(),box=$('#hits'),id=++asked;box.hidden=!v;if(!v)return;const ws=v.split(/\s+/).map(norm),hit=x=>ws.every(w=>x.includes(w)),close=f=>()=>{box.hidden=true;f()};box.replaceChildren();
   const ns=[...N.values()].filter(n=>hit(norm([n.name,...n.aliases].join('|')))).sort((a,b)=>b.weight-a.weight).slice(0,12),fs=[...F.values()].filter(f=>hit(norm(f.path))).slice(0,8);
-  for(const n of ns)item(box,n.kind,n.name,L.kind[n.kind],close(go('node',n.id)),'flat');for(const f of fs)item(box,'file',base(f.path),'文件',close(go('file',f.path)),'flat');
+  for(const n of ns)item(box,n.kind,n.name,t(L.kind[n.kind]),close(go('node',n.id)),'flat');for(const f of fs)item(box,'file',base(f.path),t('文件'),close(go('file',f.path)),'flat');
   await new Promise(r=>setTimeout(r,DATA.items?0:180));if(id!==asked)return;let hs=[];
-  if(DATA.items){for(const [k,d] of Object.entries(DATA.items)){for(const n of d.notes||[])if(hs.length<40&&hit(norm([n.text,n.condition,n.value].join(' '))))hs.push({owner:k,text:n.text})}}else try{hs=await load('search',v)}catch(e){el(box,'p','搜索原文失败')}
-  if(id!==asked)return;if(hs.length)h3(box,'知识条目',hs.length>=40?'前 40 条':hs.length);
-  for(const h of hs){const n=N.get(h.owner);item(box,n?n.kind:'concept',h.text,n?n.name:'关系',close(go(n?'node':'edge',h.owner)),'flat wrap')}
-  if(!box.childNodes.length)el(box,'p','没有找到');
+  if(DATA.items){for(const [k,d] of Object.entries(DATA.items)){for(const n of d.notes||[])if(hs.length<40&&hit(norm([n.text,n.condition,n.value].join(' '))))hs.push({owner:k,text:n.text})}}else try{hs=await load('search',v)}catch(e){el(box,'p',t('搜索原文失败'))}
+  if(id!==asked)return;if(hs.length)h3(box,t('知识条目'),hs.length>=40?t('前 40 条'):hs.length);
+  for(const h of hs){const n=N.get(h.owner);item(box,n?n.kind:'concept',h.text,n?n.name:t('关系'),close(go(n?'node':'edge',h.owner)),'flat wrap')}
+  if(!box.childNodes.length)el(box,'p',t('没有找到'));
 }
 $('#q').oninput=search;$('#q').onfocus=()=>{if($('#q').value.trim())$('#hits').hidden=false};
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.find'))$('#hits').hidden=true});
-document.addEventListener('keydown',e=>{if(e.key==='/'&&!/INPUT/.test(document.activeElement.tagName)){e.preventDefault();$('#q').focus()}if(e.key==='Escape'&&!$('#dlg').open){if(!$('#hits').hidden)$('#hits').hidden=true;else select(null)}});
+document.addEventListener('keydown',e=>{if(e.key==='/'&&!/INPUT/.test(document.activeElement.tagName)){e.preventDefault();$('#q').focus()}if(e.key==='Escape'&&!$('#dlg').open){if(!$('#hits').hidden)$('#hits').hidden=true;else if(G.sel)select(null)}});
 function controls(){
   const m=$('#mode'),s=$('#scope');m.replaceChildren();s.replaceChildren();
-  for(const [k,t] of [['both','双层'],['graph','只看本体层'],['files','只看证据层']])btn(m,t,()=>{G.mode=k;controls();fit()}).setAttribute('aria-pressed',G.mode===k);
-  const c=DATA.nodes.filter(n=>n.core).length;for(const [k,t,n] of [['core','核心节点',c],['all','全部节点',N.size]]){const b=btn(s,t,()=>{G.scope=k;controls();rail();redraw()});el(b,'small',n);b.setAttribute('aria-pressed',G.scope===k)}
+  for(const [k,x] of [['both','知识和文件'],['graph','只看知识'],['files','只看文件']])btn(m,t(x),()=>{G.mode=k;controls();fit()}).setAttribute('aria-pressed',G.mode===k);
+  const c=DATA.nodes.filter(n=>n.core).length;for(const [k,x,n] of [['core','核心节点',c],['all','全部节点',N.size]]){const b=btn(s,t(x),()=>{G.scope=k;controls();rail();redraw()});el(b,'small',n);b.setAttribute('aria-pressed',G.scope===k)}
   s.hidden=!hasCore;$('#all').hidden=G.mode!=='both';$('#all').setAttribute('aria-pressed',G.all);
 }
 $('#wide').onclick=()=>document.body.classList.toggle('wide');
 $('#grip').onpointerdown=e=>{e.preventDefault();const g=e.currentTarget;g.setPointerCapture(e.pointerId);g.onpointermove=m=>document.body.style.setProperty('--side',Math.max(300,Math.min(innerWidth*.55,innerWidth-m.clientX))+'px');g.onpointerup=g.onpointercancel=()=>{g.onpointermove=null}};
 $('#all').onclick=()=>{G.all=!G.all;if(G.all)select(null);controls();redraw()};
 $('#zin').onclick=()=>zoom(VW/2,VH/2,1.35);$('#zout').onclick=()=>zoom(VW/2,VH/2,1/1.35);$('#fit').onclick=()=>fit();
-function theme(t){document.documentElement.dataset.theme=t;try{localStorage.setItem('do2-theme',t)}catch{}css={};$('#theme').textContent=t==='dark'?'浅色':'深色';redraw()}
+const keep=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
+function theme(x){document.documentElement.dataset.theme=x;keep('do2-theme',x);css={};$('#theme').textContent=t(x==='dark'?'浅色':'深色');redraw()}
 $('#theme').onclick=()=>theme(document.documentElement.dataset.theme==='dark'?'light':'dark');
-for(const k in KINDS){const s=el($('#legend'),'span');glyph(s,k);s.append(L.kind[k])}{const s=el($('#legend'),'span');glyph(s,'file');s.append('文件')}
-document.title=DATA.workspace.name+' · 图谱';$('#title').textContent=DATA.workspace.name;$('#count').textContent=N.size.toLocaleString()+' 个节点 · '+E.size.toLocaleString()+' 条关系 · '+F.size.toLocaleString()+' 份文件';
-let saved;try{saved=localStorage.getItem('do2-theme')}catch{}theme(saved||'light');controls();rail();
-new ResizeObserver(()=>{const r=cv.getBoundingClientRect();VW=r.width;VH=r.height;const d=devicePixelRatio||1;cv.width=VW*d;cv.height=VH*d;if(!G.fitted){G.fitted=1;fit(false)}else if(!G.moved)fit(false);else redraw()}).observe(cv);
-function fromHash(){const m=/^#(node|edge|file|domain|task|ask)=(.+)$/.exec(location.hash);let id;try{id=m&&decodeURIComponent(m[2])}catch{}const ok=id&&(m[1]==='ask'?live:({node:N,edge:E,file:F,domain:D,task:T})[m[1]].has(id));select(ok?{type:m[1],id}:null,false)}
+$('#lang').textContent=EN_?'中文':'English';$('#lang').onclick=()=>{keep('do2-lang',EN_?'zh':'en');location.reload()};
+/* Labels of the fixed parts. */
+document.documentElement.lang=EN_?'en':'zh';
+for(const [q,a,x] of [['#q','placeholder','搜索节点、文件、规定（按 / 聚焦）'],['#q','aria-label','搜索'],['#cv','aria-label','双层图谱：上层是业务知识，下层是文件'],['#rail','aria-label','目录'],['#side','aria-label','详情'],['#zin','aria-label','放大'],['#zout','aria-label','缩小'],['#wide','aria-label','收起或展开两侧栏'],['#wide','title','收起或展开两侧栏'],['#fit','aria-label','适应窗口'],['#fit','title','适应窗口'],['#grip','title','拖动调整详情栏宽度']])$(q).setAttribute(a,t(x));
+$('#all').textContent=t('显示全部上下连线');
+for(const k in KINDS){const s=el($('#legend'),'span');glyph(s,k);s.append(t(L.kind[k]))}{const s=el($('#legend'),'span');glyph(s,'file');s.append(t('文件'))}
+document.title=DATA.workspace.name+' · DeepOntology';$('#title').textContent=DATA.workspace.name;
+theme(store['do2-theme']||'light');controls();badge();
+new ResizeObserver(()=>{const r=cv.getBoundingClientRect();VW=r.width;VH=r.height;if(!VW)return;const d=devicePixelRatio||1;cv.width=VW*d;cv.height=VH*d;if(!G.fitted){G.fitted=1;fit(false)}else if(!G.moved)fit(false);else redraw()}).observe(cv);
+function fromHash(){
+  const m=/^#(?:(node|edge|file|domain|task|ask)=(.+)|(map|conflicts))$/.exec(location.hash);let id;try{id=m?.[2]&&decodeURIComponent(m[2])}catch{}
+  if(m?.[3]){show(m[3]==='conflicts'&&!X.size?'home':m[3]);return}
+  if(m?.[1]==='ask'&&id)return askFor(id);
+  if(id&&({node:N,edge:E,file:F,domain:D,task:T})[m[1]].has(id)){show('map',true);return select({type:m[1],id})}
+  Q='';show('home');
+}
 addEventListener('hashchange',fromHash);fromHash();
+if(DATA.key)load('fixes','').then(x=>{fixed=x;badge();tabs();if(V==='conflicts')page();if(G.sel)side()},()=>{});
 </script></body></html>

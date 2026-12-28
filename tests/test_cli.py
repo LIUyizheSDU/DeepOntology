@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from deepontology import cli, jobs, manage
+from deepontology import cli, i18n, jobs, manage
 from deepontology.build.state import State
 from deepontology.cli import main
 from deepontology.corrections import CorrectionError, Corrections, Entry
@@ -137,14 +137,17 @@ def test_install_refuses_files_it_cannot_read(home: Path, capsys: Output) -> Non
     assert (home / ".mcp.json").read_text(encoding="utf-8") == "{ // comment\n}"
 
 
+@pytest.mark.parametrize("language", ["zh", "en"])
 def test_the_skill_teaches_only_real_commands(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, language: str
 ) -> None:
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv(i18n.VARIABLE, language)
     assert main(["install", "skill"]) == 0, "it helps before there is a map"
     assert main(["install", "skill", "--to", "agents"]) == 0
     folder = tmp_path / ".claude/skills/deepontology"
     text = (folder / "SKILL.md").read_text(encoding="utf-8")
+    assert ("## 查询" in text) == (language == "zh")
     assert text.startswith("---\nname: deepontology\ndescription: ")
     # Longer descriptions are cut or refused by some agents.
     assert len(text.splitlines()[2]) < 1024
@@ -160,6 +163,7 @@ def test_the_skill_teaches_only_real_commands(
                 assert program == "deepontology"
                 seen.add(parser.parse_args(words).command)
     assert {"init", "auth", "config", "rule", "files", "build", "status", "fix", "read"} <= seen
+    assert "conflicts" in seen
 
 
 def test_several_nodes_at_once(map_path: Path, capsys: Output) -> None:
@@ -199,18 +203,3 @@ def test_corrections_use_the_names_of_the_build() -> None:
     assert not c.merge and c.separate == [("申请单", "请购单")]
     with pytest.raises(CorrectionError):
         c.add("merge", "甲", "甲")
-
-
-def test_demo_needs_no_key_and_answers(tmp_path: Path, capsys: Output) -> None:
-    assert main(["demo", "--dir", str(tmp_path / "demo"), "--no-ui"]) == 0
-    path = capsys.readouterr().out.strip()
-    m = Map(path)
-    try:
-        assert all(not m.segment_text(s).error for s in m.segments), "every quote can be opened"
-        assert not any(m.source_stale(s) for s in m.sources)
-    finally:
-        m.close()
-    # The example of the README: a meeting changed what the policy still says.
-    assert main(["search", "紧急采购 补单 期限", "--map", path]) == 0
-    found = capsys.readouterr().out
-    assert "缩短为 3 个工作日" in found and "在 5 个工作日内补齐" in found

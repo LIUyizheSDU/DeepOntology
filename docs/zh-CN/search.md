@@ -94,7 +94,8 @@ deepontology embed --model bge-small-zh         # 给当前工作区的图谱加
 
 | 模型 | 维度 | 大小 | 说明 |
 | --- | --- | --- | --- |
-| `bge-small-zh`（默认） | 512 | 约 0.1 GB | BAAI/bge-small-zh-v1.5，Qdrant 导出的 ONNX，中文，CPU 即可 |
+| `bge-small-zh`（中文图谱默认） | 512 | 约 0.1 GB | BAAI/bge-small-zh-v1.5，Qdrant 导出的 ONNX，中文，CPU 即可 |
+| `bge-small-en`（英文图谱默认） | 384 | 约 0.1 GB | BAAI/bge-small-en-v1.5，Qdrant 导出的 ONNX，英文，CPU 即可 |
 | `bge-m3` | 1024 | 约 2.3 GB | BAAI/bge-m3，官方 ONNX，中英文和多语言，效果更好 |
 
 模型用 fastembed（ONNX Runtime，CPU）运行，文件放在 `~/.cache/deepontology/models/<模型键>/`，可用环境变量 `DEEPONTOLOGY_CACHE` 改缓存目录。
@@ -108,7 +109,7 @@ deepontology embed --model bge-small-zh         # 给当前工作区的图谱加
   deepontology models --download bge-m3 \
       --mirror 'https://www.modelscope.cn/models/BAAI/bge-m3/resolve/master/onnx/{file}'
   ```
-- **bge-small-zh**：没有在 ModelScope 上找到 fastembed 用的 ONNX 文件。可以在能访问 Hugging Face 的机器上下载，再把 `models/bge-small-zh/` 整个目录复制过来。
+- **bge-small-zh 和 bge-small-en**：没有在 ModelScope 上找到 fastembed 用的 ONNX 文件。可以在能访问 Hugging Face 的机器上下载，再把 `models/` 里对应的整个目录复制过来。
 
 下载器支持断点续传（先写 `.part` 文件）。下载完成后建议用 `sha256sum` 与 HF 页面上的 LFS 校验值核对。2026-12-21 两个模型都已这样核对，校验值一致。
 

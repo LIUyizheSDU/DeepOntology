@@ -92,6 +92,14 @@ deepontology files 法规 --all
 deepontology files --only search --json
 ```
 
+## 图谱的语言
+
+```toml
+language = "zh"   # 或 "en"；不写时按文件内容判断
+```
+
+用 `deepontology init --lang zh` 或 `deepontology config set language zh` 设置。它决定建图用哪套提示词、简介和提醒用什么语言写、agent 收到什么语言。引用的原文始终保持原样。建图之后再改，下次建图会全部重读。
+
 ## 其他设置
 
 ```bash
@@ -101,4 +109,4 @@ deepontology config add scan.ignore "归档/" "*.bak.docx"
 deepontology config unset limits.extract_tokens            # 恢复默认
 ```
 
-修改时保留文件里的注释；配置无效时不会写入。模型、按任务调整等其他选项见 [examples/build.toml](../../examples/build.toml)。
+修改时保留文件里的注释；配置无效时不会写入。模型、按任务调整等其他选项见 [examples/build.zh-CN.toml](../../examples/build.zh-CN.toml)。

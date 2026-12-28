@@ -12,6 +12,7 @@ from typing import TypeVar
 
 from pydantic import BaseModel, ValidationError
 
+from ..i18n import w
 from .config import Config, ConfigError, Task
 from .grouping import Group
 from .llm import LLM, LLMError, NotAsked
@@ -26,6 +27,10 @@ B = TypeVar("B")
 
 #: Stop when this many calls failed and they are the majority.
 MAX_FAILURES = 20
+#: Tokens of one comparison of statements, measured on 1,216 of them.
+TOKENS_PER_COMPARISON = 3000
+#: Comparisons up to this size belong to any build and are made without asking.
+FREE_TOKENS = 300_000
 
 
 class BuildStopped(RuntimeError):
@@ -82,6 +87,10 @@ class Work:
         self.say = self.report.say
         #: Work that failed or was left out, by step, for the report.
         self.problems: list[tuple[str, str]] = []
+        #: Groups of similar statements and pairs of documents that were not compared.
+        self.uncompared = 0
+        #: Asked before many comparisons that nobody has agreed to pay for yet.
+        self.approve: Callable[[int], bool] | None = None
         #: Units of work a dry run found to be open, by step.
         self.open: Counter[str] = Counter()
         self.of_doc: dict[str, list[Seg]] = {}
@@ -102,6 +111,18 @@ class Work:
     def problem(self, step: str, text: str) -> None:
         """Record something the user should know."""
         self.problems.append((step, text))
+
+    def affordable(self, step: str, count: int) -> bool:
+        """Whether *count* new comparisons may be made; the user is asked when there are many."""
+        expected = count * TOKENS_PER_COMPARISON
+        if self.approve is None or expected <= FREE_TOKENS:
+            return True
+        if self.approve(expected):
+            self.approve = None
+            return True
+        self.uncompared += count
+        self.problem(step, w("没有同意花费，{0} 组没有比较", count))
+        return False
 
     def key(self, task: Task, output: type[BaseModel], parts: Iterable[str]) -> str:
         """Identify a unit of work by what decides its result.
@@ -144,11 +165,16 @@ class Work:
             except (LLMError, OpenAIError) as error:
                 failed += 1
                 reason = str(error).split("\n")[0][:200]
-                self.problem(step, f"{type(error).__name__}：{reason}")
+                self.problem(step, w("{0}：{1}", type(error).__name__, reason))
                 if failed >= MAX_FAILURES and failed * 2 > done + 1:
                     raise BuildStopped(
-                        f"{step}：{failed} 次调用失败，已停止。已完成的结果都已保存，"
-                        f"排除问题后重新运行会接着做。最后一次错误：{reason}"
+                        w(
+                            "{0}：{1} 次调用失败，已停止。已完成的结果都已保存，"
+                            "排除问题后重新运行会接着做。最后一次错误：{2}",
+                            step,
+                            failed,
+                            reason,
+                        )
                     ) from error
                 return None
             finally:

@@ -205,7 +205,7 @@ A `verified` node has at least one verified statement or relation. **The label d
 - **Remove aliases that lose their meaning outside the source.** The Chinese equivalents of “this company”, “Party A”, “these measures” and “Appendix 1” depend on the document for their meaning. The build excludes them from node aliases and search. The operations map once had 13 nodes with the Chinese alias for “this company”.
 - **Merge entities (P9).** Merge identical names directly. Shared aliases or similar names only identify candidates. The model decides whether they refer to the same thing, have a broader or narrower meaning, are related or are distinct. Leave uncertain pairs separate. Two entities judged distinct stay separate even if both resemble a third.
 - **Deduplicate.** Merge statements on the same node with similar meanings and identical numbers. Keep all evidence.
-- **Conflicts (P10).** Compare similar statements on the same node with different numbers or sources. Move statements from old versions out of the map and into the report. Add conditions when scopes differ. Keep all genuine contradictions, mark them `disputed` and add a warning.
+- **Conflicts (P10).** Compare similar statements on the same node with different numbers or sources. Move statements from old versions out of the map and into the report. Add conditions when scopes differ. Keep all genuine contradictions, mark them `disputed` and add a warning. The map also lists them under `disputes`, together with pairs the model could not decide, so a person can settle them. The report names what was not compared for lack of budget.
 - **Deduplicate across nodes.** When two related nodes carry similar statements from the same source sentence, keep them only on the node the sentence names.
 - **Compare policies (P11).** P10 compares only similar statements on one node. It misses different provisions for the same matter in two policies. The program therefore finds pairs of files with similar rules, numbers each side's rules and sends them to the model. List only matters both sides cover differently. Each item must cite statements from both sides, match the numbers and pass P8 checking. It then appears as a warning before the rules on the relevant nodes. **The program leaves open which policy applies.** Skip comparisons within a series or between confirmed old and new versions. Also skip pairs of contracts and pairs from different issuers where neither file is an internal policy. They deal with separate matters, so different numbers are normal. Before the latter restriction, most of about 2,560 discrepancies in the operations workspace were meaningless comparisons of this kind (such as annual reports of two companies). Afterwards 49 remained, while useful differences across files rose from 47 to 228.
 - **Combine duplicate statements (P12).** When different files repeat the same point, a single node can accumulate several rules with the same meaning. The program finds statements with similar wording within each node. The model identifies those that add no information. The program then checks that the retained statement contains every number in the one being merged, covers at least 60% of its wording and preserves all conditions. A statement specific to one party cannot replace a general one. Disputed statements stay untouched. The retained statement receives all evidence. This step comes last so conflict checks and policy comparisons can still see every source.
@@ -225,6 +225,9 @@ Use the web interface (`deepontology ui`) or the command line. Arguments accept 
 ```bash
 deepontology fix merge "Purchase request" "Requisition"  # Keep the first name
 deepontology fix wrong STATEMENT_ID                      # Incorrect statement. Find the ID with get --json
+deepontology conflicts                                   # Contradictions that wait for a decision
+deepontology fix prefer STATEMENT_ID                     # This statement holds, the other side goes
+deepontology fix both CONFLICT_ID                        # Both hold, stop reporting it
 deepontology fix list                                    # Review corrections. Use undo NUMBER to reverse one
 ```
 
@@ -237,11 +240,13 @@ The build records corrections in `.deepontology/corrections.json` and reapplies 
   "rename": {"Purchase requisition": "Purchase request"},
   "drop": ["Example Company"],
   "wrong": ["The department manager approves purchases over 50,000 yuan."],
-  "current": ["制度/采购管理办法_v3.docx"]
+  "current": ["制度/采购管理办法_v3.docx"],
+  "prefer": [[["Returns are accepted within 7 days."], ["Returns are accepted within 10 days."]]],
+  "both": [["Domestic trips: 300 per day.", "Trips abroad: 500 per day."]]
 }
 ```
 
-`merge` keeps the first name. `drop` takes a node name. To remove a statement from every node, pass its exact text to `wrong`. For `current`, specify the path to the current version (here, version 3 of the procurement management policy in the policies directory).
+`merge` keeps the first name. `drop` takes a node name. To remove a statement from every node, pass its exact text to `wrong`. For `current`, specify the path to the current version (here, version 3 of the procurement management policy in the policies directory). `prefer` holds the exact texts that hold, then those that do not. A decision counts as long as the statement it chose is still in the files. `both` lists texts that all hold.
 
 ## Model calls
 

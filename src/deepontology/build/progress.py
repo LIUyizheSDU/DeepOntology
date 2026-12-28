@@ -11,9 +11,15 @@ import unicodedata
 from pathlib import Path
 from typing import Any, TextIO
 
+from ..i18n import interface, t
+
 
 def amount(tokens: int) -> str:
     """Write a number of tokens the way people read it."""
+    if interface() == "en":
+        if tokens >= 1_000_000:
+            return f"{tokens / 1e6:.1f}M"
+        return f"{tokens / 1e3:,.0f}K" if tokens >= 10_000 else f"{tokens:,}"
     if tokens >= 100_000_000:
         return f"{tokens / 1e8:.1f} 亿"
     if tokens >= 10_000:
@@ -26,8 +32,8 @@ def duration(seconds: float) -> str:
     minutes, rest = divmod(round(seconds), 60)
     hours, minutes = divmod(minutes, 60)
     if hours:
-        return f"{hours} 小时 {minutes} 分"
-    return f"{minutes} 分 {rest} 秒" if minutes else f"{rest} 秒"
+        return t("{0} 小时 {1} 分", hours, minutes)
+    return t("{0} 分 {1} 秒", minutes, rest) if minutes else t("{0} 秒", rest)
 
 
 class Reporter:
@@ -56,11 +62,11 @@ class LineReporter(Reporter):
         print(line, file=self.stream, flush=True)
 
     def tick(self, step: str, done: int, total: int, tokens: int, trouble: str = "") -> None:
-        self.say(f"{step}：{done} / {total}{trouble}")
+        self.say(t("{0}：{1} / {2}{3}", step, done, total, trouble))
 
     def step(self, name: str, seconds: float, tokens: int) -> None:
         if seconds >= 1:
-            self.say(f"完成 {name}，{duration(seconds)}，累计 {amount(tokens)} token")
+            self.say(t("完成 {0}，{1}，累计 {2} token", name, duration(seconds), amount(tokens)))
 
 
 def _width(text: str) -> int:
@@ -101,8 +107,12 @@ class TerminalReporter(LineReporter):
         if seconds < 1:
             return
         self.stream.write(
-            f"\r\x1b[2K\x1b[32m✓\x1b[0m {name} \x1b[2m{duration(seconds)} · "
-            f"累计 {amount(tokens)} token\x1b[0m\n"
+            t(
+                "\r\u001b[2K\u001b[32m✓\u001b[0m {0} \u001b[2m{1} · 累计 {2} token\u001b[0m\n",
+                name,
+                duration(seconds),
+                amount(tokens),
+            )
         )
         self.stream.flush()
 

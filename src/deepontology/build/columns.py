@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from dataclasses import dataclass, field
 
 from pydantic import BaseModel, ConfigDict
 
+from ..i18n import pick, w
 from ..model import normalize
 from .blocks import Column, Table
 from .extract import known_entities
@@ -36,6 +38,12 @@ _GENERIC = {
     "no",
     "数量",
 }
+_GENERIC_EN = _GENERIC | {
+    "number", "remark", "remarks", "note", "notes", "comment", "comments", "date", "time", "status",
+    "type", "quantity", "qty", "title", "description",
+}  # fmt: skip
+#: Names given to columns without a heading, in either language.
+_UNNAMED = re.compile(r"第\d+列|Column \d+")
 
 
 @dataclass
@@ -81,7 +89,7 @@ def families(work: Work, cards: dict[str, Card], cited: dict[str, int]) -> list[
         if card and card.authority == "external" and doc.treatment.read != "full":
             continue
         for table in doc.content.tables:
-            named = [c for c in table.columns if not c.name.startswith("第")]
+            named = [c for c in table.columns if not _UNNAMED.match(c.name)]
             if len(named) < 2 or table.rows < 2 or len(named) * 2 < len(table.columns):
                 continue
             family = found.get(_shape(table))
@@ -100,7 +108,7 @@ def families(work: Work, cards: dict[str, Card], cited: dict[str, int]) -> list[
     ranked = sorted(found.values(), key=lambda f: (-f.score, f.files[0]))
     limit = work.config.limits.tables
     if len(ranked) > limit:
-        work.problem("表格理解", f"超过上限，{len(ranked) - limit} 种表结构没有解释")
+        work.problem(w("表格理解"), w("超过上限，{0} 种表结构没有解释", len(ranked) - limit))
     return ranked[:limit]
 
 
@@ -118,28 +126,28 @@ def propose_joins(items: list[Family]) -> None:
     for f in items:
         for c in f.table.columns:
             name = normalize(c.name)
-            if name in _GENERIC or len(name) < 2 or c.type in {"date", "money"}:
+            if name in pick(_GENERIC, _GENERIC_EN) or len(name) < 2 or c.type in {"date", "money"}:
                 continue
             for other, target in by_name[name]:
                 if other is f or len(f.joins) >= MAX_JOINS:
                     continue
                 if target.unique or _similar_values(c, target):
-                    unique = "，对方该列每行不同" if target.unique else ""
+                    unique = w("，对方该列每行不同") if target.unique else ""
                     f.joins.append(
                         f"{c.name} ↔ {other.files[0]} / {other.table.name} / {target.name}{unique}"
                     )
 
 
 def _structure(table: Table) -> str:
-    lines = [f"表 {table.name}，{table.rows} 行，位置 {table.locator}"]
+    lines = [w("表 {0}，{1} 行，位置 {2}", table.name, table.rows, table.locator)]
     for c in table.columns[:MAX_COLUMNS]:
-        facts = [c.type, f"填写率 {c.filled:.0%}", f"{c.distinct} 种取值"]
-        facts += ["每行不同"] if c.unique else []
-        facts += ["取值：" + "、".join(c.values[:12])] if c.values else []
-        facts += [f"范围 {c.low} 至 {c.high}"] if c.low else []
-        lines.append(f"- {c.name}：{'，'.join(facts)}")
+        facts = [c.type, w("填写率 {0:.0%}", c.filled), w("{0} 种取值", c.distinct)]
+        facts += [w("每行不同")] if c.unique else []
+        facts += [w("取值：") + w("、").join(c.values[:12])] if c.values else []
+        facts += [w("范围 {0} 至 {1}", c.low, c.high)] if c.low else []
+        lines.append(w("- {0}：{1}", c.name, w("，").join(facts)))
     if len(table.columns) > MAX_COLUMNS:
-        lines.append(f"- 另有 {len(table.columns) - MAX_COLUMNS} 列没有列出")
+        lines.append(w("- 另有 {0} 列没有列出", len(table.columns) - MAX_COLUMNS))
     return "\n".join(lines)
 
 
@@ -186,45 +194,47 @@ async def explain(
     """Explain every distinct table structure within the limit."""
     items = families(work, cards, lookup.cited)
     propose_joins(items)
-    work.say(f"表格理解：{len(items)} 种表结构")
+    work.say(w("表格理解：{0} 种表结构", len(items)))
 
     async def one(family: Family) -> TableResult:
         table, uid = family.table, family.uid
         structure = _structure(table)
         sample = clip_lines(family.seg.piece.text, 2500) if family.seg else ""
-        formulas = [f"{c.name}：{c.formula}" for c in table.columns if c.formula]
+        formulas = [w("{0}：{1}", c.name, c.formula) for c in table.columns if c.formula]
         told = about_file(work.config, structure, work.docs[uid].treatment.note)
         parts = [uid, structure, sample, *formulas]
         key = work.key("table", TableMeaning, [*parts, told] if told else parts)
         meaning = work.recall(key, TableMeaning)
         if meaning is None:
             card = cards.get(uid)
-            info = [f"路径：{family.files[0]}"]
+            info = [w("路径：{0}", family.files[0])]
             if len(family.files) > 1:
-                more = "；".join(family.files[1:6])
-                info.append(f"另有 {len(family.files) - 1} 份文件使用相同的列，例如：{more}")
+                more = w("；").join(family.files[1:6])
+                info.append(
+                    w("另有 {0} 份文件使用相同的列，例如：{1}", len(family.files) - 1, more)
+                )
             if card:
-                info.append(f"用途：{card.purpose}")
+                info.append(w("用途：{0}", card.purpose))
             text = " ".join([family.files[0], structure])
             sections = {
-                "文件信息": "\n".join(info),
-                "表结构": structure,
-                "样例行": sample,
-                "公式": "\n".join(formulas),
-                "候选关联": "\n".join(f"- {j}" for j in family.joins),
-                "已知实体": known_entities(skeleton, card, text),
-                "补充材料": "",
+                w("文件信息"): "\n".join(info),
+                w("表结构"): structure,
+                w("样例行"): sample,
+                w("公式"): "\n".join(formulas),
+                w("候选关联"): "\n".join(f"- {j}" for j in family.joins),
+                w("已知实体"): known_entities(skeleton, card, text),
+                w("补充材料"): "",
             }
             for turn in range(ROUNDS + 1):
                 meaning = await work.llm.run("table", sections, TableMeaning, wishes=told)
                 fresh = []
                 for need in meaning.needs if turn < ROUNDS else []:
                     segs, facts = lookup.fulfil(need, uid, {})
-                    fresh += [f"查询“{need.query}”：\n{facts}"] if facts else []
+                    fresh += [w("查询“{0}”：\n{1}", need.query, facts)] if facts else []
                     fresh += [lookup.line(s, 600) for s in segs[:2]]
                 if not fresh:
                     break
-                sections["补充材料"] = "\n\n".join(fresh)
+                sections[w("补充材料")] = "\n\n".join(fresh)
             assert meaning is not None
             meaning = _checked(meaning, family, [*sections.values(), told])
             work.keep(key, "table", meaning)
@@ -238,7 +248,7 @@ async def explain(
             meaning=meaning,
         )
 
-    return [r for r in await work.each("表格理解", items, one) if r is not None]
+    return [r for r in await work.each(w("表格理解"), items, one) if r is not None]
 
 
 def clip_lines(text: str, limit: int) -> str:

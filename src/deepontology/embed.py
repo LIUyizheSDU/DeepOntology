@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
+from .i18n import pick, t
 from .store import KNOWLEDGE, Map, units
 from .text import cache_dir
 
@@ -52,7 +53,18 @@ MODELS: dict[str, ModelSpec] = {
         model_file="model_optimized.onnx",
         mirrors=("https://huggingface.co/Qdrant/bge-small-zh-v1.5/resolve/main/{file}",),
         native="BAAI/bge-small-zh-v1.5",
-        note="默认。约 0.1 GB，中文，CPU 即可",
+        note="中文图谱默认使用。约 0.1 GB，CPU 即可",
+    ),
+    "bge-small-en": ModelSpec(
+        key="bge-small-en",
+        repo="BAAI/bge-small-en-v1.5",
+        dim=384,
+        query_prefix="Represent this sentence for searching relevant passages: ",
+        files=(*_TOKENIZER, "model_optimized.onnx"),
+        model_file="model_optimized.onnx",
+        mirrors=("https://huggingface.co/Qdrant/bge-small-en-v1.5-onnx-Q/resolve/main/{file}",),
+        native="BAAI/bge-small-en-v1.5",
+        note="英文图谱默认使用。约 0.1 GB，CPU 即可",
     ),
     "bge-m3": ModelSpec(
         key="bge-m3",
@@ -68,11 +80,15 @@ MODELS: dict[str, ModelSpec] = {
         note="效果更好。约 2.3 GB，中英文及多语言",
     ),
 }
-DEFAULT_MODEL = "bge-small-zh"
 #: Embedded questions kept in memory; one call asks the index several times.
 QUERY_CACHE = 64
 #: One short question gains nothing from more, and in a container more would block each other.
 QUERY_THREADS = 2
+
+
+def default_model() -> str:
+    """Return the small model for the language of the workspace."""
+    return pick("bge-small-zh", "bge-small-en")
 
 
 class EmbeddingUnavailable(RuntimeError):
@@ -298,11 +314,11 @@ class VectorIndex:
         self._embedder = embedder
         self._queries: dict[str, bytes] = {}
         self.status = "off"
-        self.reason = "地图没有向量索引"
+        self.reason = t("地图没有向量索引")
         if not self.model:
             return
         if embedder is not None and embedder.key != self.model:
-            self.reason = f"索引模型 {self.model} 与查询模型 {embedder.key} 不一致"
+            self.reason = t("索引模型 {0} 与查询模型 {1} 不一致", self.model, embedder.key)
             return
         try:
             _connect_vec(m.db)
@@ -353,11 +369,11 @@ def model_status() -> list[dict[str, Any]]:
                 "key": spec.key,
                 "model": spec.repo,
                 "dim": spec.dim,
-                "default": spec.key == DEFAULT_MODEL,
+                "default": spec.key == default_model(),
                 "ready": not missing_files(spec.key),
                 "size_gb": round(size / 1e9, 2),
                 "path": str(folder),
-                "note": spec.note,
+                "note": t(spec.note),
             }
         )
     return out

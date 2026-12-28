@@ -317,3 +317,30 @@ def test_source_line_stays_short_and_adds_something() -> None:
     assert source_line("甲\n丙\n丁", "丙") == ""
     assert source_line("甲", "没有的话") == ""
     assert len(source_line("长" * 900 + "结论" + "长" * 900, "结论")) <= 240
+
+
+def test_what_another_file_says_on_the_same_subject_comes_along(
+    graph_data: dict[str, Any], tmp_path: Path
+) -> None:
+    """A meeting changes a deadline in words that the question does not share."""
+    files = [s["path"] for s in graph_data["sources"] if not s.get("version_group")][:2]
+    said = {
+        "r_policy": "临时补单：应在 5 个工作日内补齐手续。",
+        "r_meeting": "临时补单：自七月起期限缩短为 3 日。",
+        "r_other": "样品寄送：自七月起由仓库负责。",
+    }
+    for (ident, text), file in zip(said.items(), [*files, files[1]], strict=True):
+        graph_data["segments"].append({"id": f"s_{ident}", "source": file, "text": text})
+        graph_data["nodes"][0].setdefault("notes", []).append(
+            {
+                "id": ident,
+                "type": "rule",
+                "text": text,
+                "evidence": [{"segment": f"s_{ident}", "quote": text[:4]}],
+            }
+        )
+    path = tmp_path / "later.sqlite"
+    compile_graph(Graph.model_validate(graph_data), None, path)
+    with closing(Map(path)) as m:
+        leads = search(m, "补齐手续要在几个工作日内").leads
+        assert leads[0] == "r_policy" and "r_meeting" in leads and "r_other" not in leads

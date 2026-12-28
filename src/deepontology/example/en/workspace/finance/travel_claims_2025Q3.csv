@@ -1,0 +1,6 @@
+claim_id,name,department,city,nights,hotel_cost,meal_allowance,trip_ended_on,submitted_on
+TE001,Wen Lan,Support,Shanghai,2,960,300,2025-07-11,2025-07-18
+TE002,Luo Chuan,Warehouse,Hefei,1,420,160,2025-07-24,2025-07-30
+TE003,Gu Nian,Operations,Shenzhen,3,1470,400,2025-08-15,2025-09-20
+TE004,Shen Yizhou,Product,Foshan,2,560,240,2025-08-28,2025-09-03
+TE005,Fang Xiao,Finance,Beijing,1,480,200,2025-09-05,2025-09-12

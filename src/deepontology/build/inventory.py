@@ -10,6 +10,7 @@ from pathlib import Path
 
 from pathspec import GitIgnoreSpec
 
+from ..i18n import w
 from .parsers import AUDIO, CODE, IMAGE, SUPPORTED
 
 IGNORE_FILE = ".ontologyignore"
@@ -58,18 +59,18 @@ def kind_of(path: str) -> str:
 def _reason(name: str, size: int) -> str:
     lowered = name.casefold()
     if lowered in SKIP_FILES or name.startswith(("~$", "._", ".~")):
-        return "系统或临时文件"
+        return w("系统或临时文件")
     if name.startswith("."):
-        return "隐藏文件"
+        return w("隐藏文件")
     if lowered in LOCK_FILES or lowered.endswith((".min.js", ".min.css", ".map", ".d.ts")):
-        return "自动生成的文件"
+        return w("自动生成的文件")
     suffix = Path(name).suffix.casefold()
     if suffix not in SUPPORTED:
-        return f"不支持的格式 {suffix or '（无扩展名）'}"
+        return w("不支持的格式 {0}", suffix or w("（无扩展名）"))
     if size == 0:
-        return "空文件"
+        return w("空文件")
     if size > MAX_BYTES:
-        return "文件过大"
+        return w("文件过大")
     return ""
 
 
@@ -87,9 +88,9 @@ def scan(root: Path, ignore: Iterable[str] = ()) -> list[Found]:
         kept = []
         for name in sorted(dirs):
             if name in SKIP_DIRS or name.endswith(".egg-info"):
-                out.append(Found(f"{prefix}{name}/", 0, 0, "依赖、缓存或版本库目录"))
+                out.append(Found(f"{prefix}{name}/", 0, 0, w("依赖、缓存或版本库目录")))
             elif spec.match_file(f"{prefix}{name}/"):
-                out.append(Found(f"{prefix}{name}/", 0, 0, "用户忽略"))
+                out.append(Found(f"{prefix}{name}/", 0, 0, w("用户忽略")))
             elif not (Path(folder) / name).is_symlink():
                 kept.append(name)
         dirs[:] = kept
@@ -100,12 +101,12 @@ def scan(root: Path, ignore: Iterable[str] = ()) -> list[Found]:
                 relative.encode("utf-8")
                 stat = path.lstat()
             except (OSError, UnicodeEncodeError):
-                out.append(Found(relative.encode("utf-8", "replace").decode(), 0, 0, "无法访问"))
+                out.append(Found(relative.encode("utf-8", "replace").decode(), 0, 0, w("无法访问")))
                 continue
             if path.is_symlink() or not path.is_file():
-                out.append(Found(relative, 0, 0, "符号链接或特殊文件"))
+                out.append(Found(relative, 0, 0, w("符号链接或特殊文件")))
                 continue
-            reason = "用户忽略" if spec.match_file(relative) else _reason(name, stat.st_size)
+            reason = w("用户忽略") if spec.match_file(relative) else _reason(name, stat.st_size)
             out.append(Found(relative, stat.st_size, stat.st_mtime_ns, reason))
     return out
 

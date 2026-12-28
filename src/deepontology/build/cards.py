@@ -8,6 +8,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
+from ..i18n import pick, w
 from ..model import normalize
 from ..text import clip, estimate_tokens
 from .grouping import Group
@@ -46,11 +47,27 @@ KEYWORDS = re.compile(
     r"|\bmust\b|\bshall\b|\bnot allowed\b|\brequired\b|\bthreshold\b|\bdefined as\b|\bformula\b",
     re.I,
 )
+#: English documents word their rules in more ways than the English words above.
+_KEYWORDS_EN = re.compile(
+    KEYWORDS.pattern
+    + r"|\bmay not\b|\bprohibited\b|\bforbidden\b|\brequires?\b|\bno (?:more|less|later) than\b"
+    r"|\bat least\b|\bat most\b|\bup to\b|\bexceed(?:s|ing)?\b|\bmore than\b|\bwithin \d+"
+    r"|\bwithin (?:one|two|three|five|seven|ten)\b|\blimits?\b"
+    r"|\bapprov(?:al|es?|ed)\b|\bcalculated\b"
+    r"|\bmeans\b|\brefers to\b|\bexceptions?\b|\bdeduct(?:ed|ion)?\b|\bpenalt(?:y|ies)\b"
+    r"|\bworking days?\b|\bbusiness days?\b|\bvalid (?:for|until)\b",
+    re.I,
+)
+
+
+def keywords() -> re.Pattern[str]:
+    """Return the words that mark rules in the language of the workspace."""
+    return pick(KEYWORDS, _KEYWORDS_EN)
 
 
 def keyword_score(text: str) -> int:
     """Count the distinct rule words in a text."""
-    return len({m.group(0).casefold() for m in KEYWORDS.finditer(text)})
+    return len({m.group(0).casefold() for m in keywords().finditer(text)})
 
 
 @dataclass(frozen=True)
@@ -65,13 +82,19 @@ def _group_line(uid: str, groups: Iterable[Group], paths: dict[str, str]) -> str
     for g in groups:
         if uid not in g.members:
             continue
-        others = "；".join(paths[m] for m in g.members if m != uid)
+        others = w("；").join(paths[m] for m in g.members if m != uid)
         if g.kind == "series":
-            tag = "，内容可互相代表" if g.uniform else ""
-            return f"成套文件，共 {len(g.members)} 份{tag}，例如：{clip(others, 200)}"
+            tag = w("，内容可互相代表") if g.uniform else ""
+            return w("成套文件，共 {0} 份{1}，例如：{2}", len(g.members), tag, clip(others, 200))
         if g.kind == "versions":
-            tag = "这份是现行版" if g.current == uid else "现行版见其他文件" if g.current else ""
-            return f"同一内容有多个版本。{tag} 其他版本：{clip(others, 200)}"
+            tag = (
+                w("这份是现行版")
+                if g.current == uid
+                else w("现行版见其他文件")
+                if g.current
+                else ""
+            )
+            return w("同一内容有多个版本。{0} 其他版本：{1}", tag, clip(others, 200))
     return ""
 
 
@@ -79,18 +102,18 @@ def describe(work: Work, uid: str, name: str = "F", *, grouped: bool = True) -> 
     """Return the excerpt of a file from which its card is written."""
     doc = work.docs[uid]
     segs = work.of_doc[uid]
-    lines = [f"路径：{doc.path}"]
+    lines = [w("路径：{0}", doc.path)]
     if doc.copies:
-        lines.append(f"另存在：{clip('；'.join(doc.copies), 160)}")
+        lines.append(w("另存在：{0}", clip(w("；").join(doc.copies), 160)))
     group = _group_line(uid, work.groups, {u: d.path for u, d in work.docs.items()})
     if group and grouped:
         lines.append(group)
-    lines.append(f"段落目录（共 {len(segs)} 段）：")
+    lines.append(w("段落目录（共 {0} 段）：", len(segs)))
     step = max(1, len(segs) // 40)
     lines += [f"- {name}.{s.index + 1} {clip(s.label, 60)}" for s in segs[::step][:40]]
     for t in doc.content.tables[:4]:
-        columns = "、".join(c.name for c in t.columns[:25])
-        lines.append(f"表 {t.name}：{t.rows} 行；列：{clip(columns, 400)}")
+        columns = w("、").join(c.name for c in t.columns[:25])
+        lines.append(w("表 {0}：{1} 行；列：{2}", t.name, t.rows, clip(columns, 400)))
     shown = 0
     for s in segs[:4]:
         text = s.piece.text[: OPENING - shown]
@@ -104,11 +127,13 @@ def describe(work: Work, uid: str, name: str = "F", *, grouped: bool = True) -> 
     hits = sorted((x for x in scored if x[0]), key=lambda x: (-x[0], x[1].index))[:HITS]
     for _, s in sorted(hits, key=lambda x: x[1].index):
         text = s.piece.text
-        found = [m.start() for m in KEYWORDS.finditer(text)]
+        found = [m.start() for m in keywords().finditer(text)]
         start = max(0, found[0] - 60)
         if s.index < 4 and start + HIT_CHARS < OPENING and len(segs) == 1:
             continue
-        lines.append(f"[{name}.{s.index + 1} 关键词附近] {clip(text[start:], HIT_CHARS)}")
+        lines.append(
+            w("[{0}.{1} 关键词附近] {2}", name, s.index + 1, clip(text[start:], HIT_CHARS))
+        )
     return "\n".join(lines)
 
 
@@ -157,31 +182,31 @@ async def write_cards(work: Work, uids: list[str]) -> dict[str, Card]:
             cards[uid] = known.model_copy(update={"file": uid, "signals": signals})
     if work.llm.dry:
         if todo:
-            work.open["资料卡"] = len(todo)
+            work.open[w("资料卡")] = len(todo)
         return _ruled(work, cards)
-    work.say(f"资料卡：{len(uids)} 份文件，其中 {len(todo)} 份要写")
+    work.say(w("资料卡：{0} 份文件，其中 {1} 份要写", len(uids), len(todo)))
     general = skeleton_wishes(work.config)
 
     async def one(batch: list[Unit]) -> None:
         names = {f"F{n}": u.uid for n, u in enumerate(batch, 1)}
         body = "\n\n".join(f"### {n}\n{describe(work, uid, n)}" for n, uid in names.items())
         notes = [(n, work.docs[uid].treatment.note) for n, uid in names.items()]
-        wishes = [general, *(f"关于 {n}：{note}" for n, note in notes if note)]
+        wishes = [general, *(w("关于 {0}：{1}", n, note) for n, note in notes if note)]
         told = "\n".join(w for w in wishes if w)
-        answer = await work.llm.run("card", {"文件": body}, Cards, wishes=told)
+        answer = await work.llm.run("card", {w("文件"): body}, Cards, wishes=told)
         for card in answer.cards:
             uid = names.get(card.file.strip(), "")
             if uid and uid not in cards:
                 cards[uid] = _resolve(card, work.of_doc[uid])
                 work.keep(keys[uid], "card", cards[uid])
 
-    await work.each("资料卡", _pack(todo), one)
+    await work.each(w("资料卡"), _pack(todo), one)
     missing = [u for u in todo if u.uid not in cards]
     if missing:
-        await work.each("资料卡补写", [[u] for u in missing], one)
+        await work.each(w("资料卡补写"), [[u] for u in missing], one)
     for u in missing:
         if u.uid not in cards:
-            work.problem("资料卡", f"{work.docs[u.uid].path} 没有得到资料卡")
+            work.problem(w("资料卡"), w("{0} 没有得到资料卡", work.docs[u.uid].path))
     return _ruled(work, cards)
 
 
@@ -224,28 +249,37 @@ def folder_batches(paths: dict[str, str], limit: int = FOLDER_CARDS) -> list[lis
 
 def _some(answer: FolderSummary) -> str:
     empty = not (answer.topics or answer.entities or answer.off_topic)
-    return "材料不为空，但小结是空的" if empty else ""
+    return w("材料不为空，但小结是空的") if empty else ""
 
 
 def _divided(answer: DomainList) -> str:
-    return "" if answer.domains else "domains 不能为空"
+    return "" if answer.domains else w("domains 不能为空")
 
 
 async def summarize_folders(work: Work, cards: dict[str, Card]) -> list[FolderSummary]:
     """Condense the cards of neighbouring files into topics and entities."""
     batches = folder_batches({uid: work.docs[uid].path for uid in cards})
-    work.say(f"目录小结：{len(batches)} 份")
+    work.say(w("目录小结：{0} 份", len(batches)))
 
     async def one(batch: list[str]) -> FolderSummary:
         lines = []
         for n, uid in enumerate(batch, 1):
             c = cards[uid]
-            entities = "、".join(
-                e.name + (f"（{'/'.join(e.aliases[:3])}）" if e.aliases else "") for e in c.entities
+            entities = w("、").join(
+                e.name + (w("（{0}）", "/".join(e.aliases[:3])) if e.aliases else "")
+                for e in c.entities
             )
             lines.append(
-                f"F{n} {work.docs[uid].path}｜{c.purpose}｜{c.doc_type}/{c.authority}"
-                f"｜域：{'、'.join(c.domains)}｜实体：{entities}"
+                w(
+                    "F{0} {1}｜{2}｜{3}/{4}｜域：{5}｜实体：{6}",
+                    n,
+                    work.docs[uid].path,
+                    c.purpose,
+                    c.doc_type,
+                    c.authority,
+                    w("、").join(c.domains),
+                    entities,
+                )
             )
         body = "\n".join(lines)
         key = work.key("folder", FolderSummary, [body])
@@ -253,12 +287,12 @@ async def summarize_folders(work: Work, cards: dict[str, Card]) -> list[FolderSu
         if known is not None:
             return known
         folders = sorted({PurePosixPath(work.docs[u].path).parent.as_posix() for u in batch})
-        sections = {"目录": "\n".join(folders[:30]), "资料卡": body}
+        sections = {w("目录"): "\n".join(folders[:30]), w("资料卡"): body}
         answer = await work.llm.run("folder", sections, FolderSummary, accept=_some)
         work.keep(key, "folder", answer)
         return answer
 
-    return [s for s in await work.each("目录小结", batches, one) if s is not None]
+    return [s for s in await work.each(w("目录小结"), batches, one) if s is not None]
 
 
 def skeleton_material(
@@ -269,10 +303,11 @@ def skeleton_material(
     kinds = Counter(c.doc_type for c in cards.values())
     tops = Counter(PurePosixPath(d.path).parts[0] for d in work.docs.values())
     stats = [
-        f"文件 {len(work.docs)} 份，资料卡 {len(cards)} 张",
-        "顶层目录：" + "、".join(f"{k}（{v}）" for k, v in tops.most_common(40)),
-        "文件类型：" + "、".join(f"{k} {v}" for k, v in kinds.most_common()),
-        "资料卡业务域（出现次数）：" + "、".join(f"{k} {v}" for k, v in labels.most_common(LABELS)),
+        w("文件 {0} 份，资料卡 {1} 张", len(work.docs), len(cards)),
+        w("顶层目录：") + w("、").join(w("{0}（{1}）", k, v) for k, v in tops.most_common(40)),
+        w("文件类型：") + w("、").join(f"{k} {v}" for k, v in kinds.most_common()),
+        w("资料卡业务域（出现次数）：")
+        + w("、").join(f"{k} {v}" for k, v in labels.most_common(LABELS)),
     ]
     lines: list[str] = []
     size = 0
@@ -282,11 +317,11 @@ def skeleton_material(
         for topics in ranked:
             if row >= len(topics):
                 continue
-            line = f"- {topics[row].name}：{clip(topics[row].summary, 100)}"
+            line = w("- {0}：{1}", topics[row].name, clip(topics[row].summary, 100))
             size += estimate_tokens(line)
             if size <= TOPIC_TOKENS:
                 lines.append(line)
-    return {"统计信息": "\n".join(stats), "业务主题": "\n".join(lines)}
+    return {w("统计信息"): "\n".join(stats), w("业务主题"): "\n".join(lines)}
 
 
 def candidates(
@@ -323,9 +358,9 @@ def candidates(
         home = min(found, key=lambda d: (-found[d], d)) if found else shared
         if len(out[home]) >= CANDIDATES:
             continue
-        also = f"，又称 {'、'.join(list(aliases[key])[:5])}" if aliases[key] else ""
-        text = f"：{clip(meaning[key], 70)}" if meaning.get(key) else ""
-        out[home].append(f"- {names[key]}（提到 {mentions[key]} 次{also}）{text}")
+        also = w("，又称 {0}", w("、").join(list(aliases[key])[:5])) if aliases[key] else ""
+        text = w("：{0}", clip(meaning[key], 70)) if meaning.get(key) else ""
+        out[home].append(w("- {0}（提到 {1} 次{2}）{3}", names[key], mentions[key], also, text))
     return out
 
 
@@ -336,7 +371,7 @@ async def make_skeleton(
     stored = work.state.get("skeleton")
     if stored and not refresh:
         return Skeleton.model_validate_json(stored), False
-    work.say("正在确定业务域和核心实体")
+    work.say(w("正在确定业务域和核心实体"))
     wishes = skeleton_wishes(work.config)
 
     async def divide(sections: dict[str, str]) -> DomainList:
@@ -344,26 +379,31 @@ async def make_skeleton(
 
     def failed() -> BuildStopped:
         reason = work.problems[-1][1]
-        return BuildStopped(f"没有得到骨架，后续步骤无法进行，请重新运行。原因：{reason}")
+        return BuildStopped(w("没有得到骨架，后续步骤无法进行，请重新运行。原因：{0}", reason))
 
-    (answer,) = await work.each("业务域", [skeleton_material(work, cards, folders)], divide)
+    (answer,) = await work.each(w("业务域"), [skeleton_material(work, cards, folders)], divide)
     if answer is None:
         raise failed()
     objects = candidates(cards, folders, answer.domains)
-    overview = "\n".join(f"- {d.name}：{clip(d.summary, 80)}" for d in answer.domains)
+    overview = "\n".join(w("- {0}：{1}", d.name, clip(d.summary, 80)) for d in answer.domains)
 
     async def choose(domain: SkeletonDomain) -> DomainEntities:
         if not objects[domain.name]:
             return DomainEntities(entities=[])
-        about = f"要选择实体的业务域：{domain.name}。{domain.summary}\n\n全部业务域：\n{overview}"
-        sections = {"业务域": about, "候选对象": "\n".join(objects[domain.name])}
-        words = terms_in(work.config, sections["候选对象"])
+        about = w(
+            "要选择实体的业务域：{0}。{1}\n\n全部业务域：\n{2}",
+            domain.name,
+            domain.summary,
+            overview,
+        )
+        sections = {w("业务域"): about, w("候选对象"): "\n".join(objects[domain.name])}
+        words = terms_in(work.config, sections[w("候选对象")])
         told = "\n".join(w for w in [wishes, *words] if w)
         return await work.llm.run("entities", sections, DomainEntities, wishes=told)
 
     entities: list[SkeletonEntity] = []
     taken: set[str] = set()
-    chosen = await work.each("核心实体", answer.domains, choose)
+    chosen = await work.each(w("核心实体"), answer.domains, choose)
     for domain, found in zip(answer.domains, chosen, strict=True):
         if found is None:
             # Answers so far are cached, so running again only repeats this one.

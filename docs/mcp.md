@@ -2,7 +2,7 @@
 
 **English** · [简体中文](zh-CN/mcp.md)
 
-The `deepontology` server provides four read-only tools. The server returns plain text written in Chinese and formatted as Markdown. MCP structured output would make clients wrap results in JSON and escape every newline. Each response has an estimated token limit and ends with suggestions for the next call.
+The `deepontology` server provides four read-only tools. The server returns plain text formatted as Markdown, in the language of the map. MCP structured output would make clients wrap results in JSON and escape every newline. Each response has an estimated token limit and ends with suggestions for the next call.
 
 Recommended sequence
 
@@ -11,9 +11,17 @@ overview(task)  →  search(query)       →  get_node(id)                 →  
 Find files         Ask about missing rules  Check rules, relations, data   Read files and query tables
 ```
 
-The server instructions (INSTRUCTIONS) tell the agent to call `overview` once at the start and go straight to the files if the task names them. Ask one question per `search`. If there is no direct match, skip rephrasing and searching again. Use verified statements directly. After conversation compression, the agent can call `overview` again. Instructions and tool descriptions travel with every request, so they are short.
+The server instructions (INSTRUCTIONS) tell the agent to call `overview` once at the start and go straight to the files if the task names them. Ask one question per `search`. If there is no direct match, skip rephrasing and searching again. Use verified statements directly. Where files differ, use the version marked “for now”, or choose by the task and say so, and ask the user only when the choice would clearly change the result. After conversation compression, the agent can call `overview` again. Instructions and tool descriptions travel with every request, so they are short.
 
 **Avoiding repetition within a session.** The server remembers statements from its last 8 searches. `search` lists previously seen statements that are still relevant on one line, leaving room to show new statements in full. `overview` clears this memory. `get_node` can repeat statements within its output limits.
+
+**Where files differ.** An open contradiction never blocks an agent. Wherever one of its statements appears, the other versions follow with their sources, once per response. The program picks a version to use for now, without a model, when the files themselves give a reason:
+
+1. One side comes from a file that binds the workspace and the other only from reference material, a template or a draft.
+2. Both sides state a date and the same issuer, or none. The later one is used. Contracts and dates in the future are left out.
+3. Only one side is an internal policy.
+
+Otherwise, and for pairs that may only be about different cases, the response names no default and gives every version. It ends with what to do: choose by the file the task is about, say which one was used, and ask the user first if the choice would clearly change the result. A decision made with `deepontology fix` or in the browser replaces all this with the next build.
 
 ## overview(task="")
 
@@ -77,6 +85,7 @@ Use get_node to look up any of the following ID types.
 | Relation | Start and end nodes, how to read the relation, cardinality, join method (join), statements and evidence |
 | Business domain | Nodes and rules in the domain, files no node mentions and relations to other domains |
 | note | Statement and its parent node or relation |
+| Contradiction | Every version with its source, and which one to use for now |
 | Passage | Passage details and a prompt to use `read` |
 
 The limit is about 1,500 tokens. Separate multiple IDs with commas, up to 6 per call and about 2,250 tokens total.

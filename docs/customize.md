@@ -8,7 +8,7 @@ Build preferences and file rules go in `.deepontology/config.toml`. Corrections 
 | --- | --- | --- |
 | Explain your priorities and internal terms | `[guide]` | `deepontology config` |
 | Specify how to handle certain files | `[[files]]` | `deepontology rule` |
-| Correct an existing map | `corrections.json` | `deepontology fix` or click in the web interface |
+| Correct an existing map, settle contradictions | `corrections.json` | `deepontology fix` or click in the web interface |
 
 Run `deepontology build` again for changes to take effect. Use `build --dry-run` first to see how much work will repeat.
 
@@ -91,6 +91,14 @@ deepontology files                 # close reading, search only or excluded, and
 deepontology files 法规 --all       # Regulations
 deepontology files --only search --json
 ```
+
+## Language of the map
+
+```toml
+language = "en"   # or "zh"; decided from the files if left out
+```
+
+Set it with `deepontology init --lang en` or `deepontology config set language en`. The language decides which prompts the build uses, how it words summaries and caveats, and what agents receive. Quotes always stay in the language of the source. Changing it later makes the next build read everything again.
 
 ## Other settings
 

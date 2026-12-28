@@ -10,18 +10,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 - Build a map from a folder: survey, version grouping, close reading, quote checks, conflicts, incremental updates.
 - Four read-only MCP tools: `overview`, `search`, `get_node` and `read`, each with a command.
-- Command-line tools for building and maintaining maps: `init`, `build`, `status`, `doctor`, `install`, `fix`, `ui`.
+- Command-line tools for building and maintaining maps: `init`, `build`, `status`, `doctor`, `install`, `fix`, `ui`, `conflicts`.
 - Build settings and file rules specify what to read closely, how to interpret terms and which files to exclude from model requests.
 - `read` lists files on disk by folder or glob pattern, including empty files and files left out of the map.
 - `read` can query tables across multiple files in one SQL statement and can also query arrays of objects in JSON files.
 - `read` shows the formulas of a spreadsheet, with the range each one fills.
 - A demo that needs no key, and a skill that teaches agents to build and query maps.
-- Documentation in English and Chinese.
+- Documentation, commands, web page, prompts, tool output, agent skill and example in English and Chinese.
+- Contradictions wait for a decision: `deepontology conflicts` and a page in `deepontology ui` show both sides with their sources, and one click or `fix prefer` settles them. Until then agents get every version and, where the files give a reason, the one to use for now.
+- `deepontology demo --export` writes the example as one offline web page.
 - `bench/reproduce.py` recomputes the README results from the recorded sessions, and with `--full` runs the whole experiment again.
 
 ### Changed
 
-- `search` starts with the statements that answer the question best, whichever node they belong to.
+- `deepontology ui` opens with the contradictions to settle and a test query that shows what an agent receives. The map has its own page.
+- The page of a node puts verified caveats first and folds remarks on reading a table into one line per file.
+- `search` starts with the statements that answer the question best, whichever node they belong to, together with what other files say on the same subject.
 
 ### Fixed
 

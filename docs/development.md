@@ -29,6 +29,20 @@ SCORE=score.wav node render.mjs film en ../film-en.mp4
 
 The top of `render.mjs` lists the Node packages it needs. They are not dependencies of this project. Upload `social-preview.png` by hand in the settings of the GitHub repository.
 
+## Text in two languages
+
+Chinese sentences in the code are the keys of `src/deepontology/locale/en.json`. `t()` returns a text in the language of the interface, `w()` in the language of the map, and `pick()` chooses between a Chinese and an English pattern. The tests fail when a text has no translation or its placeholders differ. The texts of the web page have their own list in `ui.html`.
+
+To rebuild the bundled examples, copy `src/deepontology/example/<language>/workspace` elsewhere, build a map there and put its `graph.json` next to `workspace`.
+
+## Publish a release
+
+1. Set the version in `pyproject.toml`, update `CHANGELOG.md` and merge.
+2. Push a tag such as `v0.1.0`. `.github/workflows/release.yml` builds the package, tries the demo from the built wheel and uploads it to PyPI.
+3. `.github/workflows/pages.yml` publishes the online example whenever `main` changes.
+
+The upload needs a [trusted publisher](https://docs.pypi.org/trusted-publishers/) on PyPI for this repository, with the workflow `release.yml` and the environment `pypi`. The online example needs GitHub Pages with “GitHub Actions” as its source.
+
 ## Write a map by hand
 
 You can write a map without a model using the format in [model.md](model.md). See `examples/procurement/` for an example.
@@ -54,20 +68,22 @@ uv run deepontology search "请购单超过5万谁审批" --map .local/example.s
 │   ├── search.py           Multichannel retrieval and ranking
 │   ├── embed.py            Optional vectors, model management, indexing and nearest-neighbor queries
 │   ├── views.py            Text output for the four interfaces
+│   ├── disputes.py         Which side of an open contradiction to use for now
 │   ├── files.py            Workspace file access by path
 │   ├── tabular.py          Loading tabular files into SQLite for SQL queries
 │   ├── mcp_server.py       MCP server
-│   ├── ui.py, ui.html      Web interface with a two-level map, task trials and corrections
+│   ├── ui.py, ui.html      Web interface with contradictions, test queries, the map and corrections
+│   ├── i18n.py, locale/    Interface and map language, English texts
 │   ├── cli.py              Command-line arguments and query commands
 │   ├── manage.py           init, build, status, doctor, fix commands
 │   ├── settings.py         auth, config, rule, files commands
 │   ├── credentials.py      Keys stored in the user directory
 │   ├── jobs.py             Build locks, progress, background runs and stopping
-│   ├── skill/              Skill for agents using the command line
+│   ├── skill/              Skill for agents using the command line, one per language
 │   ├── project.py          Finding .deepontology and handling exit codes
 │   ├── clients.py          MCP configuration per client and skill installation
 │   ├── corrections.py      Reading and writing manual corrections
-│   ├── demo.py, example/   Bundled fictional workspace and prebuilt map
+│   ├── demo.py, example/   Bundled fictional workspace and prebuilt map, one per language
 │   └── build/              Build pipeline
 │       ├── inventory.py    Survey and exclusion rules
 │       ├── parsers.py      Parsers for each format
@@ -97,7 +113,7 @@ uv run deepontology search "请购单超过5万谁审批" --map .local/example.s
 │       ├── config.py       Model and task settings
 │       ├── llm.py          Model calls
 │       ├── schemas.py      Output formats for 14 tasks
-│       └── prompts/        Prompts for 14 tasks
+│       └── prompts/        Prompts for 14 tasks, English versions in en/
 ├── examples/procurement/   Fictional example with map JSON and workspace files
 ├── examples/build.toml     Sample build configuration
 ├── bench/                  Workspace-Bench scripts and results from two rounds (see bench/README.md)

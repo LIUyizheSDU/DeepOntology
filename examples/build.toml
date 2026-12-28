@@ -1,56 +1,59 @@
-# 建图配置示例。复制一份，按需修改，用 --config 传入。
-# 不写 [models] 时只解析文件、建全文索引，不调用模型。
+# Sample build configuration. Copy it, change what you need and pass it with --config.
+# Without [models], files are only parsed and indexed for full-text search. No model is called.
+
+# Language of the map, "en" or "zh". Decided from the files if left out.
+# language = "en"
 
 [scan]
-# .gitignore 语法。也可以在工作区根目录放一个 .ontologyignore 文件。
+# .gitignore syntax. A file named .ontologyignore in the workspace root works too.
 ignore = []
 
-# 可选：要求和内部用语，说明见 docs/zh-CN/customize.md。
+# Optional: what matters and what internal terms mean. See docs/customize.md.
 # [guide]
-# about = "灯具公司的运营部，负责采购、仓储和客服"
-# focus = ["审批权限和金额门槛", "指标口径"]
-# skip = ["活动宣传文案"]
+# about = "Operations team of a lighting company: purchasing, warehousing and customer service"
+# focus = ["approval limits", "metric definitions"]
+# skip = ["campaign copy"]
 # [guide.terms]
-# "GMV" = "含退款，不含运费"
+# "GMV" = "includes refunds, excludes shipping"
 
-# 可选：文件规则，可以写多条，同一选项以后面的为准。
+# Optional: rules for certain files. There can be several; for the same option the last one counts.
 # [[files]]
-# match = "法规/**"
+# match = "regulations/**"
 # read = "full" # auto / full / search / ignore
 # type = "policy"
-# note = "国家标准，必须遵守"
+# note = "National standard, mandatory"
 # [[files]]
-# match = ["人事/**", "薪资*.xlsx"]
-# send = false # 不发给模型，只在本地建索引
+# match = ["hr/**", "payroll*.xlsx"]
+# send = false # not sent to the model, only indexed locally
 
-# 一次构建最多让模型做多少事。下面是默认值。
+# The most that one build may ask of the model. These are the defaults.
 [limits]
-extract_tokens = 3000000 # 深抽取最多读多少原文 token
-file_share = 0.1 # 其他文件轮到之前，单个文件最多占多少预算
-file_tokens = 40000 # 单个文件总共最多读多少，其余只供检索
-report_tokens = 12000 # 报告等不以规定为主的文件最多读多少
-tables = 600 # 最多解释多少种表结构
-vision_pages = 2000 # 最多读多少张图片和扫描页
+extract_tokens = 3000000 # tokens of source text for close reading
+file_share = 0.1 # share of the budget one file may take before the others had their turn
+file_tokens = 40000 # the most read from one file; the rest is only searchable
+report_tokens = 12000 # the most read from reports and other files that mainly hold no rules
+tables = 600 # table structures to explain
+vision_pages = 2000 # images and scanned pages to transcribe
 vision_pages_per_file = 40
-audit_share = 0.03 # 试抽占深抽取预算的比例
+audit_share = 0.03 # share of close reading spent on random passages, to check the selection
 
 [models.default]
 base_url = "https://api.deepseek.com"
 model = "deepseek-flash"
-api_key_env = "DEEPSEEK_API_KEY" # 密钥的名称：同名环境变量，或用 deepontology auth set 保存
+api_key_env = "DEEPSEEK_API_KEY" # name of the key: an environment variable, or stored with deepontology auth set
 vision = true
-concurrency = 16 # 被限流时会自动降低
-# 其他兼容 OpenAI 接口的服务如果不认识 thinking 参数，改成 "none"
+concurrency = 16 # lowered automatically when the service limits requests
+# Use "none" for other OpenAI-compatible services that do not know the thinking parameter
 thinking_style = "deepseek"
 
-# 可选：资料卡、核验等简单任务用的小模型。不写就用 default。
+# Optional: a small model for simple tasks such as file cards and checks. Falls back to default.
 # [models.small]
 # base_url = "https://api.example.com/v1"
 # model = "small-model"
 # api_key_env = "SMALL_MODEL_KEY"
 # thinking_style = "none"
 
-# 可选：读扫描页和图片的视觉模型。不写就用 default（需要 vision = true）。
+# Optional: a vision model for scans and images. Falls back to default (which then needs vision = true).
 # [models.vision]
 # base_url = "https://api.example.com/v1"
 # model = "vision-model"
@@ -58,7 +61,7 @@ thinking_style = "deepseek"
 # vision = true
 # thinking_style = "none"
 
-# 可选：按任务调整。model 取 default / small / vision，thinking 取 off / low / high。
+# Optional: settings per task. model is default, small or vision; thinking is off, low or high.
 # [tasks]
 # card = { model = "small", thinking = "off" }
-# extract = { model = "default", thinking = "high" }  # 更完整，但慢 2 到 3 倍
+# extract = { model = "default", thinking = "high" }  # more complete, but 2 to 3 times slower

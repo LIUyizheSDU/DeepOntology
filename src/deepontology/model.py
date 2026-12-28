@@ -200,6 +200,18 @@ class Segment(_Strict):
     text: str | None = None
 
 
+class Dispute(_Strict):
+    """Statements that contradict each other, or that nobody could tell apart yet."""
+
+    id: str = Field(pattern=ID_PATTERN)
+    topic: str = ""
+    #: ``conflict``: they cannot both hold. ``unclear``: the sources do not say why they differ.
+    kind: Literal["conflict", "unclear"] = "conflict"
+    text: str = ""
+    #: IDs of the notes on each side; notes on one side agree.
+    sides: list[list[str]] = Field(min_length=2)
+
+
 class Domain(_Strict):
     """A business area that groups nodes for navigation only."""
 
@@ -227,6 +239,10 @@ class Graph(_Strict):
     edges: list[Edge] = []
     sources: list[Source] = []
     segments: list[Segment] = []
+    #: What a person still has to decide.
+    disputes: list[Dispute] = []
+    #: Groups of similar statements that a build left uncompared.
+    uncompared: int = Field(default=0, ge=0)
 
     @model_validator(mode="after")
     def _references(self) -> Graph:
@@ -270,6 +286,8 @@ class Graph(_Strict):
             claim("note", note.id)
         for s in self.segments:
             claim("segment", s.id)
+        for x in self.disputes:
+            claim("dispute", x.id)
 
         domains = {d.id for d in self.domains}
         nodes = {n.id for n in self.nodes}
@@ -305,6 +323,11 @@ class Graph(_Strict):
             for ref in refs:
                 if ref.segment not in segments:
                     problems.append(f"{owner}: unknown segment {ref.segment}")
+        notes = {note.id for _, note in self.notes()}
+        for x in self.disputes:
+            for ident in (i for side in x.sides for i in side):
+                if ident not in notes:
+                    problems.append(f"dispute {x.id}: unknown note {ident}")
         for s in self.segments:
             if s.source not in paths:
                 problems.append(f"segment {s.id}: unknown source {s.source}")

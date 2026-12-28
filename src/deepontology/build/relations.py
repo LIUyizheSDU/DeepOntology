@@ -13,7 +13,8 @@ from dataclasses import replace
 from datetime import datetime
 from pathlib import PurePosixPath
 
-from ..text import clip
+from ..i18n import w
+from ..text import clip, sentences
 from .grouping import Group, Item, content_overlap
 from .pipeline import Document
 from .schemas import FileRelation
@@ -23,7 +24,6 @@ from .work import Work
 SHOWN = 6
 OPENING = 260
 DIFFERENCE = 700
-_SENTENCE = re.compile(r"\n+|(?<=[。！？；])")
 
 
 def _text(doc: Document) -> str:
@@ -55,7 +55,7 @@ def _subject(path: str) -> str:
 
 
 def _lines(text: str) -> list[str]:
-    return [s.strip() for s in _SENTENCE.split(text[:60_000]) if len(s.strip()) >= 4]
+    return [s.strip() for s in sentences(text[:60_000]) if len(s.strip()) >= 4]
 
 
 def _sample(group: Group) -> list[str]:
@@ -80,28 +80,37 @@ def material(group: Group, docs: dict[str, Document]) -> tuple[dict[str, str], d
         doc = docs[uid]
         changed = datetime.fromtimestamp(doc.mtime_ns / 1e9).strftime("%Y-%m-%d")
         size = sum(p.tokens for p in doc.content.pieces)
-        info.append(f"- {name}：{doc.path}（约 {size} token，修改于 {changed}）")
+        info.append(w("- {0}：{1}（约 {2} token，修改于 {3}）", name, doc.path, size, changed))
         text = _text(doc)
-        parts.append(f"### {name} 开头\n{clip(text, OPENING)}")
+        parts.append(w("### {0} 开头\n{1}", name, clip(text, OPENING)))
         if uid == shown[0]:
             continue
         item = Item(doc.uid, doc.path, doc.content.features)
         jaccard, contained = content_overlap(lead, item)
-        facts.append(f"- {name} 与 F1：相似度 {jaccard:.0%}，较短一份有 {contained:.0%} 在另一份中")
+        facts.append(
+            w(
+                "- {0} 与 F1：相似度 {1:.0%}，较短一份有 {2:.0%} 在另一份中",
+                name,
+                jaccard,
+                contained,
+            )
+        )
         own = _lines(text)
         only = "\n".join(line for line in own if line not in base)
         lost = "\n".join(line for line in _lines(_text(first)) if line not in set(own))
-        parts.append(f"### 只在 {name}、不在 F1 中\n{only[:DIFFERENCE] or '（无）'}")
-        parts.append(f"### 只在 F1、不在 {name} 中\n{lost[: DIFFERENCE // 2] or '（无）'}")
+        parts.append(w("### 只在 {0}、不在 F1 中\n{1}", name, only[:DIFFERENCE] or w("（无）")))
+        parts.append(
+            w("### 只在 F1、不在 {0} 中\n{1}", name, lost[: DIFFERENCE // 2] or w("（无）"))
+        )
     rest = [docs[uid].path for uid in group.members if uid not in shown]
     if rest:
-        info.append(f"- 同组还有 {len(rest)} 份没有展示，例如：" + "；".join(rest[:12]))
-    facts.insert(0, f"- 程序的初步判断：{group.kind}（{group.reason}），只供参考")
+        info.append(w("- 同组还有 {0} 份没有展示，例如：", len(rest)) + w("；").join(rest[:12]))
+    facts.insert(0, w("- 程序的初步判断：{0}（{1}），只供参考", group.kind, group.reason))
     return (
         {
-            "文件信息": "\n".join(info),
-            "程序比对结果": "\n".join(facts),
-            "内容片段": "\n\n".join(parts),
+            w("文件信息"): "\n".join(info),
+            w("程序比对结果"): "\n".join(facts),
+            w("内容片段"): "\n\n".join(parts),
         },
         names,
     )
@@ -187,22 +196,24 @@ async def decide(work: Work) -> dict[str, int]:
     """Replace the program's candidates by the model's decisions."""
     fixed = [g for g in work.groups if g.sure]
     open_ = [g for g in work.groups if not g.sure]
-    work.say(f"判断文件关系：{len(open_)} 组")
+    work.say(w("判断文件关系：{0} 组", len(open_)))
 
     async def one(group: Group) -> Group | None:
         sections, names = material(group, work.docs)
         info = "\n".join(work.docs[m].key for m in group.members)
-        key = work.key("relation", FileRelation, [group.kind, info, sections["内容片段"]])
+        key = work.key("relation", FileRelation, [group.kind, info, sections[w("内容片段")]])
         answer = work.recall(key, FileRelation)
         if answer is None:
             answer = await work.llm.run("relation", sections, FileRelation)
             work.keep(key, "relation", answer)
         decided = apply(group, answer, names, work.docs)
         if decided is None:
-            work.problem("分组", f"拆开 {len(group.members)} 份（{clip(answer.reason, 80)}）")
+            work.problem(
+                w("分组"), w("拆开 {0} 份（{1}）", len(group.members), clip(answer.reason, 80))
+            )
         return decided
 
-    answers = await work.each("判断文件关系", open_, one)
+    answers = await work.each(w("判断文件关系"), open_, one)
     before = {g.id: g.kind for g in open_}
     kept = [g for g in answers if g is not None]
     work.groups = fixed + kept

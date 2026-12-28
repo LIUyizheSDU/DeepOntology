@@ -3,8 +3,13 @@
 from __future__ import annotations
 
 import os
+import sqlite3
+import tomllib
+from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
+
+from .i18n import Language, t
 
 FOLDER = ".deepontology"
 MAP = "map.sqlite"
@@ -49,6 +54,27 @@ def find_project(start: Path) -> Project | None:
     return None
 
 
+def language_at(project: Project | None) -> Language | None:
+    """Return the language of a workspace: what its configuration or its last build says."""
+    if project is None:
+        return None
+    found: object = None
+    try:
+        found = tomllib.loads(project.config.read_text(encoding="utf-8")).get("language")
+    except (OSError, ValueError):
+        pass
+    state = project.folder / "state.sqlite"
+    if not found and state.is_file():
+        try:
+            with closing(sqlite3.connect(f"file:{state}?mode=ro", uri=True)) as db:
+                row = db.execute("SELECT value FROM meta WHERE key = 'language'").fetchone()
+        except sqlite3.DatabaseError:
+            row = None
+        # Builds from before there was a choice were Chinese.
+        found = row[0] if row else "zh"
+    return "en" if found == "en" else "zh" if found == "zh" else None
+
+
 def find_map(given: Path | None = None) -> Path:
     """Return the map to use: the given one, the environment's, or the nearest project's."""
     if given is None and os.environ.get(MAP_VARIABLE):
@@ -59,14 +85,16 @@ def find_map(given: Path | None = None) -> Path:
         for path in choices:
             if path.is_file():
                 return path.resolve()
-        raise CliError(f"没有找到图谱：{given}", "检查路径，或先运行 deepontology build", NO_MAP)
+        raise CliError(
+            t("没有找到图谱：{0}", given), t("检查路径，或先运行 deepontology build"), NO_MAP
+        )
     project = find_project(Path.cwd())
     if project is None:
         raise CliError(
-            "当前目录和上级目录都没有图谱",
-            "在工作区里运行 deepontology init，或用 --map 指定图谱；deepontology demo 可看示例",
+            t("当前目录和上级目录都没有图谱"),
+            t("在工作区里运行 deepontology init，或用 --map 指定图谱；deepontology demo 可看示例"),
             NO_MAP,
         )
     if not project.map.is_file():
-        raise CliError(f"{project.root} 还没有建图", "运行 deepontology build", NO_MAP)
+        raise CliError(t("{0} 还没有建图", project.root), t("运行 deepontology build"), NO_MAP)
     return project.map

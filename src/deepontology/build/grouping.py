@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from typing import Literal
 
+from ..i18n import w
 from ..model import normalize
 from .content import Features
 from .inventory import kind_of
@@ -49,11 +50,14 @@ MIN_TEXT = 40
 #: Below this many text windows, a form's fixed wording outweighs its content.
 LONG_TEXT = 800
 
+_MONTHS = "january|february|march|april|june|july|august|september|october|november|december"
 _DATE = re.compile(
     r"(?<!\d)(?:19|20)\d{2}(?:[-_.年/]?(?:0?[1-9]|1[0-2])(?!\d)(?:[-_.月/]?\d{1,2}(?!\d)日?)?)?"
     r"(?:年度?|月份?|日)?(?:[-_ ]?(?:Q[1-4]|第?[一二三四1-4]季度|[上下]半年|H[12]))?"
     r"|(?<!\d)\d{1,2}月份?(?:\d{1,2}日)?|(?<![A-Za-z])Q[1-4](?!\d)|第?[一二三四]季度|[上下]半年"
-    r"|[一二三四五六七八九十]{1,2}月份?",
+    r"|[一二三四五六七八九十]{1,2}月份?"
+    rf"|(?<![a-z])(?:{_MONTHS})(?![a-z])(?:[-_. ]?(?:19|20)\d{{2}})?"
+    r"|(?<![a-z])(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[-_. ]?(?:19|20)\d{2}(?!\d)",
     re.I,
 )
 _VERSION = re.compile(
@@ -68,7 +72,8 @@ _OLD = re.compile(r"旧版|作废|废止|已失效|(?<![a-z])old(?![a-z])", re.I
 _COPY = re.compile(r"\s*[（(]\d{1,3}[)）]\s*$|[-_ ]*(?:副本|copy)(?:\s*\d+)?\s*$", re.I)
 _NORMATIVE = re.compile(
     r"制度|办法|规定|规范|规程|流程|手册|指南|标准|细则|政策|章程|守则|指引|方针"
-    r"|policy|policies|guideline|handbook|manual|standard|procedure|(?<![a-z])sop(?![a-z])",
+    r"|policy|policies|guideline|handbook|manual|standard|procedure|(?<![a-z])sop(?![a-z])"
+    r"|regulation|(?<![a-z])rules(?![a-z])|code of conduct",
     re.I,
 )
 _SEPARATORS = re.compile(r"[\s_\-—.·（）()【】\[\]]+")
@@ -133,6 +138,10 @@ class Group:
 def _date_key(text: str) -> str:
     year = re.search(r"(?:19|20)\d{2}", text)
     rest = text[year.end() :] if year else text
+    named_month = re.search(r"jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec", text, re.I)
+    if named_month:
+        month = "janfebmaraprmayjunjulaugsepoctnovdec".index(named_month.group(0).casefold()) // 3
+        return f"{year.group(0) if year else '0000'}-{month + 1:02d}"
     quarter = re.search(r"Q([1-4])", rest, re.I)
     words = {"一": 1, "二": 2, "三": 3, "四": 4, "上": 2, "下": 4}
     named = re.search(r"([一二三四])季度|([上下])半年", rest)
@@ -232,7 +241,7 @@ def _series(items: list[Item], reason: str, *, subjects: bool = False) -> Group:
             id=_group_id("series", ids),
             kind="series",
             members=ids,
-            reason=f"{reason}，但主题各不相同，需要逐份处理",
+            reason=w("{0}，但主题各不相同，需要逐份处理", reason),
             representatives=ids,
             uniform=False,
         )
@@ -302,7 +311,7 @@ def _find_series(items: list[Item]) -> list[Group]:
             if len(cores) == 1 and (marked or cluster[0].name.normative):
                 continue  # Same name apart from a version, year or copy mark.
             if len(cluster) >= MIN_SERIES or (len(cluster) == 2 and dated):
-                groups.append(_series(cluster, "同一目录、文件名只差编号或日期，结构相同"))
+                groups.append(_series(cluster, w("同一目录、文件名只差编号或日期，结构相同")))
                 used.update(i.uid for i in cluster)
     # Numbered records of one template that were filed into different folders.
     scattered: dict[tuple[str, str], list[Item]] = defaultdict(list)
@@ -315,7 +324,7 @@ def _find_series(items: list[Item]) -> list[Group]:
         short = [i for i in members if i.features.rows or i.features.text_size < LONG_TEXT]
         for cluster in _clusters(_order(short), same_structure):
             if len(cluster) >= MIN_SERIES:
-                groups.append(_series(cluster, "分散在不同目录，文件名只差编号，结构相同"))
+                groups.append(_series(cluster, w("分散在不同目录，文件名只差编号，结构相同")))
                 used.update(i.uid for i in cluster)
     # Same columns or keys under unrelated names, e.g. one table per product.
     shapes: dict[tuple[str, str, frozenset[str]], list[Item]] = defaultdict(list)
@@ -328,7 +337,7 @@ def _find_series(items: list[Item]) -> list[Group]:
     for members in shapes.values():
         cores = {i.name.core for i in members}
         if len(members) >= 5 and len(cores) > 1:
-            reason = "同一目录，列名、字段或标题结构完全相同"
+            reason = w("同一目录，列名、字段或标题结构完全相同")
             groups.append(_series(members, reason, subjects=True))
     return groups
 
@@ -395,7 +404,7 @@ def _versions(items: list[Item]) -> Group:
         id=_group_id("versions", ids),
         kind="versions",
         members=ids,
-        reason="内容大段重合",
+        reason=w("内容大段重合"),
         current=current,
         basis=basis,
     )
@@ -408,7 +417,9 @@ def _identical(items: list[Item]) -> list[Group]:
         if item.features.digest:
             same[item.features.digest].append(item)
     return [
-        _copies(members, "文字完全相同", sure=True) for members in same.values() if len(members) > 1
+        _copies(members, w("文字完全相同"), sure=True)
+        for members in same.values()
+        if len(members) > 1
     ]
 
 
@@ -478,7 +489,7 @@ def _join_templates(items: list[Item], groups: list[Group]) -> list[Group]:
         if len(members) < MIN_SERIES:
             continue
         gone.update(component)
-        joined.append(_series(members, "使用同一模板，分散在不同目录或名称不同"))
+        joined.append(_series(members, w("使用同一模板，分散在不同目录或名称不同")))
     kept = [g for n, g in enumerate(series) if n not in gone]
     return kept + joined + others
 
@@ -536,7 +547,7 @@ def find_groups(items: list[Item]) -> list[Group]:
     groups = list(series)
     replaced: set[int] = set()
     for members in connected(len(pool), same):
-        group = _copies([pool[i] for i in members], "文字几乎相同，格式不同")
+        group = _copies([pool[i] for i in members], w("文字几乎相同，格式不同"))
         groups.append(group)
         replaced.update(i for i in members if pool[i].uid != group.current)
     edits = [
@@ -547,7 +558,7 @@ def find_groups(items: list[Item]) -> list[Group]:
     for members in connected(len(pool), edits):
         group = _versions([pool[i] for i in members])
         if rewritten & set(members):
-            group.reason = "同一目录，文件名只差版本号，但部分版本内容差别较大"
+            group.reason = w("同一目录，文件名只差版本号，但部分版本内容差别较大")
         groups.append(group)
     groups = _join_templates(usable, groups)
 
@@ -570,7 +581,9 @@ def find_groups(items: list[Item]) -> list[Group]:
                 id=_group_id(kind, ids),
                 kind=kind,
                 members=ids,
-                reason="短文件的内容几乎都在长文件里" if excerpt else "有大段相同文字，关系不明",
+                reason=w("短文件的内容几乎都在长文件里")
+                if excerpt
+                else w("有大段相同文字，关系不明"),
                 current=ids[0] if excerpt else "",
             )
         )

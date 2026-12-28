@@ -1,0 +1,8 @@
+supplier_id,name,category,status,approved_on,lead_time_days
+S001,Mingche Optics,light sources,approved,2023-05-10,12
+S002,Haitang Hardware,structural parts,approved,2022-11-03,9
+S003,Yuanfan Packaging,packaging,approved,2024-02-18,5
+S004,Beichen Drivers,LED drivers,suspended,2023-08-22,18
+S005,Qingmu Logistics,logistics,approved,2024-06-01,2
+S006,Ruian Testing,testing,approved,2024-09-12,7
+S007,Lihe Drivers,LED drivers,approved,2025-04-08,15

@@ -12,6 +12,7 @@ from collections import Counter
 from collections.abc import Sequence
 from typing import Any
 
+from ..i18n import w
 from ..locate import markdown_table
 from ..text import clip, estimate_tokens
 from .blocks import Block, Column, Table
@@ -38,7 +39,7 @@ def text_of(value: Any) -> str:
     if value is None:
         return ""
     if isinstance(value, bool):
-        return "是" if value else "否"
+        return w("是") if value else w("否")
     if isinstance(value, float):
         return str(int(value)) if value.is_integer() and abs(value) < 1e15 else f"{value:.10g}"
     if isinstance(value, dt.datetime):
@@ -249,21 +250,29 @@ def _column(name: str, values: list[Any], formula: str) -> Column:
 
 
 def _describe(table: Table) -> str:
-    labels = {"number": "数值", "date": "日期", "bool": "是否", "text": "文本", "mixed": "混合"}
-    lines = [f"共 {table.rows} 行数据，{len(table.columns)} 列。"]
+    labels = {
+        "number": w("数值"),
+        "date": w("日期"),
+        "bool": w("是否"),
+        "text": w("文本"),
+        "mixed": w("混合"),
+    }
+    lines = [w("共 {0} 行数据，{1} 列。", table.rows, len(table.columns))]
     for c in table.columns:
         facts = [labels.get(c.type, c.type)]
         if c.filled < 1:
-            facts.append(f"填写率 {c.filled:.0%}")
+            facts.append(w("填写率 {0:.0%}", c.filled))
         if c.unique:
-            facts.append("每行不同")
+            facts.append(w("每行不同"))
         if c.low:
-            facts.append(f"{c.low} 至 {c.high}" if c.low != c.high else f"均为 {c.low}")
+            facts.append(
+                w("{0} 至 {1}", c.low, c.high) if c.low != c.high else w("均为 {0}", c.low)
+            )
         if c.values:
-            facts.append("取值：" + "、".join(c.values))
+            facts.append(w("取值：") + w("、").join(c.values))
         if c.formula:
-            facts.append(f"公式：{c.formula}")
-        lines.append(f"- {c.name}：" + "，".join(facts))
+            facts.append(w("公式：{0}", c.formula))
+        lines.append(w("- {0}：", c.name) + w("，").join(facts))
     return "\n".join(lines)
 
 
@@ -303,7 +312,9 @@ def table_block(
             label = names[i] if i < len(names) else ""
             if not label and not any(text_of(v) for v in values):
                 continue
-            columns.append(_column(label or f"第{i + 1}列", values, (formulas or {}).get(i, "")))
+            columns.append(
+                _column(label or w("第{0}列", i + 1), values, (formulas or {}).get(i, ""))
+            )
         hashes, distinct = sketch("\x1f".join(text_of(v) for v in r) for r in body)
         table = Table(
             row_hashes=hashes,
@@ -321,16 +332,16 @@ def table_block(
         parts = [*prefix, whole]
         used = [f"{c.name} = {c.formula}" for c in table.columns if c.formula] if table else []
         if used:
-            parts.append("公式：" + "；".join(used))
+            parts.append(w("公式：") + w("；").join(used))
     elif table is not None:
         extra = 1 if head is None or top is None else head - top + 1
         sample = markdown_table(shown[: SAMPLE_ROWS + extra])
-        parts = [*prefix, _describe(table), f"前 {SAMPLE_ROWS} 行：", sample]
+        parts = [*prefix, _describe(table), w("前 {0} 行：", SAMPLE_ROWS), sample]
     else:
         # A form or free layout: keep the text of the first rows, without empty cells.
         lines = [" | ".join(v for v in r if v) for r in shown]
         parts = [*prefix, "\n".join(x for x in lines if x)]
         if len(rows) > 400:
-            parts.append(f"（共 {len(rows)} 行，只收录前 400 行）")
+            parts.append(w("（共 {0} 行，只收录前 400 行）", len(rows)))
     text = "\n\n".join(p for p in parts if p)
     return Block(kind="table", text=text, locator=locator, atomic=True, title=name), table

@@ -10,6 +10,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Any
 
+from .i18n import interface, t
 from .project import CliError
 
 NAME = "deepontology"
@@ -66,7 +67,7 @@ def install(client: Client, folder: Path, map_path: Path) -> Path:
     path = folder / client.path
     text = snippet(client, map_path)
     old = path.read_text(encoding="utf-8") if path.is_file() else ""
-    by_hand = CliError(f"{path} 不是可以自动修改的格式", f"请手动加入：\n{text}")
+    by_hand = CliError(t("{0} 不是可以自动修改的格式", path), t("请手动加入：\n{0}", text))
     if client.section:
         try:
             data = json.loads(old) if old.strip() else {}
@@ -84,7 +85,7 @@ def install(client: Client, folder: Path, map_path: Path) -> Path:
         if NAME in servers:
             if servers[NAME] == server_entry(map_path):
                 return path
-            raise CliError(f"{path} 里已有 {NAME}", f"请手动改成：\n{text}")
+            raise CliError(t("{0} 里已有 {1}", path, NAME), t("请手动改成：\n{0}", text))
         new = f"{old.rstrip()}\n\n{text}" if old.strip() else text
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(new, encoding="utf-8")
@@ -92,8 +93,8 @@ def install(client: Client, folder: Path, map_path: Path) -> Path:
 
 
 def skill_files() -> dict[str, str]:
-    """Return the files of the skill by their path inside its folder."""
-    root = resources.files(__package__) / "skill"
+    """Return the files of the skill, in the interface language, by their path in its folder."""
+    root = resources.files(__package__) / "skill" / interface()
     out = {"SKILL.md": (root / "SKILL.md").read_text(encoding="utf-8")}
     for item in sorted((root / "references").iterdir(), key=lambda x: x.name):
         if item.name.endswith(".md"):

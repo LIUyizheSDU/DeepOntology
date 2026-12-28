@@ -1,0 +1,49 @@
+request_id,requested_on,department,department_manager,supplier_id,category,amount_including_tax,approved_by,status,emergency
+PR2025001,2025-03-06,Operations,Gu Nian,S003,packaging,29600,operations director,approved,no
+PR2025002,2025-03-10,Product,Shen Yizhou,S006,testing,6400,department manager,approved,no
+PR2025003,2025-03-13,Product,Shen Yizhou,S007,LED drivers,24800,operations director,approved,no
+PR2025004,2025-03-17,Product,Shen Yizhou,S005,logistics,46800,general manager,approved,no
+PR2025005,2025-03-21,Product,Shen Yizhou,S002,structural parts,6400,department manager,approved,no
+PR2025006,2025-03-24,Support,Wen Lan,S004,LED drivers,6400,department manager,approved,no
+PR2025007,2025-03-28,Product,Shen Yizhou,S002,structural parts,46800,general manager,approved,no
+PR2025008,2025-03-31,Product,Shen Yizhou,S004,LED drivers,72000,general manager,approved,no
+PR2025009,2025-04-04,Operations,Gu Nian,S001,light sources,31500,operations director,approved,no
+PR2025010,2025-04-08,Product,Shen Yizhou,S006,testing,72000,general manager,approved,no
+PR2025011,2025-04-11,Support,Wen Lan,S005,logistics,2800,department manager,approved,no
+PR2025012,2025-04-15,Product,Shen Yizhou,S002,structural parts,46800,general manager,approved,no
+PR2025013,2025-04-18,Operations,Gu Nian,S007,LED drivers,18500,operations director,approved,no
+PR2025014,2025-04-22,Operations,Gu Nian,S004,LED drivers,46800,general manager,approved,yes
+PR2025015,2025-04-26,Warehouse,Luo Chuan,S001,light sources,46800,general manager,approved,no
+PR2025016,2025-04-29,Operations,Gu Nian,S007,LED drivers,6400,department manager,approved,no
+PR2025017,2025-05-03,Operations,Gu Nian,S005,logistics,24800,operations director,approved,no
+PR2025018,2025-05-06,Product,Shen Yizhou,S001,light sources,72000,general manager,approved,no
+PR2025019,2025-05-10,Operations,Gu Nian,S001,light sources,31500,general manager,approved,no
+PR2025020,2025-05-14,Support,Wen Lan,S006,testing,24800,operations director,approved,no
+PR2025021,2025-05-17,Support,Wen Lan,S004,LED drivers,24800,operations director,approved,no
+PR2025022,2025-05-21,Operations,Gu Nian,S003,packaging,9800,department manager,approved,no
+PR2025023,2025-05-24,Operations,Gu Nian,S006,testing,6400,department manager,approved,no
+PR2025024,2025-05-28,Warehouse,Luo Chuan,S005,logistics,46800,general manager,approved,no
+PR2025025,2025-06-01,Warehouse,Luo Chuan,S004,LED drivers,31500,general manager,approved,no
+PR2025026,2025-06-04,Product,Shen Yizhou,S003,packaging,6400,department manager,approved,no
+PR2025027,2025-06-08,Support,Wen Lan,S005,logistics,31500,operations director,approved,no
+PR2025028,2025-06-11,Warehouse,Luo Chuan,S007,LED drivers,9800,department manager,approved,no
+PR2025029,2025-06-15,Support,Wen Lan,S004,LED drivers,2800,department manager,approved,no
+PR2025030,2025-06-19,Product,Shen Yizhou,S006,testing,46800,general manager,approved,no
+PR2025031,2025-06-22,Warehouse,Luo Chuan,S005,logistics,24800,operations director,approved,no
+PR2025032,2025-06-26,Warehouse,Luo Chuan,S006,testing,72000,general manager,approved,no
+PR2025033,2025-06-29,Support,Wen Lan,S004,LED drivers,6400,department manager,approved,yes
+PR2025034,2025-07-03,Product,Shen Yizhou,S007,LED drivers,18500,operations director,approved,no
+PR2025035,2025-07-07,Product,Shen Yizhou,S004,LED drivers,2800,department manager,approved,no
+PR2025036,2025-07-10,Warehouse,Luo Chuan,S006,testing,118000,general manager,approved,no
+PR2025037,2025-07-14,Support,Wen Lan,S005,logistics,18500,operations director,approved,no
+PR2025038,2025-07-17,Support,Wen Lan,S006,testing,118000,general manager,approved,no
+PR2025039,2025-07-21,Product,Shen Yizhou,S003,packaging,31500,general manager,approved,no
+PR2025040,2025-07-25,Operations,Gu Nian,S003,packaging,72000,general manager,approved,no
+PR2025041,2025-07-28,Support,Wen Lan,S001,light sources,2800,department manager,approved,no
+PR2025042,2025-08-01,Warehouse,Luo Chuan,S002,structural parts,9800,department manager,pending,no
+PR2025043,2025-08-04,Operations,Gu Nian,S006,testing,29600,operations director,pending,no
+PR2025044,2025-08-08,Support,Wen Lan,S004,LED drivers,6400,department manager,pending,no
+PR2025045,2025-08-12,Support,Wen Lan,S002,structural parts,29600,operations director,pending,no
+PR2025046,2025-08-15,Warehouse,Luo Chuan,S005,logistics,9800,department manager,pending,no
+PR2025047,2025-08-19,Support,Wen Lan,S007,LED drivers,46800,general manager,pending,no
+PR2025048,2025-08-22,Support,Wen Lan,S003,packaging,24800,operations director,pending,no

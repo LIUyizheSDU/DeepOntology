@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 from typing import IO, Any
 
+from .i18n import t
 from .project import FAILED, CliError
 
 LOCK, PROGRESS, LOG = "build.lock", "progress.json", "build.log"
@@ -41,8 +42,8 @@ def lock(folder: Path) -> IO[str]:
     except OSError as error:
         handle.close()
         raise CliError(
-            f"另一个构建正在使用 {folder}",
-            "用 deepontology status 看进度，或用 deepontology build --stop 停掉它",
+            t("另一个构建正在使用 {0}", folder),
+            t("用 deepontology status 看进度，或用 deepontology build --stop 停掉它"),
         ) from error
     # What an earlier build left must not be taken for this one.
     (folder / PROGRESS).unlink(missing_ok=True)
@@ -104,7 +105,7 @@ def detach(folder: Path, arguments: list[str]) -> dict[str, Any]:
         code = process.poll()
         if code:
             tail = log.read_text(encoding="utf-8").strip().splitlines()[-2:]
-            raise CliError("构建没有启动：" + " ".join(tail), f"完整记录在 {log}", code)
+            raise CliError(t("构建没有启动：") + " ".join(tail), t("完整记录在 {0}", log), code)
         if code == 0:
             break
         time.sleep(0.1)
@@ -122,4 +123,4 @@ def stop(folder: Path, patience: float = 30) -> bool:
         if running(folder) is None:
             return True
         time.sleep(0.2)
-    raise CliError("构建还在收尾", "稍后用 deepontology status 查看", FAILED)
+    raise CliError(t("构建还在收尾"), t("稍后用 deepontology status 查看"), FAILED)

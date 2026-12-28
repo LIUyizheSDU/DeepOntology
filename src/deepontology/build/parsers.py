@@ -22,6 +22,7 @@ from email.parser import BytesParser
 from pathlib import Path
 from typing import Any, Literal
 
+from ..i18n import w
 from ..locate import markdown_table
 from ..text import clip, estimate_tokens
 from .blocks import Block, Parsed, Table
@@ -59,6 +60,13 @@ _CJK = r"\u3400-\u9fff\uf900-\ufaff\u3000-\u303f\uff00-\uffef"
 _NUMBERED = [
     (1, re.compile(r"^第[一二三四五六七八九十百零〇\d]+[章编篇部]([\s:：、.].*|\S{0,30})$")),
     (2, re.compile(r"^第[一二三四五六七八九十百零〇\d]+节([\s:：、.].*|\S{0,30})$")),
+    (1, re.compile(r"^(?:chapter|part)\s+(?:\d{1,2}|[ivxl]+)\b[^.;,]{0,60}$", re.I)),
+    (
+        2,
+        re.compile(
+            r"^(?:section|article|appendix|annex)\s+(?:\d{1,2}|[ivxl]+|[a-z])\b[^.;,]{0,60}$", re.I
+        ),
+    ),
     (2, re.compile(r"^[一二三四五六七八九十]{1,3}[、.．]\s*\S.{0,38}$")),
     (3, re.compile(r"^[（(][一二三四五六七八九十]{1,3}[)）]\s*\S.{0,36}$")),
 ]
@@ -151,7 +159,7 @@ def parse_code(path: Path) -> Parsed:
     text = _read(path)
     issue = ""
     if len(text) > MAX_CODE_CHARS:
-        text, issue = text[:MAX_CODE_CHARS], f"文件过大，只收录前 {MAX_CODE_CHARS} 个字符"
+        text, issue = text[:MAX_CODE_CHARS], w("文件过大，只收录前 {0} 个字符", MAX_CODE_CHARS)
     lines = [line[:400] for line in text.split("\n")]
     blocks = []
     start = 0
@@ -211,14 +219,14 @@ def _grid_blocks(
             (r, c): f for (r, c), f in formulas.items() if top <= r <= bottom and left <= c <= right
         }
         around = "" if caption else context(grid, spans, i)
-        caption += [f"表格上方：{around}"] if around else []
+        caption += [w("表格上方：{0}", around)] if around else []
         block, table = table_block(
             rows,
             name,
             locate(top, bottom, left, right),
             first_row=top + 1,
             formulas=_by_column(rows, inside, top, left),
-            note="；".join([*caption, *([note] if note else [])]),
+            note=w("；").join([*caption, *([note] if note else [])]),
         )
         caption = []
         blocks.append(block)
@@ -251,9 +259,9 @@ def _by_column(
     ]
     for c, own in found.items():
         items = sorted(filled(own), key=lambda x: (x.top - x.bottom, x.top))
-        more = f"；另有 {len(items) - MAX_RULES} 种" if len(items) > MAX_RULES else ""
+        more = w("；另有 {0} 种", len(items) - MAX_RULES) if len(items) > MAX_RULES else ""
         told = [f"{_heading(names, x.top - top, c - left, head)}{x}" for x in items[:MAX_RULES]]
-        out[c - left] = "；".join(told) + more
+        out[c - left] = w("；").join(told) + more
     return out
 
 
@@ -274,7 +282,7 @@ def _heading(names: list[dict[int, str]], row: int, column: int, head: int | Non
         used = names[r]
         if len(used) >= 2 and column in used and all(used.values()):
             name = used[column]
-            return "" if name == names[head].get(column) else f"（标题为「{clip(name, 40)}」）"
+            return "" if name == names[head].get(column) else w("（标题为「{0}」）", clip(name, 40))
     return ""
 
 
@@ -319,7 +327,7 @@ def _sheet_blocks(sheets: list[Sheet]) -> Parsed:
             first = f"{get_column_letter(left + 1)}{top + 1}"
             return f"sheet:{name}!{first}:{get_column_letter(right + 1)}{bottom + 1}"
 
-        hidden = "（隐藏工作表）" if sheet.hidden else ""
+        hidden = w("（隐藏工作表）") if sheet.hidden else ""
         found, stats = _grid_blocks(sheet.grid, sheet.name, sheet.formulas, locate, hidden)
         out.blocks += found
         out.tables += stats
@@ -337,11 +345,11 @@ def _calculated(path: Path) -> tuple[list[Sheet], str]:
         except (ParseError, OSError, subprocess.SubprocessError, ValueError, KeyError):
             done, left = sheets, missing
         if left < missing:
-            issue = f"{missing - left} 个公式的结果由 LibreOffice 计算，文件里没有保存"
+            issue = w("{0} 个公式的结果由 LibreOffice 计算，文件里没有保存", missing - left)
             if left:
-                issue += f"；另有 {left} 个只能看到公式"
+                issue += w("；另有 {0} 个只能看到公式", left)
             return done, issue
-    return sheets, f"{missing} 个公式没有保存计算结果，只能看到公式"
+    return sheets, w("{0} 个公式没有保存计算结果，只能看到公式", missing)
 
 
 def parse_xlsx(path: Path) -> Parsed:
@@ -364,7 +372,7 @@ def sheets_of(path: Path) -> tuple[list[Sheet], str]:
         return ([Sheet(path.stem, grid)] if grid else []), ""
     if actual in {".json", ".jsonl"}:
         return [Sheet(n or path.stem, g, start=0) for n, g in _record_lists(_json(path))], ""
-    raise ParseError("不是表格文件")
+    raise ParseError(w("不是表格文件"))
 
 
 def _empty_results(sheet: Any, columns: int) -> set[tuple[int, int]]:
@@ -535,10 +543,10 @@ def _json_blocks(data: Any, pointer: str, name: str) -> Iterator[tuple[Block, Ta
     if isinstance(data, list):
         grid = _records(data)
         if grid is not None:
-            yield table_block(grid, name or "记录", where)
+            yield table_block(grid, name or w("记录"), where)
             return
         sample = json.dumps(data[:20], ensure_ascii=False, indent=1)
-        note = f"共 {len(data)} 项，节选：\n{clip(sample, 2000)}"
+        note = w("共 {0} 项，节选：\n{1}", len(data), clip(sample, 2000))
         yield Block(kind="code", text=note, locator=where, atomic=True, title=name), None
         return
     if isinstance(data, dict) and pointer.count("/") < 6:
@@ -576,7 +584,7 @@ def parse_json(path: Path) -> Parsed:
         data = _json(path)
     except (json.JSONDecodeError, RecursionError):
         blocks = list(_markdown(_read(path)))
-        return Parsed(blocks=blocks, issue="不是合法的 JSON，按纯文本收录")
+        return Parsed(blocks=blocks, issue=w("不是合法的 JSON，按纯文本收录"))
     pairs = list(_json_blocks(data, "", ""))
     keys = sorted(set(_key_paths(data)))[:300]
     return Parsed(
@@ -639,7 +647,7 @@ def parse_docx(path: Path) -> Parsed:
     pictures = len(doc.inline_shapes)
     size = sum(len(b.text) for b in blocks)
     if size < 30 and pictures:
-        return Parsed(blocks=blocks, title=title, issue="内容主要是图片", needs="vision")
+        return Parsed(blocks=blocks, title=title, issue=w("内容主要是图片"), needs="vision")
     return Parsed(blocks=blocks, title=title, meta={"pictures": pictures})
 
 
@@ -666,7 +674,7 @@ def _shape_texts(shapes: Any) -> Iterator[tuple[int, int, str]]:
                     parts.append(markdown_table(rows))
             except (ValueError, KeyError, AttributeError, NotImplementedError):
                 pass
-            yield top, left, "图表：" + "\n".join(parts)
+            yield top, left, w("图表：") + "\n".join(parts)
 
 
 def _pictures(shapes: Any) -> int:
@@ -690,7 +698,7 @@ def parse_pptx(path: Path) -> Parsed:
         if slide.has_notes_slide and slide.notes_slide.notes_text_frame is not None:
             notes = slide.notes_slide.notes_text_frame.text.strip()
             if notes:
-                texts.append("备注：" + notes)
+                texts.append(w("备注：") + notes)
         body = "\n\n".join(texts)
         if len(body) < 20 and _pictures(slide.shapes):
             vision.append(number)
@@ -699,7 +707,7 @@ def parse_pptx(path: Path) -> Parsed:
             name = clip(title or texts[0], 40)
             blocks.append(Block(text=body, locator=where, atomic=True, title=name))
     title = blocks[0].title if blocks else ""
-    issue = f"{len(vision)} 页以图片为主，文字不全" if vision else ""
+    issue = w("{0} 页以图片为主，文字不全", len(vision)) if vision else ""
     needs = "vision" if vision else ""
     return Parsed(
         blocks=blocks,
@@ -813,9 +821,9 @@ def parse_pdf(path: Path) -> Parsed:
     title = next((b.text for b in blocks if b.kind == "heading"), "")
     issue = ""
     if vision:
-        issue = f"{len(vision)} / {total} 页是扫描图，没有文字"
+        issue = w("{0} / {1} 页是扫描图，没有文字", len(vision), total)
     elif total > MAX_PDF_PAGES:
-        issue = f"只收录前 {MAX_PDF_PAGES} 页"
+        issue = w("只收录前 {0} 页", MAX_PDF_PAGES)
     return Parsed(
         blocks=blocks,
         title=title,
@@ -880,11 +888,17 @@ def parse_html(path: Path) -> Parsed:
 def parse_mail(path: Path) -> Parsed:
     """Read headers, body and attachment names of a mail message."""
     message = BytesParser(policy=policy.default).parsebytes(path.read_bytes())
-    names = {"subject": "主题", "from": "发件人", "to": "收件人", "cc": "抄送", "date": "日期"}
-    head = [f"{label}：{message[key]}" for key, label in names.items() if message[key]]
-    files = [a.get_filename() or "未命名" for a in message.iter_attachments()]
+    names = {
+        "subject": w("主题"),
+        "from": w("发件人"),
+        "to": w("收件人"),
+        "cc": w("抄送"),
+        "date": w("日期"),
+    }
+    head = [w("{0}：{1}", label, message[key]) for key, label in names.items() if message[key]]
+    files = [a.get_filename() or w("未命名") for a in message.iter_attachments()]
     if files:
-        head.append("附件：" + "、".join(files))
+        head.append(w("附件：") + w("、").join(files))
     blocks = [Block(text="\n".join(head))] if head else []
     body = message.get_body(preferencelist=("plain", "html"))
     if body is not None:
@@ -897,7 +911,7 @@ def parse_mail(path: Path) -> Parsed:
         else:
             blocks += [Block(text=b.text) for b in _markdown(content)]
     subject = str(message["subject"] or "")
-    issue = f"有 {len(files)} 个附件未解析" if files else ""
+    issue = w("有 {0} 个附件未解析", len(files)) if files else ""
     return Parsed(blocks=blocks, title=subject, issue=issue)
 
 
@@ -913,7 +927,7 @@ def office_convert(path: Path, target: str, suffix: str = "") -> bytes:
     """Convert a file with LibreOffice; *suffix* corrects a wrong extension."""
     tool = converter()
     if tool is None:
-        raise ParseError("没有安装 LibreOffice")
+        raise ParseError(w("没有安装 LibreOffice"))
     with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryDirectory() as inputs:
         # A neutral name: the output must not depend on odd characters in the original one.
         source = Path(inputs) / f"input{suffix or path.suffix}"
@@ -924,14 +938,14 @@ def office_convert(path: Path, target: str, suffix: str = "") -> bytes:
         done = subprocess.run(command, capture_output=True, timeout=100, check=False)
         output = Path(folder) / f"input.{target}"
         if done.returncode or not output.is_file():
-            raise ParseError("LibreOffice 转换失败")
+            raise ParseError(w("LibreOffice 转换失败"))
         return output.read_bytes()
 
 
 def _convert(path: Path, word: bool) -> Parsed:
     """Convert a legacy Word or PowerPoint file with LibreOffice when it is installed."""
     if converter() is None:
-        return Parsed(issue="旧版 Office 格式，需要安装 LibreOffice 才能读取", needs="convert")
+        return Parsed(issue=w("旧版 Office 格式，需要安装 LibreOffice 才能读取"), needs="convert")
     target = "docx" if word else "pptx"
     data = office_convert(path, target, ".doc" if word else ".ppt")
     with tempfile.TemporaryDirectory() as folder:
@@ -959,11 +973,11 @@ def sniff(path: Path, suffix: str) -> str:
             with zipfile.ZipFile(path) as archive:
                 names = archive.namelist()
         except zipfile.BadZipFile as error:
-            raise ParseError("文件已损坏") from error
+            raise ParseError(w("文件已损坏")) from error
         for folder, kind in (("word/", ".docx"), ("xl/", ".xlsx"), ("ppt/", ".pptx")):
             if any(n.startswith(folder) for n in names):
                 return kind
-        raise ParseError("压缩包内不是 Office 文档")
+        raise ParseError(w("压缩包内不是 Office 文档"))
     if head.startswith(b"\xd0\xcf\x11\xe0"):
         legacy = {".docx": ".doc", ".xlsx": ".xls", ".xlsm": ".xls", ".pptx": ".ppt"}
         expected = legacy.get(suffix, suffix)
@@ -973,7 +987,7 @@ def sniff(path: Path, suffix: str) -> str:
         found = [k for k, name in OLE_STREAMS.items() if name.encode("utf-16-le") in data]
         return expected if expected in found or not found else found[0]
     if b"\x00" in head:
-        raise ParseError("文件内容与扩展名不符，无法识别")
+        raise ParseError(w("文件内容与扩展名不符，无法识别"))
     lowered = head.lstrip().lower()
     if lowered.startswith((b"<html", b"<!doctype html", b"<table", b"<meta")):
         return ".html"
@@ -986,9 +1000,9 @@ def parse(path: Path, suffix: str | None = None) -> Parsed:
     """Parse one file, choosing the reader by extension and file signature."""
     suffix = (suffix or path.suffix).casefold()
     if suffix in IMAGE:
-        return Parsed(issue="图片，需要视觉模型读取", needs="vision", vision_pages=[1])
+        return Parsed(issue=w("图片，需要视觉模型读取"), needs="vision", vision_pages=[1])
     if suffix in AUDIO:
-        return Parsed(issue="音视频，需要转写", needs="audio")
+        return Parsed(issue=w("音视频，需要转写"), needs="audio")
     actual = sniff(path, suffix)
     readers: dict[str, Callable[[Path], Parsed]] = {
         ".xlsx": parse_xlsx,
@@ -1015,11 +1029,11 @@ def parse(path: Path, suffix: str | None = None) -> Parsed:
     elif actual in TEXT:
         parsed = parse_text(path)
     else:
-        raise ParseError(f"不支持的格式 {suffix}")
+        raise ParseError(w("不支持的格式 {0}", suffix))
     if actual != suffix:
-        note = f"扩展名是 {suffix}，实际内容是 {actual}"
-        parsed.issue = f"{parsed.issue}；{note}" if parsed.issue else note
+        note = w("扩展名是 {0}，实际内容是 {1}", suffix, actual)
+        parsed.issue = w("{0}；{1}", parsed.issue, note) if parsed.issue else note
         parsed.meta["actual"] = actual
     if not parsed.blocks and not parsed.issue:
-        parsed.issue = "没有可读取的文字"
+        parsed.issue = w("没有可读取的文字")
     return parsed

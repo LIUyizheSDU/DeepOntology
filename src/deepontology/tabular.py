@@ -19,15 +19,12 @@ from typing import Any
 
 from .build.parsers import Sheet, sheets_of
 from .build.tables import context, header, regions, text_of
+from .i18n import w
 from .text import clip
 
 SUFFIXES = {".xlsx", ".xlsm", ".xls", ".csv", ".tsv"}
 #: Lists of similar objects in these files can be queried, but are shown as they are.
 RECORDS = {".json", ".jsonl"}
-#: Original row number, so that a result can be traced and edited in the file.
-ROW = "行号"
-#: File of a row, when several files are queried together.
-FILE = "来源文件"
 SECONDS = 15.0
 MAX_RESULT = 2000
 #: Files of one query, and their size together.
@@ -36,6 +33,16 @@ MAX_BYTES = 120_000_000
 #: SQLite joins at most this many tables in one view.
 MAX_UNION = 500
 _AMOUNT = re.compile(r"[-+]?[¥￥$€]?\s?\d{1,3}(,\d{3})+(\.\d+)?|[-+]?(0|[1-9]\d{0,10})(\.\d+)?")
+
+
+def row_column() -> str:
+    """Name the column with the row number in the file, by which a result can be traced."""
+    return w("行号")
+
+
+def file_column() -> str:
+    """Name the column with the file of a row, when several files are queried together."""
+    return w("来源文件")
 
 
 class TableError(ValueError):
@@ -91,10 +98,10 @@ def _value(value: Any) -> Any:
 
 def _names(cells: list[Any], width: int) -> list[str]:
     out: list[str] = []
-    seen = {ROW.casefold()}
+    seen = {row_column().casefold()}
     for i in range(width):
         base = clip(text_of(cells[i]) if i < len(cells) else "", 60).replace('"', "'")
-        base = base or f"第{i + 1}列"
+        base = base or w("第{0}列", i + 1)
         name, n = base, 1
         while name.casefold() in seen:
             n += 1
@@ -133,7 +140,7 @@ class Queries:
 
     def _load(self, db: sqlite3.Connection) -> None:
         for t in self.regions:
-            extra = [ROW, FILE] if t.file else [ROW]
+            extra = [row_column(), file_column()] if t.file else [row_column()]
             names = ", ".join(f'"{c}"' for c in [*extra, *t.columns])
             db.execute(f'CREATE TABLE "{t.name}" ({names})')
             marks = ",".join("?" * (len(t.columns) + len(extra)))
@@ -164,12 +171,12 @@ class Queries:
             except (sqlite3.Error, sqlite3.Warning) as error:
                 text = str(error)
                 if "interrupted" in text:
-                    text = f"查询超过 {SECONDS:.0f} 秒"
+                    text = w("查询超过 {0:.0f} 秒", SECONDS)
                 elif "not authorized" in text or "prohibited" in text:
-                    text = "只允许 SELECT 查询"
+                    text = w("只允许 SELECT 查询")
                 elif "ambiguous column" in text:
                     column = text.rsplit(" ", 1)[-1]
-                    text = f"不止一个表有「{column}」这一列，请写明是哪个表的，如 t1.{column}"
+                    text = w("不止一个表有「{0}」这一列，请写明是哪个表的，如 t1.{0}", column)
                 raise TableError(text) from error
             finally:
                 db.set_progress_handler(None, 0)
@@ -237,7 +244,7 @@ class Joined(Queries):
         tables: list[Region] = []
         for path, found in files:
             for t in found.regions:
-                columns = [f"{c}_2" if c == FILE else c for c in t.columns]
+                columns = [f"{c}_2" if c == file_column() else c for c in t.columns]
                 name = f"t{len(tables) + 1}"
                 tables.append(replace(t, name=name, file=path, columns=columns))
         super().__init__(tables)
@@ -254,10 +261,13 @@ class Joined(Queries):
         super()._load(db)
         for name, group in self.views:
             columns = ", ".join(f'"{c}"' for c in group[0].columns)
-            parts = [f'SELECT "{ROW}", "{FILE}", {columns} FROM "{t.name}"' for t in group]
+            parts = [
+                f'SELECT "{row_column()}", "{file_column()}", {columns} FROM "{t.name}"'
+                for t in group
+            ]
             db.execute(f'CREATE VIEW "{name}" AS ' + " UNION ALL ".join(parts))
             found = db.execute(
-                f'SELECT COALESCE(SUM(n - 1), 0) FROM (SELECT COUNT(DISTINCT "{FILE}") n '
+                f'SELECT COALESCE(SUM(n - 1), 0) FROM (SELECT COUNT(DISTINCT "{file_column()}") n '
                 f'FROM "{name}" GROUP BY {columns})'
             ).fetchone()
             self.repeated[name] = int(found[0])

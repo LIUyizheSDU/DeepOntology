@@ -13,11 +13,14 @@ import re
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
+from .disputes import Reading, reading
+from .i18n import origin_text, w
 from .model import (
     ROLE_PRIORITY,
     DataRef,
+    Dispute,
     Edge,
     EvidenceRef,
     Node,
@@ -38,7 +41,7 @@ from .search import (
     search_folders,
 )
 from .store import KNOWLEDGE, Map
-from .text import clip, estimate_tokens, fts_query
+from .text import clip, estimate_tokens, fts_query, pairs
 
 if TYPE_CHECKING:
     from .embed import VectorIndex
@@ -52,7 +55,7 @@ KIND_LABELS = {
     "document": "单据",
     "concept": "概念",
 }
-STATUS_LABELS = {"proposed": "待确认", "verified": "已核实", "disputed": "有争议"}
+STATUS_LABELS = {"proposed": "待确认", "verified": "已核实", "disputed": "说法不一"}
 ROLE_LABELS = {
     "defines": "定义",
     "rule": "规定",
@@ -191,23 +194,23 @@ class Budget:
         """Join the lines and mention what did not fit."""
         lines = list(self.lines)
         if self.dropped:
-            lines.append(f"……（篇幅所限省略 {self.dropped} 行{hint}）")
+            lines.append(w("……（篇幅所限省略 {0} 行{1}）", self.dropped, hint))
         return "\n".join(lines).rstrip() + "\n"
 
 
 def _node_label(n: Node) -> str:
-    return f"{n.name}（{n.id}）"
+    return w("{0}（{1}）", n.name, n.id)
 
 
 def _owner_label(m: Map, ident: str) -> str:
     if ident in m.nodes:
         return _node_label(m.nodes[ident])
     e = m.edges[ident]
-    return f"{m.nodes[e.source].name} → {e.name} → {m.nodes[e.target].name}（{e.id}）"
+    return w("{0} → {1} → {2}（{3}）", m.nodes[e.source].name, e.name, m.nodes[e.target].name, e.id)
 
 
 def _domain_name(m: Map, domain: str) -> str:
-    return m.domains[domain].name if domain in m.domains else "未分域"
+    return m.domains[domain].name if domain in m.domains else w("未分域")
 
 
 #: Groups made by the build for files with the same text; they are copies, not versions.
@@ -217,24 +220,24 @@ GENERATED = re.compile(r"[a-z]g_[0-9a-f]{10}")
 
 
 def _source_tag(m: Map, s: Source) -> str:
-    tags = [SOURCE_LABELS[s.role]]
+    tags = [w(SOURCE_LABELS[s.role])]
     if s.version_group.startswith(SAME_TEXT):
-        tags.append("另有正文相同的文件")
+        tags.append(w("另有正文相同的文件"))
     elif s.version_group:
         group = m.versions[s.version_group]
         if len(group) > 1 and not any(g.authoritative for g in group):
-            tags.append("有多个版本，现行版未确认")
+            tags.append(w("有多个版本，现行版未确认"))
         elif len(group) > 1:
-            tags.append("权威版本" if s.authoritative else "非权威版本")
+            tags.append(w("权威版本") if s.authoritative else w("非权威版本"))
     if not s.parsed:
-        tags.append("未解析")
+        tags.append(w("未解析"))
     return "·".join(tags)
 
 
 def _segment_label(m: Map, seg_id: str) -> str:
     seg = m.segments[seg_id]
     title = seg.title or (seg.heading_path[-1] if seg.heading_path else "")
-    return f"{seg_id}「{clip(title, 30)}」" if title else seg_id
+    return w("{0}「{1}」", seg_id, clip(title, 30)) if title else seg_id
 
 
 def _version_notes(m: Map, paths: list[str]) -> list[str]:
@@ -245,13 +248,15 @@ def _version_notes(m: Map, paths: list[str]) -> list[str]:
             continue
         chosen = [s.path for s in members if s.authoritative]
         if group.startswith(SAME_TEXT):
-            more = f" 等 {len(members)} 份" if len(members) > 4 else ""
-            names = "、".join(s.path for s in members[:4])
-            notes.append(f"正文几乎相同，只有标题或编号不同，看一份即可：{names}{more}")
+            more = w(" 等 {0} 份", len(members)) if len(members) > 4 else ""
+            names = w("、").join(s.path for s in members[:4])
+            notes.append(w("正文几乎相同，只有标题或编号不同，看一份即可：{0}{1}", names, more))
             continue
-        name = "" if GENERATED.fullmatch(group) else f"「{group}」"
-        head = f"版本提醒：{len(members)} 份文件属于同一版本组{name}"
-        notes.append(head + (f"，权威版本是 {chosen[0]}" if chosen else "，未标注权威版本"))
+        if GENERATED.fullmatch(group):
+            head = w("版本提醒：{0} 份文件属于同一版本组", len(members))
+        else:
+            head = w("版本提醒：{0} 份文件属于同一版本组「{1}」", len(members), group)
+        notes.append(head + (w("，权威版本是 {0}", chosen[0]) if chosen else w("，未标注权威版本")))
     return notes
 
 
@@ -277,12 +282,12 @@ def _edge_line(m: Map, e: Edge, node_id: str, compact: bool = False) -> str:
         head = f"→ {e.name} → {_node_label(other)}"
     else:
         other = m.nodes[e.source]
-        head = f"← {_node_label(other)} {e.name} 本节点"
+        head = w("← {0} {1} 本节点", _node_label(other), e.name)
     if compact:
         return head
     extra = f" [{e.cardinality}]" if e.cardinality else ""
     summary = f" — {clip(e.summary, 50)}" if e.summary else ""
-    return f"{head}{extra}{summary}（关系 {e.id}）"
+    return w("{0}{1}{2}（关系 {3}）", head, extra, summary, e.id)
 
 
 def _edges_of(m: Map, node_id: str) -> list[Edge]:
@@ -291,23 +296,18 @@ def _edges_of(m: Map, node_id: str) -> list[Edge]:
 
 
 def _data_line(d: DataRef) -> str:
-    parts = ["、".join(d.files)]
+    parts = [w("、").join(d.files)]
     if d.table:
-        parts.append(f"表 {d.table}")
+        parts.append(w("表 {0}", d.table))
     if d.header_row:
-        parts.append(f"表头第 {d.header_row} 行")
+        parts.append(w("表头第 {0} 行", d.header_row))
     if d.rows is not None:
-        parts.append(f"有效 {d.rows} 行")
-    line = "；".join(parts)
-    return line + (f"。{d.note}" if d.note else "")
+        parts.append(w("有效 {0} 行", d.rows))
+    line = w("；").join(parts)
+    return line + (w("。{0}", d.note) if d.note else "")
 
 
 # ---------------------------------------------------------------- search view
-
-
-def _pairs(text: str) -> set[str]:
-    flat = normalize(text)
-    return {flat[i : i + 2] for i in range(len(flat) - 1)}
 
 
 def _facts(m: Map, n: Node, query: str, matched: list[str]) -> list[Note]:
@@ -318,7 +318,7 @@ def _facts(m: Map, n: Node, query: str, matched: list[str]) -> list[Note]:
     own = normalize(n.name)
     terms = m.tokenizer.query_terms(query)
     asked = {normalize(t): m.rarity(t) for t in terms}
-    asked = {t: w for t, w in asked.items() if t not in own} or asked
+    asked = {t: rare for t, rare in asked.items() if t not in own} or asked
     total = sum(asked.values()) or 1.0
     order = {ident: i for i, ident in enumerate(matched)}
     scored = []
@@ -326,7 +326,8 @@ def _facts(m: Map, n: Node, query: str, matched: list[str]) -> list[Note]:
         flat = normalize(f"{note.text} {note.condition}")
         around = normalize(origin(m, note))
         score = sum(
-            w * (1 if t in flat else SOURCE_WORD if t in around else 0) for t, w in asked.items()
+            rare * (1 if t in flat else SOURCE_WORD if t in around else 0)
+            for t, rare in asked.items()
         )
         score /= total
         if score >= FACT_MIN or note.id in order:
@@ -369,23 +370,28 @@ def render_search(
     """Render ranked hits: statements first, then passages and files."""
     out = Budget(SEARCH_TOKENS)
     near = session.ask(result.query, result.terms) if session else ""
-    out.add(f"搜索「{clip(result.query, 40)}」")
+    out.add(w("搜索「{0}」", clip(result.query, 40)))
     absent = _absent(m, result.terms)
     if absent and len(absent) * 2 >= len(result.terms):
-        out.add(f"工作区里没有出现过：{'、'.join(absent[:6])}。换说法再搜多半也没有。")
+        out.add(w("工作区里没有出现过：{0}。换说法再搜多半也没有。", w("、").join(absent[:6])))
     if near:
-        out.add(f"与前面搜过的「{clip(near, 40)}」几乎相同，只列新内容；没有新内容就不必再搜。")
+        out.add(
+            w("与前面搜过的「{0}」几乎相同，只列新内容；没有新内容就不必再搜。", clip(near, 40))
+        )
     if not result.hits and not files:
-        out.add("没有找到相关内容。可以直接查看文件，或换更短的关键词。")
+        out.add(w("没有找到相关内容。可以直接查看文件，或换更短的关键词。"))
         unparsed = sum(1 for s in m.sources.values() if not s.parsed)
         if unparsed:
-            out.add(f"注意：有 {unparsed} 份文件未解析，图谱里没有它们的内容。")
+            out.add(w("注意：有 {0} 份文件未解析，图谱里没有它们的内容。", unparsed))
         return out.text()
     if not result.direct and result.hits:
-        out.add("没有直接对应的内容，下面只是相近的。工作区里可能没有规定，可按任务要求自行处理。")
+        out.add(
+            w("没有直接对应的内容，下面只是相近的。工作区里可能没有规定，可按任务要求自行处理。")
+        )
     shown: list[str] = []
     texts: set[str] = set()
     named: set[str] = set()
+    told: set[str] = set()
 
     def fresh(note: Note) -> bool:
         # One statement may sit on several nodes.
@@ -393,7 +399,9 @@ def render_search(
 
     def state(note: Note, indent: str = "", tail: str = "") -> None:
         texts.add(normalize(note.text))
-        line = _note_line(m, note, NOTE_LABELS[note.type], cites=1, named=named)
+        if note.id in m.remarks and m.remarks[note.id].id in told:
+            return  # Both sides were given with one of the statements.
+        line = _note_line(m, note, w(NOTE_LABELS[note.type]), named=named, told=told)
         if tail:
             line += _row(m, note, result.query)
         if out.add(indent + line + tail):
@@ -402,13 +410,16 @@ def render_search(
     leads = [m.notes[i] for i in result.leads]
     first = [(owner, note) for owner, note in leads if fresh(note)]
     if first:
-        out.add("最相关的条目：")
+        out.add(w("最相关的条目："))
         for owner, note in first:
-            state(note, tail=f"｜属于 {_owner_label(m, owner)}")
+            state(note, tail=w("｜属于 {0}", _owner_label(m, owner)))
     given = [note for _, note in leads if session and session.seen(note.id)]
     if given:
         texts.update(normalize(x.text) for x in given)
-        out.add("前面已给出、与此仍相关：" + "；".join(f"「{clip(x.text, 40)}」" for x in given))
+        out.add(
+            w("前面已给出、与此仍相关：")
+            + w("；").join(w("「{0}」", clip(x.text, 40)) for x in given)
+        )
     led = {owner for owner, _ in leads}
     rank = 0
     number = 0
@@ -435,7 +446,7 @@ def render_search(
                 state(note, "   ")
             if rank <= 2:
                 for d in n.data[:1]:
-                    out.add("   - 数据：" + clip(_data_line(d), 160))
+                    out.add(w("   - 数据：") + clip(_data_line(d), 160))
         elif hit.kind == "edge":
             e = m.edges[hit.target]
             src, dst = m.nodes[e.source], m.nodes[e.target]
@@ -446,15 +457,19 @@ def render_search(
             seg = m.segments[hit.target]
             text = _snippet(m.segment_text(seg.id).text, result.terms)
             number += 1
-            out.add(f"{number}. 原文 {_segment_label(m, seg.id)}（{seg.source}）：{text}")
+            out.add(
+                w("{0}. 原文 {1}（{2}）：{3}", number, _segment_label(m, seg.id), seg.source, text)
+            )
     if files:
-        out.add("文件：")
+        out.add(w("文件："))
         for f in files:
             out.add(_file_hit_line(m, f, 40))
     old = [p for i in shown for p in _evidence_paths(m, m.notes[i][1].evidence)]
     old = [p for p in old if not m.sources[p].authoritative]
     for line in _version_notes(m, [*(f.best for f in files or []), *old]):
         out.add(line)
+    if told:
+        out.add(w(HOLD))
     if session:
         session.show(shown)
     return out.text()
@@ -504,16 +519,18 @@ def _file_hit_line(m: Map, hit: FileHit, size: int = 60) -> str:
     else:
         folder = os.path.commonpath([str(PurePosixPath(p).parent) for p in hit.paths])
         inside = [p.removeprefix(folder + "/") for p in hit.paths]
-        names = (f"{folder}/ 下的 " if folder else "") + _member_names(inside, 4, big=True)
+        names = (w("{0}/ 下的 ", folder) if folder else "") + _member_names(inside, 4, big=True)
         if not any(hit.best.endswith(x) and x in names for x in inside):
-            names += f"；最相关 {PurePosixPath(hit.best).name}"
-    return f"- {names}（成套，共 {len(hit.paths)} 份）[{_source_tag(m, src)}]{tail}"
+            names += w("；最相关 {0}", PurePosixPath(hit.best).name)
+    return w("- {0}（成套，共 {1} 份）[{2}]{3}", names, len(hit.paths), _source_tag(m, src), tail)
 
 
 def _sample_text(m: Map, path: str, size: int) -> str:
     """Tell what a series holds by the one member that was described, and say which."""
     about = clip(m.purpose(path), size)
-    return f" — 以 {PurePosixPath(m.described_by(path)).name} 为例：{about}" if about else ""
+    return (
+        w(" — 以 {0} 为例：{1}", PurePosixPath(m.described_by(path)).name, about) if about else ""
+    )
 
 
 def _natural(name: str) -> list[tuple[int, str]]:
@@ -533,8 +550,10 @@ def _member_names(paths: list[str], count: int = 14, big: bool = False) -> str:
     for names in sorted(kinds.values(), key=lambda x: -len(x)) if big else kinds.values():
         names.sort(key=_natural)
         last = names[-1].rsplit("/", 1)[-1]
-        shown.append(f"{names[0]} … {last} 共 {len(names)} 份" if len(names) > 1 else names[0])
-    return "、".join(shown[:count]) + ("、……" if len(shown) > count else "")
+        shown.append(
+            f"{names[0]} … {last}" + w(" 共 {0} 份", len(names)) if len(names) > 1 else names[0]
+        )
+    return w("、").join(shown[:count]) + (w("、……") if len(shown) > count else "")
 
 
 #: Caveats of files further down the list are more often noise than help.
@@ -548,13 +567,13 @@ def _file_caveats(
 ) -> list[tuple[str, Note]]:
     """Pick what to watch out for in the files most likely to be used, best file first."""
     rank = {p: i for i, h in enumerate(files) for p in h.paths}
-    asked = _pairs(task)
+    asked = pairs(task)
     found: dict[str, tuple[int, float, str, Note]] = {}
     for _, note in m.graph.notes():
         if note.type != "caveat":
             continue
         near = [p for p in _evidence_paths(m, note.evidence) if p in rank]
-        if near and len(asked & _pairs(note.text)) >= CAVEAT_WORDS:
+        if near and len(asked & pairs(note.text)) >= CAVEAT_WORDS:
             path = min(near, key=lambda p: (rank[p], p))
             found.setdefault(note.text, (rank[path], -m.note_weight(note), path, note))
     taken: Counter[int] = Counter()
@@ -583,7 +602,7 @@ def _folder_block(
     """
     inside = set(folder.files)
     best = [h for h in hits if h.best in inside and h.best not in listed][:DESCRIBED]
-    out.add(f"### {folder.path}/（{len(folder.files)} 份）")
+    out.add(w("### {0}/（{1} 份）", folder.path, len(folder.files)))
     done: set[str] = set()
     for h in best:
         mine = [p for p in h.paths if p in inside]
@@ -593,8 +612,8 @@ def _folder_block(
         tail = f" — {about}" if about else ""
         if len(mine) > 1:
             names = _member_names([p.removeprefix(folder.path + "/") for p in mine], 4, big=True)
-            one = names.endswith(f" 共 {len(mine)} 份")
-            name = f"成套：{names}" if one else f"成套 {len(mine)} 份：{names}"
+            one = names.endswith(w(" 共 {0} 份", len(mine)))
+            name = w("成套：{0}", names) if one else w("成套 {0} 份：{1}", len(mine), names)
             tail = _sample_text(m, h.best, 50)
         if out.add(f"- {name} [{tag}]{tail}"):
             done.update(mine)
@@ -602,7 +621,7 @@ def _folder_block(
                 done.add(h.best)
     rest = [p for p in folder.files if p not in done and p not in listed]
     if rest:
-        label = "- 还有：" if best else "- "
+        label = w("- 还有：") if best else "- "
         out.add(label + _member_names([p.removeprefix(folder.path + "/") for p in rest]))
     return done | set(folder.files)
 
@@ -626,9 +645,14 @@ def find_material(m: Map, task: str, vector: VectorIndex | None = None) -> Mater
     return Material(ids, files[:TASK_FILES], folders)
 
 
+def _remark(m: Map, note: Note, size: int) -> str:
+    """Write a caveat about a contradiction with its sides; return nothing for other caveats."""
+    return "- " + _dispute_line(m, m.remarks[note.id], size) if note.id in m.remarks else ""
+
+
 def _unsure(note: Note) -> str:
     """Mark a statement that was not checked against its source."""
-    return "" if note.status == "verified" else f"[{STATUS_LABELS[note.status]}] "
+    return "" if note.status == "verified" else f"[{w(STATUS_LABELS[note.status])}] "
 
 
 def _task_overview(m: Map, task: str, budget: int, vector: VectorIndex | None) -> str:
@@ -636,36 +660,44 @@ def _task_overview(m: Map, task: str, budget: int, vector: VectorIndex | None) -
     out = Budget(budget)
     found = find_material(m, task, vector)
     ids, files, folders = found.nodes, found.files, found.folders
-    out.add(f"按任务从 {len(m.sources)} 份文件中匹配出的材料，可能有遗漏或多余，请结合任务判断。")
+    out.add(
+        w("按任务从 {0} 份文件中匹配出的材料，可能有遗漏或多余，请结合任务判断。", len(m.sources))
+    )
     out.add()
-    out.add("## 相关文件夹")
+    out.add(w("## 相关文件夹"))
     listed: set[str] = set()
     for f in folders:
         listed |= _folder_block(m, f, files, out, listed)
     others = [h for h in files if h.best not in listed]
     if others:
         out.add()
-        out.add("## 其他文件夹里的文件" if folders else "## 文件")
+        out.add(w("## 其他文件夹里的文件") if folders else w("## 文件"))
         for h in others:
             out.add(_file_hit_line(m, h, 50))
     if not files and not folders:
-        out.add("没有找到直接相关的文件，可直接查看目录。")
+        out.add(w("没有找到直接相关的文件，可直接查看目录。"))
     for line in _version_notes(m, [h.best for h in files]):
         out.add(line)
     caveats = _file_caveats(m, files[:CAVEAT_FILES], task)
     if caveats:
         out.add()
-        out.add("## 使用时注意")
+        out.add(w("## 使用时注意"))
         for path, note in caveats:
-            out.add(f"- {_unsure(note)}{clip(note.text, 90)}（{PurePosixPath(path).name}）")
+            name = PurePosixPath(path).name
+            out.add(
+                _remark(m, note, 60)
+                or w("- {0}{1}（{2}）", _unsure(note), clip(note.text, 90), name)
+            )
+        if any(note.id in m.remarks for _, note in caveats):
+            out.add(w(HOLD))
     if ids:
         out.add()
-        out.add("## 相关节点")
+        out.add(w("## 相关节点"))
         for i in ids:
             n = m.nodes[i]
             out.add(f"- {_node_label(n)} — {clip(n.summary, 40)}")
     out.add()
-    out.add(USAGE)
+    out.add(w(USAGE))
     return out.text()
 
 
@@ -683,7 +715,7 @@ def overview(
         return _task_overview(m, task, min(budget, TASK_TOKENS), vector)
     g = m.graph
     out = Budget(budget)
-    out.add(f"# 工作区：{g.workspace.name}")
+    out.add(w("# 工作区：{0}", g.workspace.name))
     if g.workspace.summary:
         out.add(g.workspace.summary)
     notes = [note for _, note in g.notes()]
@@ -691,14 +723,22 @@ def overview(
     core = sum(1 for n in g.nodes if n.relevance == "core")
     unparsed = [s for s in g.sources if not s.parsed]
     out.add(
-        f"规模：节点 {len(g.nodes)}（核心 {core}）、关系 {len(g.edges)}、规则 {by_type['rule']}、"
-        f"口径 {by_type['metric']}；文件 {len(g.sources)}（未解析 {len(unparsed)}）"
+        w(
+            "规模：节点 {0}（核心 {1}）、关系 {2}、规则 {3}、口径 {4}；文件 {5}（未解析 {6}）",
+            len(g.nodes),
+            core,
+            len(g.edges),
+            by_type["rule"],
+            by_type["metric"],
+            len(g.sources),
+            len(unparsed),
+        )
     )
 
     expanded = list(dict.fromkeys(n.domain for n in g.nodes)) if len(g.nodes) <= 20 else []
 
     out.add("")
-    out.add("## 业务域")
+    out.add(w("## 业务域"))
     order = [d.id for d in g.domains] + ([""] if m.domain_nodes.get("") else [])
     order = sorted(order, key=lambda d: (d not in expanded, order.index(d)))
     for domain in order:
@@ -708,34 +748,40 @@ def overview(
         head = f"### [{domain}] " if domain else "### "
         d = m.domains.get(domain)
         summary = f" — {d.summary}" if d and d.summary else ""
-        shared = "（共享）" if d and d.shared else ""
+        shared = w("（共享）") if d and d.shared else ""
         out.add(f"{head}{_domain_name(m, domain)}{shared}{summary}")
         rules = _domain_rules(m, ids)
         files = _domain_files(m, ids, 3)
         if domain in expanded:
             for i in ids[:25]:
                 n = m.nodes[i]
-                out.add(f"- {_node_label(n)} [{KIND_LABELS[n.kind]}] — {clip(n.summary, 60)}")
+                out.add(f"- {_node_label(n)} [{w(KIND_LABELS[n.kind])}] — {clip(n.summary, 60)}")
             if len(ids) > 25:
-                out.add(f'- ……另有 {len(ids) - 25} 个节点，用 get_node("{domain}") 查看')
+                out.add(w('- ……另有 {0} 个节点，用 get_node("{1}") 查看', len(ids) - 25, domain))
             for node, note in rules[:6]:
-                out.add(f"- 规则：{clip(note.text, 60)}（{node.name}）")
+                out.add(w("- 规则：{0}（{1}）", clip(note.text, 60), node.name))
         else:
-            names = "、".join(m.nodes[i].name for i in ids[:6])
-            more = f" 等 {len(ids)} 个" if len(ids) > 6 else ""
-            out.add(f"核心节点：{names}{more}；规则 {len(rules)} 条")
+            names = w("、").join(m.nodes[i].name for i in ids[:6])
+            more = w(" 等 {0} 个", len(ids)) if len(ids) > 6 else ""
+            out.add(w("核心节点：{0}{1}；规则 {2} 条", names, more, len(rules)))
         if files:
-            out.add("主要数据：" + "、".join(files))
+            out.add(w("主要数据：") + w("、").join(files))
 
     cross = [e for e in g.edges if m.nodes[e.source].domain != m.nodes[e.target].domain]
     if cross:
         out.add("")
-        out.add("## 跨域关系")
+        out.add(w("## 跨域关系"))
         for e in sorted(cross, key=lambda x: (-m.importance[x.id], x.id))[:6]:
             src, dst = m.nodes[e.source], m.nodes[e.target]
             out.add(
-                f"- {src.name}（{_domain_name(m, src.domain)}）→ {e.name} → "
-                f"{dst.name}（{_domain_name(m, dst.domain)}）"
+                w(
+                    "- {0}（{1}）→ {2} → {3}（{4}）",
+                    src.name,
+                    _domain_name(m, src.domain),
+                    e.name,
+                    dst.name,
+                    _domain_name(m, dst.domain),
+                )
             )
 
     caveats = sorted(
@@ -744,19 +790,24 @@ def overview(
     )
     if caveats:
         out.add("")
-        out.add("## 注意事项")
+        out.add(w("## 注意事项"))
         for node, note in caveats[:5]:
-            out.add(f"- {_unsure(note)}{clip(note.text, 80)}（{node.name}）")
+            line = w("- {0}{1}（{2}）", _unsure(note), clip(note.text, 80), node.name)
+            out.add(_remark(m, note, 60) or line)
 
-    roles = Counter(SOURCE_LABELS[s.role] for s in g.sources)
+    if g.disputes:
+        out.add("")
+        out.add(w("有 {0} 处说法不一，相关条目上写明了各种说法和暂按哪一种。", len(g.disputes)))
+
+    roles = Counter(w(SOURCE_LABELS[s.role]) for s in g.sources)
     out.add("")
-    out.add("## 文件")
-    out.add("、".join(f"{k} {v}" for k, v in sorted(roles.items(), key=lambda p: (-p[1], p[0]))))
+    out.add(w("## 文件"))
+    out.add(w("、").join(f"{k} {v}" for k, v in sorted(roles.items(), key=lambda p: (-p[1], p[0]))))
     for s in unparsed[:5]:
-        out.add(f"- 未解析：{s.path}" + (f"（{s.issue}）" if s.issue else ""))
+        out.add(w("- 未解析：{0}", s.path) + (w("（{0}）", s.issue) if s.issue else ""))
     out.add("")
-    out.add(USAGE)
-    return out.text("，用 search 或 get_node 查看")
+    out.add(w(USAGE))
+    return out.text(w("，用 search 或 get_node 查看"))
 
 
 # ------------------------------------------------------------------ get view
@@ -766,8 +817,8 @@ def _family_label(paths: list[str], count: int = 12) -> str:
     """Name the members of a file series that no simple pattern describes."""
     folder = os.path.commonpath([str(Path(p).parent) for p in paths])
     shown = [str(Path(p).relative_to(folder)) if folder else p for p in paths[:count]]
-    more = "、……" if len(paths) > count else ""
-    return f"{folder}/ 下的 {'、'.join(shown)}{more}"
+    more = w("、……") if len(paths) > count else ""
+    return w("{0}/ 下的 {1}{2}", folder, w("、").join(shown), more)
 
 
 def _file_entries(m: Map, n: Node) -> list[tuple[str, str, list[EvidenceRef], int]]:
@@ -826,7 +877,7 @@ def _file_entries(m: Map, n: Node) -> list[tuple[str, str, list[EvidenceRef], in
 def _file_name(m: Map, path: str) -> str:
     """Return the title of a document, or its file name."""
     src = m.sources[path]
-    return f"《{src.title.strip('《》')}》" if src.title else path.rsplit("/", 1)[-1]
+    return w("《{0}》", src.title.strip("《》")) if src.title else path.rsplit("/", 1)[-1]
 
 
 def _origins(m: Map, notes: list[Note]) -> list[str]:
@@ -837,8 +888,8 @@ def _origins(m: Map, notes: list[Note]) -> list[str]:
     lines = []
     for path, count in paths.most_common(8):
         src = m.sources[path]
-        about = f" — {src.applies}" if src.applies else ""
-        lines.append(f"- {_file_name(m, path)}：{count} 条{about}")
+        about = f" — {origin_text(src.applies)}" if src.applies else ""
+        lines.append(w("- {0}：{1} 条{2}", _file_name(m, path), count, about))
     return lines
 
 
@@ -850,51 +901,138 @@ def _scope(source: Source) -> str:
     """Tell for whom and when a source holds, as far as it says so itself."""
     kind, *rest = source.applies.split("；") if source.applies else [""]
     said = dict(x.split("：", 1) for x in [kind, *rest] if "：" in x)
-    parts = [] if "：" in kind or kind == "内部制度" else [kind]
+    parts = [] if "：" in kind or kind == "内部制度" else [w(kind)]
     if said.get("发布") and (kind in OUTSIDE or "：" in kind):
         parts.append(clip(said["发布"], 16))
     if said.get("适用"):
-        parts.append("适用：" + clip(said["适用"].removeprefix("适用于"), 24))
+        parts.append(w("适用：") + clip(said["适用"].removeprefix("适用于"), 24))
     if said.get("时间"):
         parts.append(clip(said["时间"], 20))
-    return "，".join(x for x in parts if x)
+    return w("，").join(x for x in parts if x)
+
+
+#: Told once in an answer that holds an open contradiction.
+HOLD = (
+    "说法不一的条目不影响使用：写了“暂按”的先照它做，没写的按任务涉及的文件选一种，"
+    "并在成果里写明采用了哪种。如果会明显改变结果又判断不了，先问用户。"
+)
+#: Sides of a contradiction written out in one line.
+MAX_SIDES = 3
+
+
+def _side(m: Map, ids: list[str], size: int) -> str:
+    """Quote the first statement of one side with its source."""
+    note = m.notes[ids[0]][1]
+    text = note.text
+    if note.condition and note.condition not in text:
+        text += w("（条件：{0}）", note.condition)
+    return w("「{0}」（{1}）", clip(text, size), "；".join(_cites(m, note, 1, None)))
+
+
+def _dispute_line(m: Map, d: Dispute, size: int = 90) -> str:
+    """Write one contradiction in a line, the side to work with first."""
+    found = reading(m, d)
+    order = sorted(range(len(d.sides)), key=lambda n: n != found.side)
+    said = [_side(m, d.sides[n], size) for n in order[:MAX_SIDES]]
+    label = w("说法不一") if d.kind == "conflict" else w("可能有出入")
+    head = w("{0}（{1}）：", d.topic, label)
+    if found.side is not None:
+        said[0] = w("暂按{0}，因为{1}", said[0], found.why)
+    more = w("；共 {0} 种，全部见 {1}", len(d.sides), d.id) if len(d.sides) > MAX_SIDES else ""
+    tail = "" if found.side is not None else w("。") + found.why
+    return head + w("；").join(said) + more + tail
+
+
+def _against(m: Map, note: Note, d: Dispute, told: set[str]) -> str:
+    """Tell what the other sides say and which side to work with."""
+    found = reading(m, d)
+    label = w("说法不一") if d.kind == "conflict" else w("可能有出入")
+    mine = found.side is not None and note.id in d.sides[found.side]
+    if d.id in told:
+        if found.side is None:
+            return label + w("，见前面")
+        return label + (w("，见前面，暂按本条") if mine else w("，见前面，暂按另一说法"))
+    told.add(d.id)
+    others = [n for n, ids in enumerate(d.sides) if note.id not in ids]
+    others.sort(key=lambda n: n != found.side)
+    said = w("；").join(_side(m, d.sides[n], 90) for n in others[: MAX_SIDES - 1])
+    if len(others) >= MAX_SIDES:
+        said += w("；共 {0} 种，全部见 {1}", len(d.sides), d.id)
+    if found.side is None:
+        rest = found.why
+    elif mine:
+        rest = w("暂按本条，因为{0}", found.why)
+    else:
+        rest = w("暂按{0}，因为{1}", w("「{0}」", _short(m, d, found)), found.why)
+    return label + w("，另有{0}；{1}", said, rest)
+
+
+def _short(m: Map, d: Dispute, found: Reading) -> str:
+    assert found.side is not None
+    return clip(m.notes[d.sides[found.side][0]][1].text, 24)
+
+
+def unit_of(note: Note) -> str:
+    """Return the unit of a value, unless the value already names it."""
+    named = any(x.strip() in note.value for x in re.split(r"[；;、/]", note.unit) if x.strip())
+    return "" if named else note.unit
+
+
+def _cites(m: Map, note: Note, count: int, named: set[str] | None) -> list[str]:
+    """Name the passages a statement comes from, the most binding first."""
+    places: list[str] = []
+    # The source that counts most is the one the statement was ranked by.
+    refs = sorted(note.evidence, key=lambda r: -m.binding[m.segments[r.segment].source])
+    for ref in refs[:count]:
+        path = m.segments[ref.segment].source
+        kind = m.sources[path].applies.split("；")[0]
+        mark = w(kind) if kind in OUTSIDE else ""
+        if named is not None and path not in named:
+            named.add(path)
+            mark = _scope(m.sources[path])
+        mark = w("（{0}）", mark) if mark else ""
+        cite = f"{_file_name(m, path)}{mark} {ref.segment}"
+        if cite not in places:
+            places.append(cite)
+    return places
 
 
 def _note_line(
-    m: Map, note: Note, label: str = "", cites: int = 1, named: set[str] | None = None
+    m: Map,
+    note: Note,
+    label: str = "",
+    cites: int = 1,
+    named: set[str] | None = None,
+    told: set[str] | None = None,
+    alone: bool = False,
 ) -> str:
     """Render a statement; what the text already says is not repeated.
 
     With *named*, the scope of a source is told once, where the source appears first.
+    With *told*, the sides of a contradiction are written out once; *alone* leaves them out.
     """
-    parts = [f"{label}：{note.text}" if label else note.text]
+    told = set() if told is None else told
+    if note.id in m.remarks:
+        told.add(m.remarks[note.id].id)
+        line = _dispute_line(m, m.remarks[note.id])
+        return "- " + (w("{0}：{1}", label, line) if label else line)
+    parts = [w("{0}：{1}", label, note.text) if label else note.text]
     if note.condition and note.condition not in note.text:
-        parts.append(f"条件：{note.condition}")
+        parts.append(w("条件：{0}", note.condition))
     if note.value and note.value not in note.text:
-        parts.append(f"值：{note.value}{note.unit}")
+        parts.append(w("值：{0}{1}", note.value, unit_of(note)).rstrip())
     if note.exceptions:
-        parts.append("例外：" + "；".join(note.exceptions))
-    if note.status != "verified":
-        parts.append(STATUS_LABELS[note.status])
+        parts.append(w("例外：") + w("；").join(note.exceptions))
+    disputes = m.disputed.get(note.id, [])
+    if note.status == "proposed" or (note.status == "disputed" and not disputes):
+        parts.append(w(STATUS_LABELS[note.status]))
     if note.evidence:
-        places: list[str] = []
-        # The source that counts most is the one the statement was ranked by.
-        refs = sorted(note.evidence, key=lambda r: -m.binding[m.segments[r.segment].source])
-        for ref in refs[:cites]:
-            path = m.segments[ref.segment].source
-            kind = m.sources[path].applies.split("；")[0]
-            mark = kind if kind in OUTSIDE else ""
-            if named is not None and path not in named:
-                named.add(path)
-                mark = _scope(m.sources[path])
-            mark = f"（{mark}）" if mark else ""
-            cite = f"{_file_name(m, path)}{mark} {ref.segment}"
-            if cite not in places:
-                places.append(cite)
         files = {m.segments[r.segment].source for r in note.evidence}
-        more = f" 等 {len(files)} 份文件" if len(files) > cites else ""
-        parts.append("来源 " + "；".join(places) + more)
-    return "- " + "｜".join(parts)
+        more = w(" 等 {0} 份文件", len(files)) if len(files) > cites else ""
+        parts.append(w("来源 ") + w("；").join(_cites(m, note, cites, named)) + more)
+    if not alone:
+        parts += [_against(m, note, d, told) for d in disputes[:2]]
+    return "- " + w("｜").join(parts)
 
 
 def _row(m: Map, note: Note, query: str) -> str:
@@ -905,21 +1043,28 @@ def _row(m: Map, note: Note, query: str) -> str:
     asked = (normalize(t) for t in m.tokenizer.query_terms(query))
     if not any(len(t) > 1 and t in found and t not in said for t in asked):
         return ""
-    return f"｜原文：{clip(' '.join(line.split()), 120)}"
+    return w("｜原文：{0}", clip(" ".join(line.split()), 120))
 
 
 def _append_texts(m: Map, out: Budget, refs: list[EvidenceRef], limit: int) -> None:
     out.add("")
-    out.add("## 原文")
+    out.add(w("## 原文"))
     spent = 0
     for ref in _best_evidence(m, refs, 8):
         seg = m.segment_text(ref.segment)
         if spent and spent + seg.tokens > limit:
-            out.add(f'（其余段落未展开，用 read 读取，例如 read("{ref.segment}")）')
+            out.add(w('（其余段落未展开，用 read 读取，例如 read("{0}")）', ref.segment))
             break
-        out.add(f"### {_segment_label(m, ref.segment)}（{seg.segment.source}，{seg.tokens} token）")
+        out.add(
+            w(
+                "### {0}（{1}，{2} token）",
+                _segment_label(m, ref.segment),
+                seg.segment.source,
+                seg.tokens,
+            )
+        )
         if seg.stale:
-            out.add("提醒：文件在建图后已修改，内容可能过期。")
+            out.add(w("提醒：文件在建图后已修改，内容可能过期。"))
         for line in seg.text.splitlines():
             if line.strip():
                 out.add(line)
@@ -930,35 +1075,35 @@ def _attributes(m: Map, n: Node, about: str) -> list[str]:
     """Describe attributes in short lines, the ones asked for first when there are many."""
     chosen = list(n.attributes)
     if len(chosen) > MAX_ATTRIBUTES:
-        asked = _pairs(about)
+        asked = pairs(about)
         score = {
-            id(a): len(asked & _pairs(f"{a.name}{a.column}{a.description}")) + 3 * a.key
+            id(a): len(asked & pairs(f"{a.name} {a.column} {a.description}")) + 3 * a.key
             for a in chosen
         }
         best = sorted(chosen, key=lambda a: -score[id(a)])[:MAX_ATTRIBUTES]
         chosen = [a for a in chosen if any(a is b for b in best)]
     lines = []
     for a in chosen:
-        facts = [f"列 {a.column}"] if a.column and a.column != a.name else []
-        facts += ["主键"] if a.key else []
+        facts = [w("列 {0}", a.column)] if a.column and a.column != a.name else []
+        facts += [w("主键")] if a.key else []
         facts += [a.unit] if a.unit else []
-        head = a.name + (f"（{'，'.join(facts)}）" if facts else "")
+        head = a.name + (w("（{0}）", w("，").join(facts)) if facts else "")
         about_ = clip(a.description, 40)
         if a.values:
-            about_ += ("；" if about_ else "") + "取值 " + clip("、".join(a.values), 60)
-        lines.append(f"- {head}" + (f"：{about_}" if about_ else ""))
+            about_ += (w("；") if about_ else "") + w("取值 ") + clip(w("、").join(a.values), 60)
+        lines.append(f"- {head}" + (w("：{0}", about_) if about_ else ""))
     left = [a.name for a in n.attributes if not any(a is b for b in chosen)]
     if left:
-        lines.append("- 还有：" + clip("、".join(left), 160))
+        lines.append(w("- 还有：") + clip(w("、").join(left), 160))
     return lines
 
 
 def _choose_notes(m: Map, n: Node, about: str, room: int) -> list[Note]:
     """Pick the statements that fit, those on the question first, then the binding ones."""
-    asked = _pairs(about) - _pairs(n.name)
+    asked = pairs(about) - pairs(n.name)
 
     def rank(note: Note) -> tuple[float, int, float]:
-        text = _pairs(note.text + note.condition)
+        text = pairs(f"{note.text} {note.condition}")
         near = len(asked & text) / max(6, len(asked)) if asked else 0.0
         place = NOTE_ORDER.index(note.type) if note.type != "caveat" else 1
         return -round(near + 0.3 * m.note_weight(note), 3), place, -len(note.evidence)
@@ -984,24 +1129,24 @@ def node_view(
     n = m.nodes[node_id]
     out = Budget(budget + text_tokens)
     out.add(f"# {_node_label(n)}")
-    status = "" if n.status == "verified" else f"｜{STATUS_LABELS[n.status]}"
-    out.add(f"{KIND_LABELS[n.kind]}｜业务域：{_domain_name(m, n.domain)}{status}")
+    status = "" if n.status == "verified" else w("｜{0}", w(STATUS_LABELS[n.status]))
+    out.add(w("{0}｜业务域：{1}{2}", w(KIND_LABELS[n.kind]), _domain_name(m, n.domain), status))
     if n.aliases:
-        out.add("别名：" + "、".join(n.aliases[:6]))
+        out.add(w("别名：") + w("、").join(n.aliases[:6]))
     if n.summary:
         out.add(n.summary)
     if n.description:
         out.add(n.description)
     if n.data:
         out.add("")
-        out.add("## 数据")
+        out.add(w("## 数据"))
         for d in n.data[:6]:
             out.add("- " + clip(_data_line(d), 300))
         if len(n.data) > 6:
-            out.add(f"- ……另有 {len(n.data) - 6} 张表")
+            out.add(w("- ……另有 {0} 张表", len(n.data) - 6))
     if n.attributes:
         out.add("")
-        out.add(f"## 属性（{len(n.attributes)}）")
+        out.add(w("## 属性（{0}）", len(n.attributes)))
         for line in _attributes(m, n, about):
             out.add(line)
     if n.notes:
@@ -1010,44 +1155,58 @@ def node_view(
         origins = _origins(m, chosen)
         if len(origins) > 1:
             out.add("")
-            out.add("## 条目出自（来源不同，适用范围可能不同）")
+            out.add(w("## 条目出自（来源不同，适用范围可能不同）"))
             for line in origins[:MAX_ORIGINS]:
                 out.add(line)
+        told: set[str] = set()
         for note_type in NOTE_ORDER:
             group = [x for x in chosen if x.type == note_type]
             if group:
                 out.add("")
                 total = sum(x.type == note_type for x in n.notes)
-                out.add(f"## {NOTE_LABELS[note_type]}（{total}）")
+                out.add(w("## {0}（{1}）", w(NOTE_LABELS[note_type]), total))
                 for note in group:
-                    out.add(_note_line(m, note))
+                    out.add(_note_line(m, note, told=told))
+        if told:
+            out.add("")
+            out.add(w(HOLD))
         left = Counter(x.type for x in n.notes) - Counter(x.type for x in chosen)
         if left:
-            kinds = "、".join(f"{NOTE_LABELS[t]} {left[t]} 条" for t in NOTE_ORDER if left[t])
-            out.add(f'另有{kinds}没有列出。想看某一方面，用 get_node("{n.id}", about="具体问题")。')
+            kinds = w("、").join(
+                w("{0} {1} 条", w(NOTE_LABELS[t]), left[t]) for t in NOTE_ORDER if left[t]
+            )
+            out.add(
+                w(
+                    '另有{0}没有列出。想看某一方面，用 get_node("{1}", about="具体问题")。',
+                    kinds,
+                    n.id,
+                )
+            )
     edges = _edges_of(m, n.id)
     if edges:
         out.add("")
-        out.add(f"## 关系（{len(edges)}）")
+        out.add(w("## 关系（{0}）", len(edges)))
         for e in edges[:MAX_EDGES]:
             line = "- " + _edge_line(m, e, n.id, compact=True)
             if e.join:
-                line += f"｜关联：{e.join}"
+                line += w("｜关联：{0}", e.join)
             out.add(line)
     entries = _file_entries(m, n)
     if entries:
         out.add("")
-        out.add(f"## 相关文件（{len(entries)}）")
+        out.add(w("## 相关文件（{0}）", len(entries)))
         for path, role, refs, count in entries[:MAX_FILES]:
             if count > 1:
-                out.add(f"- {path}（{count} 份）[{ROLE_LABELS[role]}]")
+                out.add(w("- {0}（{1} 份）[{2}]", path, count, w(ROLE_LABELS[role])))
                 continue
             src = m.sources[path]
             # Statements name their passages; without statements the evidence does.
-            place = "" if n.notes or not refs else f"，段落 {_segment_label(m, refs[0].segment)}"
+            place = (
+                "" if n.notes or not refs else w("，段落 {0}", _segment_label(m, refs[0].segment))
+            )
             out.add(f"- {path} [{_source_tag(m, src)}]{place}")
         if len(entries) > MAX_FILES:
-            out.add(f"- ……另有 {len(entries) - MAX_FILES} 份")
+            out.add(w("- ……另有 {0} 份", len(entries) - MAX_FILES))
         for line in _version_notes(m, [p for p, _, _, c in entries[:MAX_FILES] if c == 1]):
             out.add(line)
     if text_tokens:
@@ -1060,37 +1219,47 @@ def edge_view(m: Map, edge_id: str, text_tokens: int = 0) -> str:
     e = m.edges[edge_id]
     src, dst = m.nodes[e.source], m.nodes[e.target]
     out = Budget(NODE_TOKENS + text_tokens)
-    out.add(f"# {src.name} → {e.name} → {dst.name}（关系 {e.id}）")
-    facts = [f"类别：{CATEGORY_LABELS[e.category]}"]
+    out.add(w("# {0} → {1} → {2}（关系 {3}）", src.name, e.name, dst.name, e.id))
+    facts = [w("类别：{0}", w(CATEGORY_LABELS[e.category]))]
     if e.cardinality:
-        facts.append(f"数量关系：{e.cardinality}")
+        facts.append(w("数量关系：{0}", e.cardinality))
     if e.inverse_name:
-        facts.append(f"反向名称：{e.inverse_name}")
-    facts.append(STATUS_LABELS[e.status])
-    out.add("｜".join(facts))
+        facts.append(w("反向名称：{0}", e.inverse_name))
+    facts.append(w(STATUS_LABELS[e.status]))
+    out.add(w("｜").join(facts))
     if e.summary:
         out.add(e.summary)
     if e.join:
-        out.add(f"关联方式：{e.join}")
-    out.add(f"起点：{_node_label(src)} — {clip(src.summary, 60)}")
-    out.add(f"终点：{_node_label(dst)} — {clip(dst.summary, 60)}")
+        out.add(w("关联方式：{0}", e.join))
+    out.add(w("起点：{0} — {1}", _node_label(src), clip(src.summary, 60)))
+    out.add(w("终点：{0} — {1}", _node_label(dst), clip(dst.summary, 60)))
+    told: set[str] = set()
     for note_type in NOTE_ORDER:
         group = [x for x in e.notes if x.type == note_type]
         if group:
             out.add("")
-            out.add(f"## {NOTE_LABELS[note_type]}（{len(group)}）")
+            out.add(w("## {0}（{1}）", w(NOTE_LABELS[note_type]), len(group)))
             for note in group:
-                out.add(_note_line(m, note))
+                out.add(_note_line(m, note, told=told))
+    if told:
+        out.add("")
+        out.add(w(HOLD))
     refs = list(e.evidence) + [r for note in e.notes for r in note.evidence]
     if refs:
         out.add("")
-        out.add("## 证据")
+        out.add(w("## 证据"))
         for ref in _best_evidence(m, refs, 6):
             seg = m.segments[ref.segment]
-            quote = f"：“{clip(ref.quote, 60)}”" if ref.quote else ""
+            quote = w("：“{0}”", clip(ref.quote, 60)) if ref.quote else ""
             out.add(
-                f"- {_segment_label(m, ref.segment)}（{seg.source}，"
-                f"{m.segment_tokens(ref.segment)} token，{ROLE_LABELS[ref.role]}）{quote}"
+                w(
+                    "- {0}（{1}，{2} token，{3}）{4}",
+                    _segment_label(m, ref.segment),
+                    seg.source,
+                    m.segment_tokens(ref.segment),
+                    w(ROLE_LABELS[ref.role]),
+                    quote,
+                )
             )
     if text_tokens:
         _append_texts(m, out, refs, text_tokens)
@@ -1102,35 +1271,35 @@ def domain_view(m: Map, domain_id: str) -> str:
     d = m.domains[domain_id]
     ids = sorted(m.domain_nodes.get(domain_id, []), key=lambda i: (-m.importance[i], i))
     out = Budget(NODE_TOKENS)
-    out.add(f"# 业务域 {d.name}（{d.id}）" + ("（共享）" if d.shared else ""))
+    out.add(w("# 业务域 {0}（{1}）", d.name, d.id) + (w("（共享）") if d.shared else ""))
     if d.summary:
         out.add(d.summary)
     out.add("")
-    out.add(f"## 节点（{len(ids)}）")
+    out.add(w("## 节点（{0}）", len(ids)))
     for i in ids:
         n = m.nodes[i]
-        out.add(f"- {_node_label(n)} [{KIND_LABELS[n.kind]}] — {clip(n.summary, 60)}")
+        out.add(f"- {_node_label(n)} [{w(KIND_LABELS[n.kind])}] — {clip(n.summary, 60)}")
     rules = _domain_rules(m, ids)
     if rules:
         out.add("")
-        out.add(f"## 规则（{len(rules)}）")
+        out.add(w("## 规则（{0}）", len(rules)))
         for node, note in rules:
-            out.add(f"- [{note.id}] {clip(note.text, 70)}（{node.name}）")
+            out.add(w("- [{0}] {1}（{2}）", note.id, clip(note.text, 70), node.name))
     files = _domain_files(m, ids, 10)
     if files:
         out.add("")
-        out.add("## 数据文件")
+        out.add(w("## 数据文件"))
         for f in files:
             out.add(f"- {f}")
     loose = [s for s in m.graph.sources if s.domain == domain_id and not m.file_nodes.get(s.path)]
     if loose:
         out.add("")
-        out.add(f"## 没有节点提到的文件（{len(loose)}）")
+        out.add(w("## 没有节点提到的文件（{0}）", len(loose)))
         for s in loose[:MAX_LOOSE]:
             about = s.summary or s.issue
             out.add(f"- {s.path}" + (f" — {clip(about, 80)}" if about else ""))
         if len(loose) > MAX_LOOSE:
-            out.add(f"- ……另有 {len(loose) - MAX_LOOSE} 份，可用 search 查找")
+            out.add(w("- ……另有 {0} 份，可用 search 查找", len(loose) - MAX_LOOSE))
     bridges = [
         e
         for e in m.graph.edges
@@ -1138,12 +1307,18 @@ def domain_view(m: Map, domain_id: str) -> str:
     ]
     if bridges:
         out.add("")
-        out.add("## 与其他业务域的关系")
+        out.add(w("## 与其他业务域的关系"))
         for e in bridges:
             src, dst = m.nodes[e.source], m.nodes[e.target]
             out.add(
-                f"- {src.name}（{_domain_name(m, src.domain)}）→ {e.name} → "
-                f"{dst.name}（{_domain_name(m, dst.domain)}）"
+                w(
+                    "- {0}（{1}）→ {2} → {3}（{4}）",
+                    src.name,
+                    _domain_name(m, src.domain),
+                    e.name,
+                    dst.name,
+                    _domain_name(m, dst.domain),
+                )
             )
     return out.text()
 
@@ -1168,7 +1343,9 @@ def get_view(
         room = TEXT_TOKENS // len(shown) if with_text else 0
         parts = [_one_view(m, x, room, size, about) for x in shown]
         if len(idents) > MAX_IDS:
-            parts.append(f"一次最多查看 {MAX_IDS} 项，未显示：{'、'.join(idents[MAX_IDS:])}\n")
+            parts.append(
+                w("一次最多查看 {0} 项，未显示：{1}\n", MAX_IDS, w("、").join(idents[MAX_IDS:]))
+            )
         return "\n".join(parts)
     return _one_view(m, ident.strip(), TEXT_TOKENS if with_text else 0, NODE_TOKENS, about)
 
@@ -1184,21 +1361,97 @@ def _one_view(m: Map, ident: str, text_tokens: int, budget: int, about: str = ""
         return domain_view(m, ident)
     if kind == "note":
         owner, note = m.notes[ident]
-        head = f"{NOTE_LABELS[note.type]} {note.id}，属于 "
-        label = _node_label(m.nodes[owner]) if owner in m.nodes else f"关系 {owner}"
-        return f'{head}{label}\n{_note_line(m, note)}\n用 get_node("{owner}") 查看所属对象。\n'
+        told: set[str] = set()
+        head = w("{0} {1}，属于 ", w(NOTE_LABELS[note.type]), note.id)
+        label = _node_label(m.nodes[owner]) if owner in m.nodes else w("关系 {0}", owner)
+        return w(
+            '{0}{1}\n{2}\n用 get_node("{3}") 查看所属对象。\n',
+            head,
+            label,
+            _note_line(m, note, told=told) + ("\n" + w(HOLD) if told else ""),
+            owner,
+        )
+    if kind == "dispute":
+        return "\n".join([*conflict_lines(m, m.disputes[ident]), w(HOLD)]) + "\n"
     if kind == "segment":
         seg = m.segments[ident]
-        return (
-            f"{ident} 是 {seg.source} 中的段落（{m.segment_tokens(ident)} token）。"
-            f'用 read("{ident}") 读取原文。\n'
+        return w(
+            '{0} 是 {1} 中的段落（{2} token）。用 read("{0}") 读取原文。\n',
+            ident,
+            seg.source,
+            m.segment_tokens(ident),
         )
     hits = search(m, ident, limit=3).hits
-    lines = [f"未找到 ID「{ident}」。"]
+    lines = [w("未找到 ID「{0}」。", ident)]
     if hits:
-        lines.append("可能是：" + "；".join(f"{h.target}" for h in hits))
-    lines.append('用 search("关键词") 查找。')
+        lines.append(w("可能是：") + w("；").join(f"{h.target}" for h in hits))
+    lines.append(w('用 search("关键词") 查找。'))
     return "\n".join(lines) + "\n"
+
+
+# ----------------------------------------------------------------- conflicts
+
+
+def conflict_rows(m: Map) -> list[dict[str, Any]]:
+    """Return every contradiction with the statements and files on each side."""
+    out = []
+    for d in m.graph.disputes:
+        sides = []
+        for ids in d.sides:
+            notes = [m.notes[i] for i in ids]
+            about = pairs(f"{d.topic} {d.text}")
+            files = dict.fromkeys(p for _, note in notes for p in _evidence_paths(m, note.evidence))
+            sides.append(
+                {
+                    "notes": [
+                        {
+                            "id": note.id,
+                            "owner": owner,
+                            "text": note.text,
+                            "condition": note.condition,
+                            "value": f"{note.value} {unit_of(note)}".strip(),
+                            "quotes": [
+                                {
+                                    "segment": r.segment,
+                                    "file": m.segments[r.segment].source,
+                                    "quote": r.quote,
+                                }
+                                # The passage about the contradiction first.
+                                for r in sorted(
+                                    note.evidence, key=lambda r: -len(about & pairs(r.quote))
+                                )
+                                if r.quote
+                            ],
+                        }
+                        for owner, note in notes
+                    ],
+                    "files": [
+                        {"path": p, "title": m.sources[p].title, "applies": m.sources[p].applies}
+                        for p in files
+                    ],
+                }
+            )
+        found = reading(m, d)
+        about_it = d.model_dump(include={"id", "topic", "kind", "text"})
+        out.append({**about_it, "default": found.side, "why": found.why, "sides": sides})
+    return out
+
+
+def conflict_lines(m: Map, d: Dispute) -> list[str]:
+    """Write one contradiction for the terminal."""
+    kind = w("说法不一") if d.kind == "conflict" else w("可能有出入")
+    lines = [w("{0}　{1}（{2}）", d.id, d.topic, kind)] + ([f"  {d.text}"] if d.text else [])
+    for n, side in enumerate(d.sides):
+        for ident in side:
+            line = _note_line(m, m.notes[ident][1], alone=True)
+            lines.append(f"  {chr(65 + n % 26)} {line[2:]}")
+            lines.append(w("      条目 {0}", ident))
+    found = reading(m, d)
+    if found.side is None:
+        lines.append(w("  没有默认：{0}", found.why))
+    else:
+        lines.append(w("  暂按 {0}：{1}", chr(65 + found.side % 26), found.why))
+    return lines
 
 
 # ----------------------------------------------------------------- read view
@@ -1229,43 +1482,50 @@ def read_view(m: Map, seg_id: str, page: int = 1, page_tokens: int = 2000) -> st
     seg_id = seg_id.strip()
     if seg_id not in m.segments:
         if m.kind_of(seg_id):
-            return (
-                f'{seg_id} 不是段落 ID。用 get_node("{seg_id}") 查看，再从“相关文件”中选择段落。\n'
+            return w(
+                '{0} 不是段落 ID。用 get_node("{0}") 查看，再从“相关文件”中选择段落。\n', seg_id
             )
-        return f"未找到段落「{seg_id}」。用 search 或 get_node 获取段落 ID。\n"
+        return w("未找到段落「{0}」。用 search 或 get_node 获取段落 ID。\n", seg_id)
     cached = m.segment_text(seg_id)
     seg = cached.segment
     src = m.sources[seg.source]
     pages = _pages(cached.text, page_tokens)
     if page < 1 or page > len(pages):
-        return f"{seg_id} 共 {len(pages)} 页，请求的第 {page} 页不存在。\n"
+        return w("{0} 共 {1} 页，请求的第 {2} 页不存在。\n", seg_id, len(pages), page)
     title = " / ".join([*seg.heading_path, seg.title] if seg.title else seg.heading_path)
-    lines = [f"# 段落 {seg_id}" + (f"：{title}" if title else "")]
+    lines = [w("# 段落 {0}", seg_id) + (w("：{0}", title) if title else "")]
     lines.append(
-        f"文件：{seg.source}（{_source_tag(m, src)}）｜位置：{seg.locator}｜"
-        f"第 {page}/{len(pages)} 页｜约 {cached.tokens} token"
+        w(
+            "文件：{0}（{1}）｜位置：{2}｜第 {3}/{4} 页｜约 {5} token",
+            seg.source,
+            _source_tag(m, src),
+            seg.locator,
+            page,
+            len(pages),
+            cached.tokens,
+        )
     )
     if cached.stale:
-        lines.append("提醒：文件在建图后已修改，以下内容可能过期。")
+        lines.append(w("提醒：文件在建图后已修改，以下内容可能过期。"))
     if cached.error:
-        lines.append(f"解析失败：{cached.error}")
+        lines.append(w("解析失败：{0}", cached.error))
     lines += _version_notes(m, [seg.source])
     lines += ["---", pages[page - 1], "---"]
     same = [s.id for s in m.graph.segments if s.source == seg.source]
     index = same.index(seg_id)
     nav = []
     if index > 0:
-        nav.append("上一段：" + _segment_label(m, same[index - 1]))
+        nav.append(w("上一段：") + _segment_label(m, same[index - 1]))
     if index + 1 < len(same):
-        nav.append("下一段：" + _segment_label(m, same[index + 1]))
+        nav.append(w("下一段：") + _segment_label(m, same[index + 1]))
     if seg.parent:
-        nav.append("上级：" + _segment_label(m, seg.parent))
+        nav.append(w("上级：") + _segment_label(m, seg.parent))
     if nav:
-        lines.append("｜".join(nav))
+        lines.append(w("｜").join(nav))
     if page < len(pages):
-        lines.append(f'下一页：read("{seg_id}", page={page + 1})')
+        lines.append(w('下一页：read("{0}", page={1})', seg_id, page + 1))
     owners = list(dict.fromkeys(m.segment_owners.get(seg_id, [])))
     if owners:
-        labels = [_node_label(m.nodes[o]) if o in m.nodes else f"关系 {o}" for o in owners[:6]]
-        lines.append("引用本段：" + "、".join(labels))
+        labels = [_node_label(m.nodes[o]) if o in m.nodes else w("关系 {0}", o) for o in owners[:6]]
+        lines.append(w("引用本段：") + w("、").join(labels))
     return "\n".join(lines) + "\n"
