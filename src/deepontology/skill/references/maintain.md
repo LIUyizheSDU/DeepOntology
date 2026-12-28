@@ -7,7 +7,7 @@ deepontology status --json
 deepontology build --dry-run --json
 ```
 
-`changes` 是没进图谱的文件变化，`settings_changed` 是设置改过，`corrections_pending` 是没生效的修正数。更新和第一次建图用同一条命令，只处理变化的部分，同样要先试算、征得同意。预计用量是 0 时，可以直接运行 `deepontology build --yes`。
+`changes` 列出尚未反映在图谱中的文件变化，`settings_changed` 表示设置是否改过，`corrections_pending` 是尚未生效的修正数量。更新和第一次建图用同一条命令，只处理变化的部分，同样要先试算、征得同意。预计用量是 0 时，可以直接运行 `deepontology build --yes`。
 
 ```bash
 deepontology build --stop

@@ -35,7 +35,7 @@ const browsers = [];
 async function open() {
   const browser = await chromium.launch({ executablePath: process.env.CHROME });
   browsers.push(browser);
-  const page = await browser.newPage({ viewport: ["film", "poster"].includes(mode) ? { width: 1920, height: 1080 } : { width: 1280, height: 640 } });
+  const page = await browser.newPage({ viewport: { film: { width: 1920, height: 1080 }, poster: { width: 1920, height: 1080 }, hero: { width: 1600, height: 600 }, social: { width: 1280, height: 640 } }[mode] });
   page.on("pageerror", (e) => console.error(String(e)));
   page.on("console", (m) => { if (m.type() === "error") console.error(m.text()); });
   await page.goto(`${site}?mode=${mode}&lang=${lang}&still`);

@@ -5,12 +5,12 @@
 | 文档 | 内容 |
 | --- | --- |
 | [report.html](report.html) | 总报告：本体、方法、MCP 接口、提示词全文和实验结果，用浏览器打开 |
-| [cli.md](cli.md) | 命令行：全部命令、文件位置、花费确认、退出码 |
+| [cli.md](cli.md) | 命令行：全部命令、文件位置、费用确认、退出码 |
 | [customize.md](customize.md) | 按自己的要求建图：关注什么、内部用语、文件规则、哪些文件不发送 |
-| [design.md](design.md) | 要解决什么问题，设计原则，做了哪些取舍，和 Palantir 本体、v1 的关系，还没定的部分 |
+| [design.md](design.md) | 要解决什么问题，设计原则，做了哪些取舍，和 Palantir 本体、v1 的关系，待定事项 |
 | [model.md](model.md) | 图谱文档格式参考：每种元素有哪些字段，校验规则和警告 |
 | [build.md](build.md) | 建图流程：九个步骤各做什么、文件关系由谁判断、怎么核验、怎么人工修正、模型调用、增量更新、实测结果 |
-| [mcp.md](mcp.md) | 四个 MCP 工具的用途、参数、输出内容和篇幅上限 |
+| [mcp.md](mcp.md) | 四个 MCP 工具的用途、参数、输出内容和长度限制 |
 | [development.md](development.md) | 开发：测试、手写图谱、源码目录 |
 | [search.md](search.md) | 检索通道、排序规则，以及可选向量检索的模型和下载方法 |
 | [contributing.md](contributing.md) | 如何参与开发、搭建环境和提交修改 |

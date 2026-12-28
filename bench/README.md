@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-Run the same tasks in two groups. One group gets the original workspace alone. The other also gets an MCP server for the map. That group's prompt also has a short hint that the map exists. Everything else stays the same. The tasks, prompts, runner, time limit and grader all come from the [official repository](https://github.com/OpenDataBox/Workspace-Bench). See section 8 of the [full report](../docs/report.html) for both rounds of results.
+Both groups run the same tasks in the original workspace. Only one group gets access to the map via an MCP server and a brief hint about it in the prompt. Everything else stays the same. The tasks, prompts, runner, time limit and grader all come from the [official repository](https://github.com/OpenDataBox/Workspace-Bench). See section 8 of the [full report](../docs/report.html) for both rounds of results.
 
 ## One command
 
@@ -14,21 +14,21 @@ uv run python bench/reproduce.py --full --tasks 160 --reps 1     # the real expe
 uv run python bench/reproduce.py --full                          # the real experiment, 79 tasks × 2 runs × 2 groups
 ```
 
-The first command needs only Python 3.11+ and takes seconds. It checks that all 316 sessions are recorded, repeats the statistics, and compares the result with the README, its chart and the film. It also runs in the test suite.
+The first command needs only Python 3.11+ and takes seconds. It checks that all 316 sessions are recorded, recomputes the statistics, and compares the result with the README, its chart and the film. It also runs in the test suite.
 
-`--full` needs git, Docker, about 40 GB of disk and a model service. It fetches the official runner, the tasks and the 0.8 GB of the workspace archive that hold our workspace, builds the images and the map, runs and grades both groups, and prints the recorded and the new comparison side by side. It states the expected tokens and the addresses it uses, and asks before it starts. Run the same command again to continue after an interruption or to fill in missing sessions; the comparison is printed only when every session has a grade. Another model, map or workspace gets its own folder of sessions. A refused key or address stops the run at once. Everything stays in `.local/reproduce`.
+`--full` needs git, Docker, about 40 GB of disk and a model service. It fetches the official runner, the tasks and the 0.8 GB portion of the archive containing our workspace, builds the images and the map, runs and grades both groups, and shows the original and new results side by side. Before starting, it shows the estimated token count and endpoint addresses and asks for approval. Run the same command again to continue after an interruption or to fill in missing sessions; the comparison is printed only when every session has a grade. Changing the model, map or workspace puts sessions in a separate folder. The run stops immediately if the key or endpoint address is rejected. Everything stays in `.local/reproduce`.
 
-Building the map takes about 49 M tokens and happens once, also when you try a single task. A session takes about 2.9 M tokens. Use `--map` if you already have a map of this workspace.
+The map is built once at a cost of about 49 M tokens, even if you try just one task. A session takes about 2.9 M tokens. Use `--map` if you already have a map of this workspace.
 
 | Option | Purpose |
 | --- | --- |
 | `BENCH_API_KEY` | Environment variable with the key |
 | `BUILD_API_KEY` | Another key for building the map, if that service needs one |
-| `--tasks`, `--reps`, `--jobs` | Which tasks, runs per task and group, sessions at the same time |
-| `--model`, `--base-url` | Model and Anthropic-compatible address that answers and grades |
-| `--build-model`, `--build-url` | Model and OpenAI-compatible address that build the map |
+| `--tasks`, `--reps`, `--jobs` | Task selection, runs per task in each group and number of concurrent sessions |
+| `--model`, `--base-url` | Model and Anthropic-compatible endpoint for answering and grading |
+| `--build-model`, `--build-url` | Model and OpenAI-compatible endpoint for building the map |
 | `--map`, `--workspace` | Use a finished map or an existing copy of the workspace |
-| `--network`, `--probe-url` | For a service that containers and this machine reach under different addresses |
+| `--network`, `--probe-url` | Use when the host and containers reach the same service at different addresses |
 
 The map is built with the current code and models do not answer the same way twice, so a new run gives similar rather than identical numbers.
 

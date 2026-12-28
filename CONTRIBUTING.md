@@ -6,7 +6,7 @@ Issues and pull requests are welcome, in English or Chinese. 欢迎用中文提 
 
 ## Good first contributions
 
-- **A file that is read wrongly.** Make a small made-up file that shows the problem and add it as a test.
+- **Incorrectly parsed files.** Create a small file with fictional data that reproduces the problem and add it as a test.
 - **Another language.** Prompts and tool output are Chinese only. Please open an issue first, so we can agree on the approach.
 - **Results from another workspace or model.** The main benchmark covers only the operations workspace. Small earlier experiments used a logistics workspace. So far we have tested one model. Negative results are just as useful.
 
@@ -18,7 +18,7 @@ uv run pytest -q                                   # no API key needed
 uv run ruff check && uv run ruff format --check && uv run mypy
 ```
 
-The source map and the way to write a graph by hand are in [docs/development.md](docs/development.md).
+For a guide to the source tree and instructions on writing a map by hand, see [docs/development.md](docs/development.md).
 
 ## Before you open a pull request
 
@@ -30,6 +30,6 @@ The source map and the way to write a graph by hand are in [docs/development.md]
 ## Rules the code keeps
 
 - A statement without a quotation from a file does not enter the map.
-- Tools for agents only read, and say so when a list or a result is incomplete.
-- Nothing spends tokens before the user has seen an estimate.
+- Agent tools are read-only and flag incomplete lists or results.
+- Users see an estimate before any tokens are spent.
 - Benchmark numbers come with intervals, limits and raw data. A change that touches prompts or ranking should say what was measured and what was not.

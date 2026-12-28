@@ -4,5 +4,5 @@
 
 - [ ] `uv run pytest -q`, `ruff check`, `ruff format --check` and `mypy` pass
 - [ ] A test fails without this change
-- [ ] Documents (and `CHANGELOG.md`, if users will notice) are up to date
+- [ ] Documentation is up to date, including `CHANGELOG.md` for user-visible changes
 - [ ] No real company content, keys or `.deepontology/` folders

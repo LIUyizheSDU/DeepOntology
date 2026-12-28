@@ -9,7 +9,7 @@ The implementation lives in `src/deepontology/search.py`, with vector support in
 Compilation splits the map into searchable units and stores them in an FTS5 full-text index.
 
 - **Node** names, aliases, descriptions, properties and data columns
-- **note** statement text, conditions, outcomes and exceptions (hits count toward the parent node or relation)
+- **Note** statement text, conditions, outcomes and exceptions (hits count toward the parent node or relation)
 - **Relation** names of both endpoint nodes, relation name, description and join method
 - **Passage** filename, heading path, summary and source text (up to 20,000 characters)
 
@@ -43,7 +43,7 @@ Ranking is fully deterministic. The same query always gives the same results.
 
 ### Opening statements
 
-The ranking above picks nodes first and then statements within them. An answer on a low-ranking node can disappear. So `rank_notes` also ranks statements directly across the whole map and puts the top 3 first.
+The ranking above picks nodes first and then statements within them. To catch answers on lower-ranked nodes, `rank_notes` also ranks statements across the entire map and shows the top 3 first.
 
 - Sum `1 / (10 + rank)` for the top 60 full-text hits and top 40 vector hits.
 - Add the share of question terms found in the statement, conditions, source title, section name and node name (weighted by rarity, ×0.08), plus the authority of the source (×0.02).
@@ -52,9 +52,9 @@ The ranking above picks nodes first and then statements within them. An answer o
 
 Another model wrote 90 questions from the sources without seeing the map. Direct answers rose from 74 to 79 and average length went from 641 to 655 tokens. For 20 questions with no answer in the workspace, the number that wrongly returned statements fell from 17 (30% threshold) to 5. We set the thresholds using these questions. Expect somewhat worse results on a different set.
 
-The statement index also includes the entire source line containing the quote (up to 240 characters, excluded from semantic embeddings). Extraction often splits one standards table row into several statements. “Tier 2: resolve within 4 hours” omits “a small number of orders fail”, so a question about the situation misses it. When question terms appear only in the source line, the result includes that line at the end. On a newly extracted operations map, this change raised the count from 72 to 75 out of 90. The original map stayed at 79. Recompile older maps to get this part of the index.
+The statement index also includes the entire source line containing the quote (up to 240 characters, excluded from semantic embeddings). Extraction often splits a single row in a table of standards into several statements. “Tier 2: resolve within 4 hours” omits “a small number of orders fail”, so a question about the situation misses it. When question terms appear only in the source line, the result includes that line at the end. On a newly extracted operations map, this change raised the count from 72 to 75 out of 90. The original map stayed at 79. Recompile older maps to get this part of the index.
 
-On a different set held out from tuning (a sample of 200 files from the logistics workspace, 45 questions plus 15 with no answer), correct answers stayed at 42. Average length fell from 757 to 699 tokens. Questions with no answer that wrongly returned statements rose from 0 to 1. Only the operations map showed an increase in questions answered.
+On a different set held out from tuning (a sample of 200 files from the logistics workspace, 45 questions plus 15 with no answer), correct answers stayed at 42. Average length fell from 757 to 699 tokens. Among questions with no answer, the number that incorrectly returned statements rose from 0 to 1. Only the operations map showed an increase in questions answered.
 
 The `search` tool further limits results to 4 nodes, 1 relation and 3 passages.
 
@@ -114,4 +114,4 @@ The downloader supports resuming interrupted downloads by writing to a `.part` f
 
 ### Results on the example
 
-On the fictional procurement example (37 retrieval units), indexing took about 1 second with bge-small-zh and about 7 seconds with bge-m3 (peak memory about 1.7 GB). Consider a question worded very differently from the source, such as “Something broke and needs urgent repair. Can I buy first and do the paperwork later?” Without vectors, the only hit was “Purchase request”. With bge-small-zh, “Purchase approval” ranked second and included the rule allowing purchases before paperwork for emergency repairs. With bge-m3 it ranked first. The example is too small for an evaluation conclusion. A proper comparison needs Workspace-Bench.
+On the fictional procurement example (37 retrieval units), indexing took about 1 second with bge-small-zh and about 7 seconds with bge-m3 (peak memory about 1.7 GB). Consider a question worded very differently from the source, such as “Something broke and needs urgent repair. Can I buy first and do the paperwork later?” Without vectors, the only hit was “Purchase request”. With bge-small-zh, “Purchase approval” ranked second and included the rule allowing purchases before paperwork for emergency repairs. With bge-m3 it ranked first. The example is too small to draw conclusions about performance. A full comparison would require Workspace-Bench.

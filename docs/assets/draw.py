@@ -303,7 +303,7 @@ def feature_file(en: bool) -> str:
 
 STEPS = {
     "en": [("Survey", ["parse every file,", "tell versions apart"]), ("Choose", ["pick what deserves", "close reading"]), ("Extract", ["rules, definitions,", "metrics, columns"]), ("Check", ["quote and numbers", "against the file"]), ("Compile", ["nodes, relations,", "search index"])],
-    "zh": [("盘点", ["解析每份文件，", "分清新旧版本"]), ("选材", ["挑出值得细读", "的段落"]), ("抽取", ["规定、定义、", "口径和数据列"]), ("核对", ["拿引句和数字", "去对原文"]), ("编译", ["节点、关系、", "检索索引"])],
+    "zh": [("盘点", ["解析每份文件，", "分清新旧版本"]), ("选材", ["挑出值得细读", "的段落"]), ("抽取", ["规定、定义、", "口径和数据列"]), ("核对", ["对照原文核对", "引文和数字"]), ("编译", ["节点、关系、", "检索索引"])],
 }  # fmt: skip
 
 

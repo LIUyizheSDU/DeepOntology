@@ -9,13 +9,13 @@ uv run ruff check && uv run ruff format --check && uv run mypy
 python docs/assets/draw.py               # 重画 README 的原理图和结果图
 ```
 
-安装没有带 `vector` 时，向量相关的测试会跳过。
+如果安装时没选 `vector`，会跳过向量相关的测试。
 
 ## 重做图片和宣传片
 
 README 的卡片、图表和流程图由 `docs/assets/draw.py` 画出，实验数字取自 `bench/results/n2.json`。
 
-演示视频、README 顶部的动图和分享用的预览图是 `docs/assets/film/` 里的同一个画布网页：`film.js` 是分镜，`world.js` 是桌面和上方的地图，`kit.js` 画文件、便签和小机器人，`copy.js` 是全部文案，`score.py` 合成配乐，并混入 `sfx/` 里的实录音效。画面里的文件名、规定和金额取自自带示例。每一帧只取决于时间，重复渲染结果相同。
+演示视频、README 顶部的动图和分享用的预览图都由 `docs/assets/film/` 里同一个网页的 Canvas 渲染。`film.js` 是分镜，`world.js` 是桌面和上方的地图，`kit.js` 画文件、便签和小机器人，`copy.js` 是全部文案，`score.py` 合成配乐，并混入 `sfx/` 里的实录音效。画面里的文件名、规定和金额取自自带示例。每一帧只取决于时间，重复渲染结果相同。
 
 ```bash
 cd docs/assets/film

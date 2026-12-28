@@ -2,7 +2,7 @@
 
 **English** · [简体中文](zh-CN/mcp.md)
 
-The `deepontology` server provides four read-only tools. All output is plain text in Chinese Markdown. MCP structured output would make clients wrap results in JSON and escape every newline. Each response has an estimated token limit and ends with suggestions for the next call.
+The `deepontology` server provides four read-only tools. The server returns plain text written in Chinese and formatted as Markdown. MCP structured output would make clients wrap results in JSON and escape every newline. Each response has an estimated token limit and ends with suggestions for the next call.
 
 Recommended sequence
 
@@ -13,16 +13,16 @@ Find files         Ask about missing rules  Check rules, relations, data   Read 
 
 The server instructions (INSTRUCTIONS) tell the agent to call `overview` once at the start and go straight to the files if the task names them. Ask one question per `search`. If there is no direct match, skip rephrasing and searching again. Use verified statements directly. After conversation compression, the agent can call `overview` again. Instructions and tool descriptions travel with every request, so they are short.
 
-**Avoiding repetition within a session.** The server remembers statements from its last 8 searches. `search` names the ones that still matter on a single line and saves the full-text slots for unseen statements. `overview` clears this memory. `get_node` can repeat statements within its output limits.
+**Avoiding repetition within a session.** The server remembers statements from its last 8 searches. `search` lists previously seen statements that are still relevant on one line, leaving room to show new statements in full. `overview` clears this memory. `get_node` can repeat statements within its output limits.
 
 ## overview(task="")
 
-With `task`, the response covers only what the task needs in about 1,500 tokens at most. Without it, the response summarizes the whole workspace in up to about 2,500 tokens.
+With `task`, the response lists only what the task requires, up to about 1,500 tokens. Without it, the response summarizes the whole workspace in up to about 2,500 tokens.
 
 **With a full task description**
 
 - **Relevant folders**. Up to 4. Each path appears once, followed by matching files and their purposes, then one line with the remaining filenames. For a series, the response gives the count and naming pattern (`202401_… … 202412_… 12 files total`). It identifies the file the description came from because the description covers only that file. Questions often name just a location (“the report on the desktop”), and spreadsheet contents often reveal little about their purpose. Grouping by folder makes these files easiest to find. Folders with more than 60 files are omitted.
-- **Files in other folders**. Entries in the top 8 outside those folders include the full path, type and one sentence on purpose. A series takes one slot. Current versions replace older ones scoring below 1. An explicitly named older version can stay in the results.
+- **Files in other folders**. Entries in the top 8 outside those folders include the full path, type and a one-sentence description of each file’s purpose. A series takes one slot. Current versions replace older ones scoring below 1. An explicitly named older version can stay in the results.
 - **Caveats for use**. Up to 3 task-related caveats from the first 6 file entries. Those still awaiting verification against the source carry `[待确认]` (pending confirmation).
 - **Relevant nodes**. Up to 5, one sentence each.
 
@@ -69,7 +69,7 @@ Results involving old and new versions or files with identical body text include
 
 ## get_node(id, about="")
 
-Look up an ID. Despite its name, get_node accepts several kinds of IDs.
+Use get_node to look up any of the following ID types.
 
 | ID type | Response |
 | --- | --- |
@@ -98,7 +98,7 @@ Read source text. `target` accepts a file path, passage ID, folder or wildcard. 
 - Small tables return all rows with original row numbers.
 - Large tables first return a directory of sheets and table regions (t1, t2…), column names, row counts and two sample rows. Then choose how to retrieve data.
   - `sheet="sheet name"` shows rows with pagination.
-  - `sql="SELECT 部门, SUM(金额) FROM t1 GROUP BY 部门"` filters and aggregates (部门 means department, 金额 means amount). Each region becomes a SQLite table with an extra `行号` (row number) column pointing back to the original sheet. Amounts stored as text become numbers. Codes like `007` stay intact. Only SELECT is allowed, with a 15-second timeout and at most 2,000 rows returned. Send multiple queries together by ending each with a semicolon and newline. An error in one leaves the others unaffected.
+  - `sql="SELECT 部门, SUM(金额) FROM t1 GROUP BY 部门"` filters and aggregates data (the query sums amounts by department). Each region becomes a SQLite table with an extra `行号` (row number) column pointing back to the original sheet. Amounts stored as text become numbers. Codes like `007` stay intact. Only SELECT is allowed, with a 15-second timeout and at most 2,000 rows returned. Send multiple queries together by ending each with a semicolon and newline. An error in one leaves the others unaffected.
 - Formulas appear by fill range (`D2:D13 =C2/B2 (references move with the cell, D13 is =C13/B13)`). Cells with errors or blank results show the formula alongside. Large table directories report only the formula count. Formulas are unavailable for legacy `.xls` files. Including the final cell’s formula helps avoid reading a horizontal fill such as `K5:M5 =D7/D5` as one formula shared by three metrics.
 - The response flags files modified since the build and distinguishes empty, unreadable and unlisted files.
 
@@ -107,7 +107,7 @@ Read source text. `target` accepts a file path, passage ID, folder or wildcard. 
 **Query several tables together** by putting one path per line in `target` or using a folder or wildcard, then adding `sql`.
 
 - Start with `sql="tables"` to see table names and columns. Tables across files share one numbering sequence, t1, t2… Each row has two extra columns, `来源文件` (source file) and `行号` (row number).
-- Tables remain separate by default. Tables with identical columns also get a concatenated `u1` and a count of rows appearing in multiple files. Some summary files in the operations workspace contain a subset of the detail records. Adding them directly would double-count those rows.
+- Tables remain separate by default. For tables with identical columns, the tool also provides a combined table `u1` and counts the rows that appear in multiple files. Some summary files in the operations workspace contain a subset of the detail records. Adding them directly would double-count those rows.
 - JSON arrays of similar objects also count as tables. `行号` (row number) gives the record number. Reading JSON alone shows the original content followed by query syntax.
 - Queries cover only files in the map and exclude files ignored by rules. Each call handles at most 60 files and about 114 MB.
 

@@ -13,11 +13,11 @@ Run `init` and then `build` in your workspace. After that, all commands look for
 | `rule add`, `list`, `remove` | Specify how to handle particular files. See [customize.md](customize.md) |
 | `files [scope]` | See which files get a close reading, which are searchable only and which are excluded, and why |
 | `build` | Build the map. Subsequent runs process only changes to files, settings and corrections. Use `--dry-run` for an estimate, `--detach` to run in the background and `--stop` to stop |
-| `status` | See what the map contains, any pending file, setting or correction changes and the progress of a running build |
+| `status` | See what the map contains, which changes to files, settings or corrections are pending and the progress of a running build |
 | `doctor` | Check the installation, configuration and model service. Sends a very small request unless you pass `--offline` |
 | `install client` | Connect `claude-code`, `cursor`, `vscode`, `gemini` or `codex`. Use `skill` to teach agents to build, query and maintain maps |
 | `ui` | Browse the map, try tasks and record corrections in a browser |
-| `overview [task]` | Give it a task to list potentially useful folders, files, caveats and nodes |
+| `overview [task]` | List folders, files, caveats and nodes that may help with a task |
 | `search question` | Look up a specific question |
 | `get ID` | View a node, relation or business domain |
 | `read path` | Read a file or use `--sql` to query tables. A folder or wildcard lists files. Add `--sql` to query their tables together |
@@ -55,10 +55,10 @@ Keys go in `~/.config/deepontology/credentials.json`, readable only by you, outs
 
 `build --dry-run` makes no model calls. It reports how many files need organizing and estimates tokens for close reading. On the first build, the amount of close reading is unknown until organization finishes, so you get only an upper bound.
 
-`build` pauses twice for approval. Before the first model call, it gives an upper bound for organizing the material. After selection, it gives another estimate. Estimates use consumption from several actual builds and may be off by tens of percent.
+`build` pauses twice for approval. Before the first model call, it gives an upper bound for organizing the material. After selection, it gives another estimate. Estimates are based on token usage from several real builds and may be off by tens of percent.
 
 - `--yes` skips the prompts.
-- `--max-tokens N` stops if the close reading estimate after selection exceeds N. The limit applies to estimates. Actual usage can exceed it.
+- `--max-tokens N` stops if the close reading estimate after selection exceeds N. Actual token usage can exceed this limit.
 - `--until plan` stops after selection so you can check the scale first.
 - Without approval or when `--until` stops a build early, the existing complete map stays intact.
 - After an interruption, rerun the same command to resume. You pay nothing more for completed work.

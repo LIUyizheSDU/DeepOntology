@@ -12,7 +12,7 @@ When an agent answers business questions in an unfamiliar company workspace with
 
 The v2 knowledge graph, or map, addresses all three. It organizes business concepts and their relations under consistent names. It attaches rules, definitions and caveats to the relevant concepts. Each statement points to a readable source passage, and the map marks the authoritative version.
 
-The main use case is **Workspace-Bench**. Each workspace has many questions. One build serves many answers, so spending more on the build makes sense.
+The main use case is **Workspace-Bench**. Since agents use the same map to answer many questions about each workspace, the extra build cost is worthwhile.
 
 ## Design principles
 
@@ -27,12 +27,12 @@ The main use case is **Workspace-Bench**. Each workspace has many questions. One
 
 | Question | Decision | Reason |
 | --- | --- | --- |
-| Node types | 7 values of kind, entity, process, metric, role, event, document, concept | kind affects only display and filtering. The structure stays the same. Rules and similar statements are no longer node types |
+| Node types | 7 possible values for kind (entity, process, metric, role, event, document, concept) | kind affects only display and filtering. The structure stays the same. Rules and similar statements are no longer node types |
 | Hierarchy | One level of business domains (domain) for navigation only | The first version skips multilevel classification. Domains roughly match top-level directories or business areas. `shared` marks domains used across areas, such as organizations and people |
 | Linking files and nodes | Passage evidence (`evidence`) plus file links (`files`, with wildcard support) | Entire files can be relevant to a node, such as a set of monthly reports. Citing each passage would be tedious |
 | Data location | A node’s `data` field records the data file, table name, header row and row count. A property’s `column` identifies the corresponding column | Agents doing their own calculations know which file to open and column to read |
 | Multiple versions | Files record `version_group` and `authoritative` | Search and inspection identify the authoritative version |
-| Reading part of a file | The `read` tool reads a specific part of a source by passage ID (a page, several lines or a table region) | This gives access to the part of a file relevant to the business. Palantir’s Action writes data, which v2 has no need to do. Notes of type `procedure` describe procedures |
+| Reading part of a file | The `read` tool reads a specific part of a source by passage ID (a page, several lines or a table region) | Agents can read just the part relevant to the business question. Palantir’s Action writes data, a capability v2 doesn’t need. Notes of type `procedure` describe procedures |
 | Storage | Compile to one SQLite file with FTS5 for full-text indexing and sqlite-vec for vector indexing | Distribute by copying one file. No server process required |
 | Whether to rewrite | Rewrite from scratch instead of modifying v1 | Both the v1 data model and build pipeline need replacing. Changing them in place costs more. We keep v1 separately for comparison |
 
@@ -62,7 +62,7 @@ map.sqlite + vector index
 MCP: overview / search / get_node / read
 ```
 
-During compilation, the compiler reads each passage using its locator, stores the text in the map and records file size and modification time. If a file changes later, `read` warns that the file has changed since the build.
+The compiler reads each passage using its locator, stores the text in the map and records file size and modification time. If a file changes later, `read` warns that the file has changed since the build.
 
 ## Building the map
 
@@ -71,7 +71,7 @@ See [build.md](build.md) for the full pipeline design. Here are the key decision
 | Question | Decision | Reason |
 | --- | --- | --- |
 | How to support tens of thousands of files | Parse, segment and index all files. Use model extraction only on important passages | The number of business concepts determines map size, independently of file count |
-| Custom code or framework | Write the pipeline ourselves. Use existing libraries for parsing, storage and model SDKs | Series, versions and quote checking are central. We found no support for them in existing GraphRAG-style frameworks |
+| Custom code or framework | Write the pipeline ourselves. Use existing libraries for parsing, storage and model SDKs | The pipeline needs to handle file series, distinguish versions and verify quotes. We found no support for them in existing GraphRAG-style frameworks |
 | Whether to use an agent | The program calls the model in a fixed sequence. The model can make limited requests for more material | Predictable coverage and cost, easy caching and resumption |
 | Who decides whether files are versions or a series | Code finds candidates. The model decides. Handle each file separately when uncertain | Manual review found only 5 plausible groups among 24 groups classified as versions by rules |
 | GPU required? | No. CPU and model APIs only | Easy to use directly once open sourced |

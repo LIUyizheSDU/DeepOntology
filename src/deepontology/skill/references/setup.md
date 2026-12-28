@@ -25,7 +25,7 @@ deepontology init 工作区路径 --base-url https://api.deepseek.com --model de
 deepontology auth list --json
 ```
 
-需要的密钥 `source` 为空时，请用户**在自己的终端里**运行下面这条，输入时不显示：
+如果所需密钥的 `source` 为空，请用户**在自己的终端里**运行以下命令。输入的密钥不会显示：
 
 ```bash
 deepontology auth set DEEPSEEK_API_KEY

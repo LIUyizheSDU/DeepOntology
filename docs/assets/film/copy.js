@@ -14,6 +14,7 @@ window.COPY = {
     lanes: ["Files only", "With DeepOntology"],
     bars: [["Time per task", "1,053 s", "865 s", "−17.8%"], ["Tokens per task", "3.12 M", "2.76 M", "−11.5%"], ["Rubric items met", "56.0%", "59.8%", "+3.8 points"]],
     end: "Ask the map first. Then open the files.", works: "Claude Code · Cursor · VS Code · Gemini CLI · Codex",
+    strip: ["Your files", "One map", "Answers with sources"],
     social: ["A map of your files", "for your AI agent"],
   },
   zh: {
@@ -30,6 +31,7 @@ window.COPY = {
     lanes: ["只有文件", "加上 DeepOntology"],
     bars: [["每题用时", "1,053 秒", "865 秒", "−17.8%"], ["每题 token", "312 万", "276 万", "−11.5%"], ["评分细则达成率", "56.0%", "59.8%", "+3.8 个百分点"]],
     end: "先查地图，再翻文件。", works: "Claude Code · Cursor · VS Code · Gemini CLI · Codex",
+    strip: ["你的文件", "一张地图", "有出处的答案"],
     social: ["给 AI 一张", "你的文件地图"],
   },
 }[new URLSearchParams(location.search).get("lang") === "zh" ? "zh" : "en"];

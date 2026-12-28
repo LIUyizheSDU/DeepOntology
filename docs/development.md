@@ -14,9 +14,9 @@ Tests for vectors are skipped if you install without `vector`.
 
 ## Redraw the pictures and the film
 
-`docs/assets/draw.py` draws the cards, the results chart and the diagrams of the README. The benchmark numbers come from `bench/results/n2.json`.
+`docs/assets/draw.py` draws the cards, the results chart and the diagrams in the README. The benchmark numbers come from `bench/results/n2.json`.
 
-The film, the animation at the top of the README and the social preview image are one canvas page in `docs/assets/film/`: `film.js` holds the story, `world.js` the desk and the map above it, `kit.js` draws the pages, the notes and the agent, `copy.js` has every word, `score.py` synthesises the music and mixes in the recorded effects from `sfx/`. File names, rules and totals come from the bundled example. Every frame depends only on its time, so rendering twice gives the same pictures.
+The film, the animation at the top of the README and the social preview image all use the same HTML canvas in `docs/assets/film/`. `film.js` defines the storyboard and `world.js` draws the desk and the map above it. `kit.js` draws the pages, notes and agent. `copy.js` contains all the text. `score.py` synthesizes the music and mixes in recorded sound effects from `sfx/`. File names, rules and totals come from the bundled example. Every frame depends only on its time, so rendering twice gives the same pictures.
 
 ```bash
 cd docs/assets/film
@@ -79,7 +79,7 @@ uv run deepontology search "请购单超过5万谁审批" --map .local/example.s
 │       ├── state.py        Build state and cache
 │       ├── pipeline.py     Steps without a model, incremental updates and build reports
 │       ├── enrich.py       Coordination of model steps
-│       ├── guidance.py     User wishes and file rules
+│       ├── guidance.py     User preferences and file rules
 │       ├── progress.py     Progress display and logging
 │       ├── work.py         Shared passage index, result storage and error handling for model steps
 │       ├── vision.py       P1 Image and scanned page transcription

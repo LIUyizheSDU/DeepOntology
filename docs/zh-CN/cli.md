@@ -11,12 +11,12 @@
 | `auth set`、`list`、`remove` | 保存模型服务的密钥，所有工作区共用 |
 | `config list`、`get`、`set`、`add`、`unset`、`path` | 查看和修改配置，见 [customize.md](customize.md) |
 | `rule add`、`list`、`remove` | 指定某些文件怎么处理，见 [customize.md](customize.md) |
-| `files [范围]` | 每份文件是细读、只供搜索还是没参与，为什么 |
+| `files [范围]` | 查看每份文件的处理方式（细读、只供搜索或排除）及原因 |
 | `build` | 建图；再次运行只处理变化的文件、设置和修正。`--dry-run` 试算，`--detach` 在后台运行，`--stop` 停止 |
-| `status` | 图谱里有什么，文件、设置和修正有没有还没生效的，正在运行的构建做到哪里 |
+| `status` | 查看图谱内容、尚未生效的文件变动、设置和修正，以及当前构建进度 |
 | `doctor` | 检查安装、配置和模型服务。会发一个很小的请求，加 `--offline` 不发 |
 | `install 客户端` | 接入 `claude-code`、`cursor`、`vscode`、`gemini`、`codex`；`skill` 教 agent 建图、查询和维护 |
-| `ui` | 在浏览器里查看、试问任务、记录修正 |
+| `ui` | 在浏览器里浏览图谱、试着查询任务、记录修正 |
 | `overview [任务]` | 传入任务，列出可能要用的文件夹、文件、注意事项和节点 |
 | `search 问题` | 查一个具体问题 |
 | `get ID` | 查看节点、关系或业务域 |
@@ -49,7 +49,7 @@ deepontology auth set deepseek                    # 输入时不显示
 deepontology auth set DEEPSEEK_API_KEY --from-file 文件
 ```
 
-密钥存在 `~/.config/deepontology/credentials.json`，只有本人能读，不写进工作区。名称和配置里的 `api_key_env` 对应，`deepseek` 是 `DEEPSEEK_API_KEY` 的简写。同名环境变量优先。没有直接在参数里写密钥的方式，否则它会留在命令历史和 agent 的对话记录里。环境变量 `DEEPONTOLOGY_HOME` 可以换存放位置。
+密钥存在 `~/.config/deepontology/credentials.json`，只有本人能读，不写进工作区。名称和配置里的 `api_key_env` 对应，`deepseek` 是 `DEEPSEEK_API_KEY` 的简写。同名环境变量优先。命令行不接受密钥参数，否则它会留在命令历史和 agent 的对话记录里。环境变量 `DEEPONTOLOGY_HOME` 可以换存放位置。
 
 ## 花费
 
@@ -58,7 +58,7 @@ deepontology auth set DEEPSEEK_API_KEY --from-file 文件
 `build` 会在两处停下来询问：开始调用模型之前，报出资料整理的上限；选出要细读的材料之后，再报一次估算。估算按几次实际构建的用量推算，可能相差几成。
 
 - `--yes`：不再询问。
-- `--max-tokens N`：选材后的细读估算超过 N 就停下。它比较的是估算值，不是硬上限。
+- `--max-tokens N`：选材后的细读估算超过 N 就停下。实际用量可能超过这个上限。
 - `--until plan`：只做到选材，用来先看规模。
 - 没有得到同意，或用 `--until` 提前停下时，已有的完整图谱保持不变。
 - 中断后重新运行同一条命令会接着做，已完成的部分不重复付费。
@@ -88,7 +88,7 @@ deepontology install skill --user           # 装给当前用户，所有项目�
 - 结果写到标准输出，进度和提示写到标准错误。
 - `overview`、`search`、`get`、`status`、`doctor`、`init`、`build`、`files`、`config list`、`rule list`、`auth list` 和 `fix list` 支持 `--json`。
 - 任务很长时从标准输入传：`deepontology overview - < task.txt`。
-- 出错时只有一行原因和一行建议。设置 `DEEPONTOLOGY_DEBUG=1` 可以看到完整的错误位置。
+- 出错时只有一行原因和一行建议。设置 `DEEPONTOLOGY_DEBUG=1` 可以看到完整的异常堆栈。
 
 | 退出码 | 含义 |
 | --- | --- |

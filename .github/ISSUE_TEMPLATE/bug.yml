@@ -1,5 +1,5 @@
 name: Something is wrong / 报告问题
-description: A command fails, a file is read wrongly, or the map contains a mistake
+description: A command fails, a file is parsed incorrectly, or the map contains a mistake
 labels: [bug]
 body:
   - type: markdown
@@ -14,7 +14,7 @@ body:
   - type: textarea
     id: how
     attributes:
-      label: How to reproduce it, if possible with a small made-up file / 怎样重现，最好附一个虚构的小文件
+      label: How can we reproduce it? If possible, attach a small file with fictional data. / 如何复现？请尽量附上一个用虚构数据制作的小文件。
       render: console
     validations:
       required: true

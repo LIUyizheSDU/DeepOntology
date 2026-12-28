@@ -2,7 +2,7 @@
 
 **English** · [简体中文](zh-CN/customize.md)
 
-Wishes and file rules go in `.deepontology/config.toml`. Corrections go in `.deepontology/corrections.json`. Edit the files directly or use commands.
+Build preferences and file rules go in `.deepontology/config.toml`. Corrections go in `.deepontology/corrections.json`. Edit the files directly or use commands.
 
 | Goal | Where to write it | Command |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ Wishes and file rules go in `.deepontology/config.toml`. Corrections go in `.dee
 
 Run `deepontology build` again for changes to take effect. Use `build --dry-run` first to see how much work will repeat.
 
-## Build wishes
+## Build preferences
 
 ```toml
 [guide]
@@ -31,9 +31,9 @@ skip = ["Event promotions"]
 | `skip` | Skips extraction for passages devoted entirely to these topics | Relevant passages |
 | `terms` | Gives the model internal definitions during extraction and table interpretation | Passages and tables containing the term |
 
-**How the build identifies relevant passages.** A full-text search for each wish takes the top 40 passages, then drops those with fewer than half the keywords. Use specific business terms. Avoid vague phrases like “important content”. The report lists `focus` wishes that match no passages.
+**How the build identifies relevant passages.** A full-text search for each preference takes the top 40 passages, then drops those with fewer than half the keywords. Use specific business terms. Avoid vague phrases like “important content”. The report lists `focus` preferences that match no passages.
 
-**What wishes control.** Wishes affect only what to read and how to interpret names and units. Quote and number checks and checking (P8) never see these wishes. Conclusions still need source evidence. Wishes cannot introduce rules absent from the files or relax the standards. The system discards conclusions that merely repeat user instructions so they won’t appear to come from a file.
+**How preferences affect the build.** Preferences affect only what to read and how to interpret names and units. The build ignores these preferences when it checks quotes and numbers and during verification (P8). Conclusions still need source evidence. Preferences cannot introduce rules absent from the files or relax the standards. The system discards conclusions that merely repeat user instructions so they won’t appear to come from a file.
 
 **Why you can’t replace prompts directly.** Later code depends on the output specified in each prompt. Problems caused by edits can be hard to spot. Changing a prompt also invalidates the entire cache for that step. If necessary, edit `build/prompts/` in the source.
 
@@ -73,7 +73,7 @@ deepontology rule list
 | `note` | Text | Facts missing from the file. The model sees them and the file summary shows them as a user note. Only these files are reprocessed |
 | `send` | `true`, `false` | `false` keeps contents and filenames from the model during builds |
 
-- Several rules can match one file. Later values override earlier ones. Omitted options leave earlier values intact. Notes (`note`) combine.
+- Several rules can match one file. Later values override earlier ones. Omitted options leave earlier values intact. The build combines notes (`note`).
 - Even `full` skips rereading identical copies and confirmed older versions.
 - Content from files skipped for close reading stays out of the map. The next build removes previous extractions. The cache remains so you can switch back without paying again.
 

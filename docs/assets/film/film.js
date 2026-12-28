@@ -1,13 +1,13 @@
 // The film, the README animation and the social preview. One canvas, drawn from the time alone.
 //   ?mode=film|poster|hero|social&lang=en|zh   add &still to stop it from playing by itself
 // kit.js draws pages, notes and the agent; world.js holds the desk and the map; this file is the story.
-import { C, INK, BLUE, AMBER, PEN, GREEN, RED, BACK, THREAD, clamp, mix, on, smooth, brake, back, pop, ring, shown, tint, cam, project, flat, upright, pinned, between, place, g, size, use, plain, box, say, wide, shade, line, curve, faded, marks, page, note, agent, bubble, tick } from "./kit.js";
+import { C, INK, BLUE, AMBER, PEN, GREEN, RED, BACK, THREAD, clamp, mix, on, smooth, brake, back, pop, ring, shown, tint, cam, project, flat, upright, pinned, between, place, g, size, use, plain, box, say, wide, shade, line, curve, faded, marks, page, note, noteWidth, noteHeight, agent, bubble, tick } from "./kit.js";
 import { H, SIGNED, docs, doc, hub, world, lying } from "./world.js";
 
 const query = new URLSearchParams(location.search), mode = query.get("mode") || "film", zh = query.get("lang") === "zh";
-const LENGTH = { film: 40, poster: 40, hero: 10, social: 1 }[mode], tall = mode === "film" || mode === "poster";
-size(tall ? 1920 : 1280, tall ? 1080 : 640, 1920);
-const TALL = tall ? 1080 : 960;
+const LENGTH = { film: 40, poster: 40, hero: 4, social: 1 }[mode], tall = mode === "film" || mode === "poster";
+const TALL = tall ? 1080 : mode === "hero" ? 720 : 960;
+size(...(tall ? [1920, 1080] : mode === "hero" ? [1600, 600] : [1280, 640]), 1920);
 
 // ---------------------------------------------------------------- moving the camera and the agent
 function shoot(t, keys) { // keys: [time, seconds, {what changes}], each move starts from where the last one ended
@@ -204,25 +204,60 @@ function ending(t) {
   rise(FOLD + 1.35, 590, "DeepOntology", 150, INK, 800); rise(FOLD + 1.65, 748, C.end, zh ? 62 : 54, INK, 700); rise(FOLD + 2, 890, C.works, 36, "#5a6b7f", 500);
 }
 
-// ---------------------------------------------------------------- README: files below, map above, answer beside them
+// ---------------------------------------------------------------- README: files, map and answer side by side, whole at any moment; only the flow between them moves
+const TILE = [[40, 54, 600, 528], [716, 54, 600, 528]], EASE = 0.9;
+const PILE = [["slides", 164, 158, 0.9, -0.05], ["paid", 354, 150, 0.9, 0.04], ["photo", 540, 190, 0.86, 0.05], ["budget", 520, 456, 0.94, -0.04], ["policy", 178, 402, 1.16, -0.04], ["minutes", 408, 396, 1.22, 0.03]];
+const PINS = { hub: [1000, 222, zh ? 1.1 : 0.84], policy: [870, 356, zh ? 0.92 : 0.7], minutes: [1110, 468, zh ? 1.2 : 1.02], paid: [1212, 116, 1], budget: [1218, 332, 1], slides: [792, 116, 1], photo: [800, 512, 1] };
+const LINKS = [["hub", "policy"], ["hub", "minutes"], ["hub", "slides"], ["hub", "paid"], ["hub", "budget"], ["paid", "budget"], ["policy", "photo"], ["photo", "minutes"], ["budget", "minutes"]];
 function hero(t) {
-  const L = LENGTH; // the camera rests once the map is up: a moving one would make the file four times as large
-  const near = 1 - smooth(on(t, 1.35, 1.5)) + smooth(on(t, 9.0, 0.95)); // starts and ends close above the desk
-  Object.assign(cam, { x: mix(0, 90, near), y: mix(0, 60, near), z: mix(380, 0, near), zoom: mix(0.56, 1.08, near), pitch: mix(1.08, 0, near), yaw: mix(-0.13, 0, near), sx: mix(618, 960, near), sy: mix(492, 480, near) });
-  const scan = (x) => 0.9 + ((x + 1000) / 2000) * 1.4, home = 8.5, gone = 1 - smooth(on(t, home + 0.05, 0.65));
-  const s = {
-    away: {}, noteScale: zh ? 1.42 : 1.24, calm: 1, flow: t * 34, lock: 0, scan: t > 0.8 && t < 2.6 ? -1000 + ((t - 0.9) / 1.4) * 2000 : -2000, pen: (d) => penAt(t, scan)(d) * (1 - on(t, home + 0.8, 0.4)),
-    rise: (d) => (d.note ? smooth(on(t, scan(d.x) + 0.55 + 0.15 * (d.n % 3), 1.0)) * gone : 0), lift: (d) => (d.id === "staff" ? 0 : 34 * Math.max(0, ring(t - scan(d.x) + 0.05, 1.2, 4))),
-    slab: smooth(on(t, 2.1, 0.8)) * (1 - smooth(on(t, home + 0.25, 0.5))), hub: pop(t, 3.0) * gone, edges: on(t, 3.0, 1.1) * (1 - on(t, home, 0.4)), sag: -90 * ring(t - 4.62, 1.5, 3.6), ripple: t > 4.75 && t < 7 ? t - 4.75 : 0,
-    pulse: (d) => (STORY.has(d.id) ? on(t, 5.1, 0.6) : 0), only: STORY, focus: shown(t, 4.9, home - 0.2), noteLook: (n) => ({ scale: 1 + 0.14 * (STORY.has(n.id) ? shown(t, 4.9, home) : 0), glow: STORY.has(n.id) ? shown(t, 4.9, home) : 0, strike: n.id === "policy" ? brake(on(t, 6.7, 0.3)) * (1 - on(t, home, 0.2)) : 0, grey: n.id === "policy" ? shown(t, 6.7, home) : 0 }),
+  const L = LENGTH, since = (at) => (((t - at) % L) + L) % L, kick = (at, hz, damp) => ring(since(at), hz, damp), dash = (n) => [[13, 9], -(t / L) * 22 * n]; // everything repeats after L seconds
+  const pile = PILE.map(([id, x, y, k, r]) => { // a light passes over the desk, each page hops and sends its key sentence to the map
+    const at = 0.1 + ((x - 40) / 600) * 1.1, hop = Math.max(0, kick(at, 1.2, 4));
+    return { id, d: doc[id], at, hop, M: pinned(x, y - 16 * hop, k * (1 + 0.05 * hop), r) };
+  });
+  const spot = (id) => PINS[id], land = (at) => at + 0.12 + EASE, noteAt = (id, up = 0) => pinned(spot(id)[0], spot(id)[1] - up, spot(id)[2]);
+  const middle = ({ d, M }) => { const [x, y, w, h] = marks(d)[0]; return place(M, x + w, y + h / 2); };
+  const way = (p) => { const a = middle(p), [x, y] = spot(p.id), b = [x - noteWidth(doc[p.id].note) * spot(p.id)[2] * 0.5, y]; return curve(a, [mix(a[0], b[0], 0.55), a[1]], [mix(a[0], b[0], 0.45), b[1]], b); };
+  plain(); g.fillStyle = BACK; g.fillRect(0, 0, 1920, TALL);
+  [[TILE[0], AMBER, "#bd7e17"], [TILE[1], BLUE, "#153f8f"]].forEach(([[x, y, w, h], color, side]) => { plain(); box(x, y + 14, w, h, 30, side); box(x, y, w, h, 30, color); });
+  plain(); g.beginPath(); for (let i = 1; i < 8; i++) { g.moveTo(716 + i * 75, 54); g.lineTo(716 + i * 75, 582); } for (let i = 1; i < 7; i++) { g.moveTo(716, 54 + i * 75.4); g.lineTo(1316, 54 + i * 75.4); } g.lineWidth = 2; g.strokeStyle = "rgba(255,255,255,.13)"; g.stroke();
+
+  // a thread leaves each page and passes below the pages on top of it
+  const string = (p) => { const main = p.id === "minutes"; plain(); faded(main ? 1 : 0.5, () => line(way(p), main ? 7 : 4, main ? INK : "#4a6ca6", dash(main ? 8 : 4))); };
+  const flying = (p, below) => { // the sentence on its way: over the desk it passes below the pages on top of its own
+    const k = since(p.at + 0.12) / EASE; if (k >= 1) return;
+    const e = smooth(k) * 0.6 + k * 0.4, path = way(p), n = p.d.note, i = e * (path.length - 1), a = path[Math.floor(i)], b = path[Math.min(path.length - 1, Math.floor(i) + 1)], half = noteWidth(n) * spot(p.id)[2] * 0.5, f = i % 1;
+    const x = mix(a[0], b[0], f) + half * e - half * 0.8 * (1 - e); if (x < 520 === below) note(n, pinned(x, mix(a[1], b[1], f), mix(0.55, spot(p.id)[2], e)));
   };
-  const pages = compare(t, s, { policy: [1352, 650], minutes: [1712, 650], scale: 1.6, from: 5.55, strike: 6.65, done: home });
-  plain(); g.fillStyle = BACK; g.fillRect(0, 0, 1920, TALL); world(s); pages();
-  const HERE = onScreen(mix(1310, 1250, near), mix(392, 800, near), mix(1.2, 1.5, near));
-  const [hx, hy] = walk(t < 0.2 ? t + L : t, [[-1, 0.1, 0, HERE], [4.15, 0.45, 120, inWorld(-165, 125, H, 1.55)], [5.6, 0.6, 170, HERE]], { mood: t > 7 && t < home ? 1 : 0, look: t > 0.9 && t < 4 ? [-1, 0.2] : t > 6.2 && t < 7 ? [0.4, 1] : [0, 0] });
-  bubble(hx + mix(128, 0, near) + 6, hy + mix(118, 0, near), C.question, pop(t, 0.35) * (1 - on(t, 4.0, 0.14)), { px: zh ? 42 : 34, side: 2 });
-  const px = Math.min(58, 350 / wide(C.now, 1, 800));
-  bubble(hx + 76 + px * 1.3, hy + 118, [C.now], pop(t, 7.0, 0.45) * (1 - on(t, home, 0.18)), { px, side: 2, weight: 800, mark: "yes" });
+  pile.forEach((p) => { const { d, M, hop } = p; page(d, M, { pen: 1, lift: 26 * hop, strike: +(d.id === "policy"), grey: d.id === "policy" ? 0.35 : 0 }); string(p); flying(p, true); });
+  const x = mix(-20, 860, on(t, 0, 1.4)); // the light
+  g.save(); plain(); g.beginPath(); g.roundRect(...TILE[0], 30); g.clip();
+  const l = g.createLinearGradient(x - 200, 0, x, 0); l.addColorStop(0, "rgba(255,255,255,0)"); l.addColorStop(1, "rgba(255,255,255,.55)"); g.fillStyle = l; g.fillRect(x - 200, 54, 200, 528); g.restore();
+
+  // the map
+  LINKS.forEach(([a, b]) => { const [p, q] = [spot(a), spot(b)], main = b === "minutes" && a === "hub"; plain(); faded(main ? 1 : 0.5, () => line([p, q], main ? 9 : 5, "#fff")); });
+  const from = [spot("minutes")[0] + noteWidth(doc.minutes.note) * spot("minutes")[2] * 0.5, spot("minutes")[1]], to = [1392, 284], answer = curve(from, [from[0] + 90, from[1]], [to[0] - 80, to[1]], to);
+  plain(); line(answer, 7, INK, dash(8));
+  for (const id of Object.keys(PINS)) {
+    const p = pile.find((q) => q.id === id), n = id === "hub" ? hub : doc[id].note, bump = p ? kick(land(p.at), 2.6, 5) : 0, wave = p ? since(land(p.at)) : 9;
+    if (wave < 0.6) { plain(); faded((1 - wave / 0.6) * 0.8, () => { const k = spot(id)[2], w = noteWidth(n) * k + wave * 90, h = noteHeight(n) * k + wave * 90; g.beginPath(); g.roundRect(spot(id)[0] - w / 2, spot(id)[1] - h / 2, w, h, 18); g.lineWidth = 6; g.strokeStyle = "#fff"; g.stroke(); }); }
+    const M = noteAt(id, 0), s = 1 + 0.16 * bump; note(n, [M[0] * s, 0, 0, M[3] * s, M[4], M[5]], { glow: +(id === "minutes"), strike: +(id === "policy"), grey: id === "policy" ? 0.8 : 0 });
+  }
+  pile.forEach((p) => flying(p, false));
+
+  // question and answer
+  const X = 1392, q = C.question, px = Math.min(38, 430 / Math.max(...q.map((s) => wide(s, 1, 700)))), W = 488;
+  use(pinned(X + W / 2, 118)); shade(W, 128, 26, 10, 0.2); box(-W / 2, -64, W, 128, 26, INK); q.forEach((s, i) => say(s, -W / 2 + 30, (i - 0.5) * px * 1.36, px, { color: "#fff" }));
+  const told = land(pile[5].at) + 0.45, beat = kick(told, 2.2, 5), mark = kick(told + 0.08, 2.4, 4.5), big = Math.min(54, 344 / wide(C.now, 1, 800));
+  const ball = since(land(pile[5].at)) / 0.45; if (ball < 1) { const [bx, by] = answer[Math.round(ball * (answer.length - 1))]; plain(); for (const [r, a] of [[30, 0.25], [20, 0.5], [12, 1]]) { g.beginPath(); g.arc(bx, by, r, 0, 7); g.fillStyle = `rgba(255,190,30,${a})`; g.fill(); } }
+  const jump = since(told + 0.1), air = jump < 0.42 ? 30 * 4 * (jump / 0.42) * (1 - jump / 0.42) : 0, after = kick(told + 0.52, 2.4, 7);
+  use(pinned(X + W / 2, 288, 1 + 0.05 * beat)); shade(W, 164, 26, 14, 0.24); g.beginPath(); g.moveTo(-126, 78); g.lineTo(-104, 112); g.lineTo(-82, 78); g.fillStyle = "#fff"; g.fill(); box(-W / 2, -82, W, 164, 26, "#fff");
+  say(C.now, -W / 2 + 30, -34, big, { weight: 800 }); g.save(); g.translate(W / 2 - 56, -34); g.scale(1 + 0.3 * mark, 1 + 0.3 * mark); tick("yes", 32); g.restore();
+  const src = C.minutes.title, sp = Math.min(29, 380 / wide(src, 1, 700)), sw = wide(src, sp, 700); box(-W / 2 + 26, 18, sw + 22, 44, 8, PEN); say(src, -W / 2 + 37, 40, sp);
+  use(pinned(X + 140, 578)); g.beginPath(); g.ellipse(0, 0, 80 - air * 0.4, 13, 0, 0, 7); g.fillStyle = "rgba(18,28,48,.16)"; g.fill();
+  const blink = since(3.3) < 0.12 || since(0.75) < 0.12;
+  agent([1.3, 0, 0, 1.3, X + 140, 578 - air], { squash: 0.22 * after + (air ? -0.1 : 0), look: [since(told) < 1.5 ? 0.3 : -1, -0.5], lag: 0.12 * Math.sin((t / L) * Math.PI * 4) + 0.5 * after, blink: +blink, mood: since(told) < 1.9 ? 1 : 0 });
+  C.strip.forEach((s, i) => { const at = [340, 1016, X + W / 2][i]; plain(); say(s, at, 664, 46, { weight: 800, align: "center", max: 440 }); if (i) { const w = [678, 1354][i - 1]; line([[w - 11, 644], [w + 11, 664], [w - 11, 684]], 8, "#8b9bb0"); } });
 }
 
 function social() { // the name, and the whole idea in one still
@@ -235,9 +270,8 @@ function social() { // the name, and the whole idea in one still
 
 // ---------------------------------------------------------------- run
 await Promise.all([500, 700, 800].flatMap((w) => ["Archivo Variable", "Noto Sans SC"].map((f) => document.fonts.load(`${w} 20px "${f}"`, JSON.stringify(C) + "DeepOntology0123456789,.%−秒元"))));
-const OPEN = { hero: 7.4 }[mode] || 0; // the README animation opens on the finished picture, so that a still of it explains itself
 window.seek = (t) => {
-  g.globalAlpha = 1; t = (t + OPEN) % LENGTH; ({ film, poster: film, hero, social })[mode](t);
+  g.globalAlpha = 1; t %= LENGTH; ({ film, poster: film, hero, social })[mode](t);
   if (mode === "poster") { use(pinned(960, 540)); g.beginPath(); g.arc(0, 0, 104, 0, 7); g.fillStyle = INK; g.fill(); g.beginPath(); g.moveTo(-28, -46); g.lineTo(50, 0); g.lineTo(-28, 46); g.closePath(); g.fillStyle = "#fff"; g.fill(); }
 };
 window.film = { LENGTH };

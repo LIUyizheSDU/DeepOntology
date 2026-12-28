@@ -14,8 +14,8 @@ deepontology config list --json
 
 | 选项 | 作用 | 改动后重做什么 |
 | --- | --- | --- |
-| `guide.about` | 影响业务域划分和新文件的资料卡 | 自动重做的没有；要重新划分业务域加 `--refresh-skeleton` |
-| `guide.focus` | 相关段落优先细读，并提醒模型抽全 | 相关段落 |
+| `guide.about` | 影响业务域划分和新文件的资料卡 | 不会自动重做。要重新划分业务域，请加 `--refresh-skeleton` |
+| `guide.focus` | 优先细读相关段落，并提醒模型完整提取相关信息 | 相关段落 |
 | `guide.skip` | 只讲这些的段落不抽取 | 相关段落 |
 | `guide.terms` | 内部用语的含义，图谱按它理解 | 出现这个词的段落和表格 |
 
@@ -41,7 +41,7 @@ deepontology rule remove 2
 | `--read full` | 全部细读，不受单个文件的上限限制，被当作外部资料的也读 |
 | `--read search` | 不细读，能搜到，仍有一句话说明 |
 | `--read ignore` | 完全不参与，搜不到 |
-| `--read auto` | 恢复由程序判断，用来在大规则里开例外 |
+| `--read auto` | 恢复由程序判断，可为适用范围较广的规则指定例外 |
 | `--type`、`--authority` | 代替模型对文件类型和效力的判断 |
 | `--note` | 文件里没写的事实。会告诉模型，也作为“用户说明”显示在文件简介里 |
 | `--no-send` | 建图时不发给模型，只在本地建全文索引 |
@@ -62,4 +62,4 @@ deepontology files 法规 --all
 deepontology files --only search
 ```
 
-`treatment` 是 `read`（细读，`why` 说明比例和其余部分的原因）、`search`、`private`、`copy`、`unreadable`、`new` 或 `ignored`。用户问“为什么图谱里没有某份文件的内容”时，先看这里。
+`treatment` 是 `read`（细读，`why` 说明细读比例和其余部分未细读的原因）、`search`、`private`、`copy`、`unreadable`、`new` 或 `ignored`。用户问“为什么图谱里没有某份文件的内容”时，先看这里。

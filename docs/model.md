@@ -2,7 +2,7 @@
 
 **English** · [简体中文](zh-CN/model.md)
 
-The map is a JSON file. `src/deepontology/model.py` defines and validates it. See `examples/procurement/graph.json` for a complete example.
+The source document for a map is a JSON file. `src/deepontology/model.py` defines and validates it. See `examples/procurement/graph.json` for a complete example.
 
 ```
 Graph
@@ -112,7 +112,7 @@ Table output is limited to 500 rows. Read paths must stay under the workspace ro
 
 ## Business domain (Domain)
 
-`{id, name, summary, shared}`. Business domains serve only the overview and navigation. Reasoning ignores them. `shared: true` marks a common domain such as organizations or people that several domains reference.
+`{id, name, summary, shared}`. Business domains are used only for the overview and navigation and play no part in reasoning. `shared: true` marks a common domain such as organizations or people that several domains reference.
 
 ## Validation
 

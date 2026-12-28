@@ -15,7 +15,7 @@ Only the latest commit on `main` receives fixes.
 | `build` | Contents of the files, to the model endpoint you configured. Files under a `--no-send` rule are left out |
 | `build --no-model` | No file contents. The embedding model may be downloaded once |
 | `doctor` | One very small test request to the endpoint; `--offline` sends nothing |
-| `overview`, `search`, `get`, `read`, `ui` | Nothing. But an agent that calls them passes the answers to its own model |
+| `overview`, `search`, `get`, `read`, `ui` | The tools send nothing. An agent that calls them passes the results to its own model |
 
 A `--no-send` rule applies to builds. It does not stop an agent with access to the folder from opening the file itself.
 
@@ -23,7 +23,7 @@ A `--no-send` rule applies to builds. It does not stop an agent with access to t
 
 - `.deepontology/map.sqlite` contains text from your files. Treat it, and pages exported from it, like the files themselves.
 - Keys live in `~/.config/deepontology/credentials.json`, readable only by you, and never in the workspace.
-- The MCP tools only read. SQL runs on a temporary copy of the tables, never on your files.
+- The MCP tools are read-only. SQL runs on a temporary copy of the tables, never on your files.
 - `ui` listens on this machine only, unless you change `--host`. It has no login, so do not expose it to a network.
 - Text in your files reaches the agent. A document from an untrusted source can contain instructions aimed at it.
 
