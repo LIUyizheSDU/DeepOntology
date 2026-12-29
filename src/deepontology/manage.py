@@ -638,6 +638,9 @@ def _build(args: argparse.Namespace, project: Project) -> int:
         say(t("  报告　{0}", report))
         if graph.disputes:
             say(t("  冲突　{0} 处说法对不上，在 ui 的“冲突”页选定以哪条为准", len(graph.disputes)))
+        merging = stats.get("merging")
+        if isinstance(merging, dict) and (cleared := merging.get(w("复核后排除的冲突"))):
+            say(t("  复核　排除了 {0} 处，两边说的不是同一件事，理由见报告", cleared))
         if used:
             say(t("  用量　{0} token，{1}", amount(used), duration(sum(_seconds(more)))))
         say()

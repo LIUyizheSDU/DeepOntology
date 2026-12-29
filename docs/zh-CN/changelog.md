@@ -18,6 +18,7 @@
 - 不需要密钥的示例，以及教 agent 建图和查询的技能。
 - 文档、命令行、网页、提示词、工具返回、agent 技能和示例都有中英文两套。
 - 互相矛盾的说法等人决定：`deepontology conflicts` 和 `deepontology ui` 的“冲突”页把两边和出处并排列出，点一下或用 `fix prefer` 就能选定。没处理时，agent 会看到各种说法；文件本身能分出先后的，注明暂按哪一种。
+- 冲突列出来之前，先由复核 agent 回到原文检查。两边说的不是同一件事的会被排除，但必须引用能证明这一点的原文。
 - `deepontology demo --export` 把示例导出成一个离线网页。
 - `bench/reproduce.py` 用会话记录重算 README 里的实验结果，加 `--full` 可以从头重跑整个实验。
 

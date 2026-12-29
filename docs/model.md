@@ -117,7 +117,7 @@ Table output is limited to 500 rows. Read paths must stay under the workspace ro
 
 ## Contradiction (Dispute)
 
-`{id, topic, kind, text, sides}`. `sides` holds two or more lists of statement IDs; statements on one side agree. `kind` is `conflict` when they cannot both hold and `unclear` when the files do not say why they differ. The build writes this list, and `deepontology conflicts` and the web page read it. The version to use for now is not stored. It is worked out when the map is read, see [mcp.md](mcp.md).
+`{id, topic, kind, text, sides}`. `sides` holds two or more lists of statement IDs; statements on one side agree. `kind` is `conflict` when they cannot both hold and `unclear` when the files do not say why they differ. The build writes this list after a review of the files, see [build.md](build.md), and `deepontology conflicts` and the web page read it. The version to use for now is not stored. It is worked out when the map is read, see [mcp.md](mcp.md).
 
 ## Validation
 

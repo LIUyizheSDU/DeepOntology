@@ -335,6 +335,31 @@ class Conflict(_Answer):
     needs: list[Need] = Field(default=[], max_length=3)
 
 
+# P13 review
+
+
+class ReviewSide(_Answer):
+    ids: list[str]
+    about: str = ""
+    quote: str = ""
+
+
+class Review(_Answer):
+    verdict: Literal["conflict", "apart", "same", "unclear"]
+    sides: list[ReviewSide] = []
+    statement: str = ""
+    reason: str = ""
+    needs: list[Need] = Field(default=[], max_length=3)
+
+
+class Reviewed(_Answer):
+    """A review with the result of the program's checks."""
+
+    answer: Review
+    #: What was wrong with the evidence; the contradiction then stays as it was.
+    flaw: str = ""
+
+
 # P12 tidy
 
 

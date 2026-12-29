@@ -147,25 +147,37 @@ def _apart(work: Work) -> set[frozenset[str]]:
     return out
 
 
-def _own_matters(work: Work, origins: dict[str, Origin]) -> Callable[[str, str], bool]:
+def own_matters(
+    work: Work, origins: dict[str, Origin], *, alike: bool = False
+) -> Callable[[str, str], bool]:
     """Tell whether two files each speak for themselves, so that a difference means nothing.
 
     Two contracts with different partners, or the annual reports of two companies, have
     different figures as a matter of course. Rules of one's own organisation do not.
+    With *alike* only two files of one kind count: a guide to a service and its contract come
+    from different desks, but what they say on one object has to agree.
     """
     sets: dict[str, set[str]] = defaultdict(set)
+    drafts: dict[str, set[str]] = defaultdict(set)
     for g in work.groups:
+        if g.kind == "versions":
+            for uid in g.members:
+                drafts[uid].add(g.id)
         if g.kind == "series" and g.sure:
             for uid in g.members:
                 sets[uid].add(g.id)
 
     def check(x: str, y: str) -> bool:
+        if drafts[x] & drafts[y]:
+            return False
         a, b = (origins.get(u) or Origin() for u in (x, y))
         kinds = {a.kind, b.kind}
         if kinds == {"internal"}:
             return False
         if sets[x] & sets[y] or kinds == {"contract"}:
             return True
+        if alike and len(kinds) > 1:
+            return False
         issuers = {normalize(a.issuer), normalize(b.issuer)}
         return not kinds & {"internal", "external"} and len(issuers) == 2 and "" not in issuers
 
@@ -220,7 +232,7 @@ def related_documents(
             near[a], near[b] = max(near.get(a, 0), alike), max(near.get(b, 0), alike)
     count = Counter(of.values())
     known = _apart(work)
-    unrelated = _own_matters(work, origins)
+    unrelated = own_matters(work, origins)
     ranked: list[tuple[float, tuple[str, str]]] = []
     for pair, near in close.items():
         sides = [[v for n, v in near.items() if of[n] == u] for u in pair]

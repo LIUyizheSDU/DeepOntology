@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from test_enrich import Scripted, named, run
 
 from deepontology.build.config import Task
+from deepontology.build.merge import _condition
 from deepontology.build.quotes import uncited
 from deepontology.build.state import State
 from deepontology.corrections import Corrections
@@ -224,3 +225,77 @@ def test_only_documents_that_bind_the_same_reader_are_compared(
     llm = Kinds(state)
     run(travel, state, llm)
     assert bool(llm.calls["compare"]) == compared
+    # Neither are their statements on one node.
+    assert bool(llm.calls["conflict"]) == compared
+
+
+class Reviewed(Clash):
+    """The reviewer finds that each limit binds other people."""
+
+    quotes = ("海外差旅办法", "差旅费管理规定")
+
+    def _review(self, text: str, material: Any) -> dict[str, Any]:
+        lines = material["各条说法"].splitlines()
+        groups: dict[bool, list[str]] = {True: [], False: []}
+        for line in lines:
+            groups["出自《海外" in line].append(line[1 : line.index("]")])
+        sides = [
+            {
+                "ids": ids,
+                "about": "海外分公司" if abroad else "总部",
+                "quote": self.quotes[not abroad],
+            }
+            for abroad, ids in groups.items()
+        ]
+        return {"verdict": "apart", "sides": sides, "reason": "适用的人不同"}
+
+
+def test_a_review_clears_up_what_is_no_contradiction(travel: Path, state: State) -> None:
+    llm = Reviewed(state)
+    done = run(travel, state, llm)
+    assert llm.calls["review"] and not done.graph.disputes
+    rules = {n.condition: n for n in named(done.graph, "差旅费").notes if n.type == "rule"}
+    assert {"海外分公司", "总部"} <= set(rules)
+    assert all(n.status != "disputed" for n in rules.values())
+    assert not any(n.type == "caveat" for _, n in done.graph.notes())
+    assert "适用的人不同" in done.sections["复核后认为不是矛盾"][0]
+    again = Reviewed(state)
+    assert run(travel, state, again).graph == done.graph and not again.calls
+
+
+def test_a_review_without_proof_changes_nothing(travel: Path, state: State) -> None:
+    llm = Reviewed(state)
+    llm.quotes = ("海外差旅办法", "原文里没有这句话")
+    done = run(travel, state, llm)
+    assert done.graph.disputes and not done.sections["复核后认为不是矛盾"]
+    # The reviewer is told what is wrong and gets two more tries.
+    assert llm.calls["review"] == 3 * len(done.graph.disputes)
+    assert "原文里没有这句话" in llm.seen["review"][-1]
+
+
+def test_a_reviewer_can_ask_for_more(travel: Path, state: State) -> None:
+    class Curious(Clash):
+        def _review(self, text: str, material: Any) -> dict[str, Any]:
+            if not material["补充材料"]:
+                return {"verdict": "unclear", "needs": [{"kind": "search", "query": "餐费补贴"}]}
+            return {"verdict": "unclear", "statement": "两份规定的上限不同，适用谁没有写明。"}
+
+    note = "# 通知\n\n餐费补贴从本月起随工资发放，不再单独报销，请各部门转告员工。\n"
+    (travel / "通知.md").write_text(note, encoding="utf-8")
+    llm = Curious(state)
+    (dispute,) = run(travel, state, llm).graph.disputes
+    assert "随工资发放" in llm.seen["review"][-1].split("你要的")[1]
+    assert dispute.kind == "unclear" and dispute.text == "两份规定的上限不同，适用谁没有写明。"
+
+
+@pytest.mark.parametrize(
+    ("text", "kept"),
+    [
+        ("经理级（policy/official）", "经理级"),
+        ("来源：合作/partner_9.md（template/unknown）", ""),
+        ("适用于新加坡市场（来源文件为 新加坡.md，另引用越南文件）", "适用于新加坡市场"),
+        ("金额超过 5 万元（含）", "金额超过 5 万元（含）"),
+    ],
+)
+def test_a_condition_does_not_name_files(text: str, kept: str) -> None:
+    assert _condition(text) == kept

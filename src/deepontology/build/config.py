@@ -32,6 +32,7 @@ Task = Literal[
     "origin",
     "compare",
     "tidy",
+    "review",
 ]
 
 
@@ -169,6 +170,7 @@ TASK_DEFAULTS: dict[Task, TaskSetting] = {
     "origin": TaskSetting(model="small", thinking="off"),
     "compare": TaskSetting(model="default", thinking="low"),
     "tidy": TaskSetting(model="small", thinking="low"),
+    "review": TaskSetting(model="default", thinking="high"),
 }
 
 

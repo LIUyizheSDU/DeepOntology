@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 - A demo that needs no key, and a skill that teaches agents to build and query maps.
 - Documentation, commands, web page, prompts, tool output, agent skill and example in English and Chinese.
 - Contradictions wait for a decision: `deepontology conflicts` and a page in `deepontology ui` show both sides with their sources, and one click or `fix prefer` settles them. Until then agents get every version and, where the files give a reason, the one to use for now.
+- Before a contradiction is listed, a reviewing agent goes back to the files. It clears up those where the two sides speak of different matters, and has to quote the text that shows it.
 - `deepontology demo --export` writes the example as one offline web page.
 - `bench/reproduce.py` recomputes the README results from the recorded sessions, and with `--full` runs the whole experiment again.
 

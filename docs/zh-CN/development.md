@@ -107,12 +107,13 @@ uv run deepontology search "请购单超过5万谁审批" --map .local/example.s
 │       ├── quotes.py       核对引句和数字
 │       ├── policies.py     P2b 文件来历、P11 制度比对
 │       ├── tidy.py         P12 合并意思重复的条目
+│       ├── review.py       P13 回到原文复核冲突
 │       ├── merge.py        P9 实体合并、P10 冲突、人工修正
 │       ├── assemble.py     导出图谱，分配稳定的节点编号
 │       ├── config.py       模型和任务配置
 │       ├── llm.py          模型调用层
 │       ├── schemas.py      14 个任务的输出格式
-│       └── prompts/        14 个任务的提示词，英文版在 en/
+│       └── prompts/        15 个任务的提示词，英文版在 en/
 ├── examples/procurement/   虚构示例：图谱 JSON + 工作区文件
 ├── examples/build.zh-CN.toml  建图配置示例
 ├── bench/                  Workspace-Bench 评测脚本和两轮结果（见 bench/README.md）

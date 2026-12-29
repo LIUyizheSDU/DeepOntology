@@ -36,6 +36,7 @@ OUTPUTS: dict[str, type[BaseModel]] = {
     "origin": schemas.Origin,
     "compare": schemas.Comparison,
     "tidy": schemas.Tidy,
+    "review": schemas.Review,
 }
 
 

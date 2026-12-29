@@ -108,12 +108,13 @@ uv run deepontology search "请购单超过5万谁审批" --map .local/example.s
 │       ├── quotes.py       Quote and number checks
 │       ├── policies.py     P2b File provenance, P11 policy comparison
 │       ├── tidy.py         P12 Merging statements with duplicate meanings
+│       ├── review.py       P13 Reviewing contradictions against the files
 │       ├── merge.py        P9 Entity merging, P10 conflicts, manual corrections
 │       ├── assemble.py     Map export and stable node ID assignment
 │       ├── config.py       Model and task settings
 │       ├── llm.py          Model calls
 │       ├── schemas.py      Output formats for 14 tasks
-│       └── prompts/        Prompts for 14 tasks, English versions in en/
+│       └── prompts/        Prompts for 15 tasks, English versions in en/
 ├── examples/procurement/   Fictional example with map JSON and workspace files
 ├── examples/build.toml     Sample build configuration
 ├── bench/                  Workspace-Bench scripts and results from two rounds (see bench/README.md)

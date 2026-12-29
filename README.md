@@ -164,7 +164,7 @@ The recorded sessions are in [`bench/results`](bench/results). For the method an
 1. **Survey.** Parse every file, group copies, versions and series, and write a short summary card for each file.
 2. **Choose.** Pick the passages worth close reading, within your budget and requirements.
 3. **Extract.** Collect rules, definitions and metrics with their quotes, and describe each table column.
-4. **Check.** Check quotes and numbers against the source, discard entries that fail verification and record contradictions.
+4. **Check.** Check quotes and numbers against the source, discard entries that fail verification and record contradictions. An agent goes back to the files to make sure that both sides speak of the same matter.
 5. **Compile.** Write the nodes, relations, full-text index and vector index to `map.sqlite`.
 
 After an edit, only the affected parts run again. The [build guide](docs/build.md) describes every step.

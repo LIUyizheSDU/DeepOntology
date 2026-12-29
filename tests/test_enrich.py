@@ -169,6 +169,9 @@ class Scripted(LLM):
     def _conflict(self, *_: Any) -> dict[str, Any]:
         return {"cause": "conflict", "caveat": "两份文件的限额不同", "reason": ""}
 
+    def _review(self, *_: Any) -> dict[str, Any]:
+        return {"verdict": "conflict"}
+
     def _origin(self, text: str, _: Any) -> dict[str, Any]:
         return {"title": "采购管理办法", "kind": "internal", "applies_to": "全体部门"}
 

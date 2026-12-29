@@ -314,6 +314,7 @@ async def enrich(
             w("骨架"), w("{0} / {1} 个新实体没有业务域，建议加 --refresh-skeleton 重建", lost, new)
         )
     done.sections[w("互相矛盾的说法")] = merged.conflicts
+    done.sections[w("复核后认为不是矛盾")] = merged.cleared
     done.sections[w("按人工裁定不采用的说法")] = merged.declined
     done.sections[w("不同文件规定不一致")] = merged.differences
     done.sections[w("被新版本取代的说法")] = merged.superseded

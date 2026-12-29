@@ -112,13 +112,18 @@ class Work:
         """Record something the user should know."""
         self.problems.append((step, text))
 
-    def affordable(self, step: str, count: int) -> bool:
-        """Whether *count* new comparisons may be made; the user is asked when there are many."""
-        expected = count * TOKENS_PER_COMPARISON
+    def agreed(self, expected: int) -> bool:
+        """Whether this many tokens may be spent; asks once, and only for large amounts."""
         if self.approve is None or expected <= FREE_TOKENS:
             return True
         if self.approve(expected):
             self.approve = None
+            return True
+        return False
+
+    def affordable(self, step: str, count: int) -> bool:
+        """Whether *count* new comparisons may be made; the user is asked when there are many."""
+        if self.agreed(count * TOKENS_PER_COMPARISON):
             return True
         self.uncompared += count
         self.problem(step, w("没有同意花费，{0} 组没有比较", count))

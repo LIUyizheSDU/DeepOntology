@@ -21,8 +21,9 @@ from .columns import TableResult
 from .extract import Claim, Found, Ref
 from .grouping import connected
 from .lookup import Lookup
-from .policies import compare_documents
+from .policies import compare_documents, own_matters
 from .quotes import missing_numbers
+from .review import review
 from .schemas import Card, Conflict, MergeDecision, MergeDecisions, Origin, Skeleton
 from .tidy import tidy
 from .work import Work
@@ -125,6 +126,8 @@ class Disagreement:
     caveats: list[Claim] = field(default_factory=list)
     #: What the numbers c1, c2, … in the text stand for.
     cited: dict[str, str] = field(default_factory=dict)
+    #: Set when a review found that there is no contradiction.
+    dropped: bool = False
 
     def claims(self) -> list[Claim]:
         """Return the statements of all sides."""
@@ -147,6 +150,8 @@ class Merged:
     disputes: list[Disagreement] = field(default_factory=list)
     #: Statements left out because a person preferred another one.
     declined: list[str] = field(default_factory=list)
+    #: Apparent contradictions that a review of the files cleared up, with the reason.
+    cleared: list[str] = field(default_factory=list)
     uncompared: int = 0
     #: Origin of every document with rules, by uid.
     origins: dict[str, Origin] = field(default_factory=dict)
@@ -549,6 +554,13 @@ async def settle_conflicts(
 ) -> None:
     """Compare close notes on one owner and apply the model's explanation."""
     clusters: list[tuple[float, Entity | Relation, list[Claim]]] = []
+    unrelated = own_matters(work, merged.origins, alike=True)
+
+    def separate(a: Claim, b: Claim) -> bool:
+        """Whether two statements come from files that each speak for themselves."""
+        left, right = _sources(work, a), _sources(work, b)
+        return not left & right and all(unrelated(x, y) for x in left for y in right)
+
     for owner in owners:
         for kind in ("rule", "metric", "definition"):
             notes = [n for n in owner.notes if n.type == kind]
@@ -560,7 +572,7 @@ async def settle_conflicts(
                     if _sources(work, a) == _sources(work, b) and values(a) == values(b):
                         continue
                     score = similarity(f"{a.text} {a.condition}", f"{b.text} {b.condition}")
-                    if score >= CLOSE_NOTE:
+                    if score >= CLOSE_NOTE and not separate(a, b):
                         links.append((i, j))
                         best = max(best, score)
             for members in connected(len(notes), links):
@@ -641,12 +653,13 @@ def _apply(
     elif answer.cause == "scope":
         for s in answer.conditions:
             claim = names.get(s.id)
-            if claim is None or claim.condition or not s.condition.strip():
+            condition = _condition(s.condition)
+            if claim is None or claim.condition or not condition:
                 continue
             texts = [work.segs[r.segment].piece.text for r in claim.evidence]
             paths = [work.segs[r.segment].path for r in claim.evidence]
-            if not missing_numbers(s.condition, [*texts, *paths]):
-                claim.condition = s.condition
+            if not missing_numbers(condition, [*texts, *paths]):
+                claim.condition = condition
                 # The condition was added after verification.
                 claim.verdict = "partial"
     elif answer.cause == "wording":
@@ -669,7 +682,6 @@ def _apply(
             return
         found = Disagreement(title, "conflict", text, parts, cited=cited)
         merged.disputes.append(found)
-        merged.conflicts.append(w("{0}：{1}", title, text))
         if answer.caveat.strip():
             proof = [r for c in names.values() for r in c.evidence[:1]]
             caveat = Claim(source=title, type="caveat", text=answer.caveat, evidence=proof)
@@ -691,6 +703,17 @@ def _titles(work: Work, claim: Claim, origins: dict[str, Origin]) -> str:
 #: The model sometimes cites a statement by its number, or a file by its role and rank.
 _NUMBER = re.compile(r"(?<![A-Za-z0-9])c\d+(?![A-Za-z0-9])")
 _RANK = re.compile(r"\s*[（(]?\b[a-z]+/(?:official|unknown|draft|personal)\b[）)]?")
+
+
+_NAMED = re.compile(r"\.(?:xlsx?|docx?|pdf|txt|csv|pptx?|md|json|ya?ml|py|html?|eml)\b", re.I)
+_ASIDE = re.compile(r"\s*[（(][^（）()]*[）)]")
+
+
+def _condition(text: str) -> str:
+    """Return when a statement holds, or nothing if the text only says where it stands."""
+    text = _RANK.sub("", text)
+    text = _ASIDE.sub(lambda x: "" if _NAMED.search(x[0]) else x[0], text).strip()
+    return "" if _NAMED.search(text) else text
 
 
 def _readable(text: str, cited: dict[str, str]) -> str:
@@ -718,6 +741,22 @@ def _parts(members: list[int], links: list[tuple[int, int]]) -> list[list[int]]:
     return out
 
 
+def gather(merged: Merged) -> None:
+    """Put the contradictions into the words readers see, each of them once."""
+    still: list[Disagreement] = []
+    # What has more sides comes first, so that a part of it is not listed again.
+    for d in sorted(merged.disputes, key=lambda d: (d.kind != "conflict", -len(d.claims()))):
+        d.text = _readable(d.text, d.cited)
+        for c in d.caveats:
+            c.text = _readable(c.text, d.cited)
+        whole = next((other for other in still if _within(d, other)), None)
+        if whole is None:
+            still.append(d)
+        else:
+            whole.caveats += d.caveats
+    merged.disputes = still
+
+
 def settle(merged: Merged, owners: Sequence[Entity | Relation], corrections: Corrections) -> None:
     """Apply what a person decided, and keep the contradictions that are still open.
 
@@ -741,13 +780,12 @@ def settle(merged: Merged, owners: Sequence[Entity | Relation], corrections: Cor
     agreed = [{normalize(t) for t in texts} for texts in corrections.both]
     still: list[Disagreement] = []
     solved: set[int] = set()
-    # What has more sides comes first, so that a part of it is not listed again.
-    for d in sorted(merged.disputes, key=lambda d: (d.kind != "conflict", -len(d.claims()))):
+    for d in merged.disputes:
         d.sides = [kept for side in d.sides if (kept := [c for c in side if id(c) in alive])]
         said = {normalize(c.text) for c in d.claims()}
-        if len(d.sides) < 2 or len(said) < 2 or any(said <= texts for texts in agreed):
+        if d.dropped or len(d.sides) < 2 or len(said) < 2 or any(said <= texts for texts in agreed):
             solved |= {id(c) for c in d.caveats}
-        elif not any(_within(d, other) for other in still):
+        else:
             still.append(d)
     for o in owners:
         o.notes = [c for c in o.notes if id(c) not in solved]
@@ -755,9 +793,8 @@ def settle(merged: Merged, owners: Sequence[Entity | Relation], corrections: Cor
         if d.kind == "conflict":
             for c in d.claims():
                 c.verdict = "disputed"
-        d.text = _readable(d.text, d.cited)
-        for c in d.caveats:
-            c.text = _readable(c.text, d.cited)
+    # The report names what is left after the review.
+    merged.conflicts = [w("{0}：{1}", d.topic, d.text) for d in still if d.kind == "conflict"]
     merged.disputes = still
 
 
@@ -868,6 +905,8 @@ async def merge(
         ],
         {id(c) for d in merged.disputes for c in d.claims()},
     )
+    gather(merged)
+    await review(work, lookup, owners, merged)
     gone = {normalize(d) for d in corrections.drop}
     merged.entities = [e for e in merged.entities if normalize(e.name) not in gone]
     wrong = {normalize(t) for t in corrections.wrong}
@@ -875,6 +914,7 @@ async def merge(
         holder.notes = [c for c in holder.notes if normalize(c.text) not in wrong]
     settle(merged, [*merged.entities, *merged.relations], corrections)
     merged.uncompared = work.uncompared
+    counts[w("复核后排除的冲突")] = len(merged.cleared)
     counts[w("等人裁定的冲突")] = len(merged.disputes)
     alive = {id(e) for e in merged.entities}
     merged.relations = [

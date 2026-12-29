@@ -117,7 +117,7 @@ Graph
 
 ## 冲突 Dispute
 
-`{id, topic, kind, text, sides}`。`sides` 是两组或更多组条目 ID，同一组的说法一致。`kind` 为 `conflict` 表示不可能都成立，`unclear` 表示文件没有说明为什么不同。由建图流程写入，`deepontology conflicts` 和网页从这里读取。暂按哪一种不存进图谱，读取时现算，见 [mcp.md](mcp.md)。
+`{id, topic, kind, text, sides}`。`sides` 是两组或更多组条目 ID，同一组的说法一致。`kind` 为 `conflict` 表示不可能都成立，`unclear` 表示文件没有说明为什么不同。由建图流程回到原文复核后写入，见 [build.md](build.md)，`deepontology conflicts` 和网页从这里读取。暂按哪一种不存进图谱，读取时现算，见 [mcp.md](mcp.md)。
 
 ## 校验
 
