@@ -67,6 +67,7 @@ uv run deepontology search "请购单超过5万谁审批" --map .local/example.s
 │   ├── search.py           多通道检索和排序
 │   ├── embed.py            可选向量：模型管理、建索引、近邻查询
 │   ├── views.py            四个接口的文本输出
+│   ├── contents.py         overview 里主要文件的内容和口径
 │   ├── disputes.py         未处理的冲突暂按哪一种
 │   ├── files.py            按路径读工作区文件
 │   ├── tabular.py          把表格文件装进 SQLite，供 SQL 查询
@@ -76,6 +77,8 @@ uv run deepontology search "请购单超过5万谁审批" --map .local/example.s
 │   ├── cli.py              命令行：参数和查询命令
 │   ├── manage.py           init、build、status、doctor、fix 命令
 │   ├── settings.py         auth、config、rule、files 命令
+│   ├── operators.py        算子脚本使用的接口：Document、@operator
+│   ├── operator_commands.py  operator 命令
 │   ├── credentials.py      保存在用户目录里的密钥
 │   ├── jobs.py             构建锁、进度、后台运行和停止
 │   ├── skill/              教 agent 使用命令行的技能，中英文各一份
@@ -86,6 +89,7 @@ uv run deepontology search "请购单超过5万谁审批" --map .local/example.s
 │   └── build/              建图流程
 │       ├── inventory.py    盘点和排除规则
 │       ├── parsers.py      各种格式的解析
+│       ├── operators.py    读取、同意和运行算子
 │       ├── tables.py       识别表格区域，统计列
 │       ├── segment.py      分段和稳定的段落 ID
 │       ├── content.py      单个文件的解析结果

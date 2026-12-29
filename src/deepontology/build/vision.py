@@ -136,7 +136,7 @@ def _pages(doc: Document, per_file: int) -> list[Page]:
     if content.needs != "vision":
         return []
     numbers = content.vision_pages or [0]
-    if kind_of(doc.path) == "image":
+    if doc.kind == "image":
         numbers = [0]
     return [Page(doc.uid, n) for n in numbers[:per_file]]
 

@@ -284,10 +284,14 @@ def table_block(
     first_row: int = 1,
     formulas: dict[int, str] | None = None,
     note: str = "",
+    known: bool = False,
 ) -> tuple[Block, Table | None]:
-    """Turn one region into an atomic block, with statistics when it has a header."""
+    """Turn one region into an atomic block, with statistics when it has a header.
+
+    With *known*, the first row certainly holds the names of the columns.
+    """
     width = max((len(r) for r in rows), default=0)
-    levels = header(rows, width)
+    levels = (0, 0, [text_of(v) for v in rows[0]]) if known else header(rows, width)
     top, head = (levels[0], levels[1]) if levels else (None, None)
     # Many rows of numbers or formulas without a header are still data, not a form.
     if head is None and len(rows) > 30:

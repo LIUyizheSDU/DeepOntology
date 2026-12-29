@@ -19,7 +19,6 @@ from ..model import normalize
 from ..text import sentences
 from .cards import keyword_score, keywords
 from .guidance import Wishes
-from .inventory import kind_of
 from .schemas import Card, Skeleton
 from .work import Seg, Work
 
@@ -92,7 +91,7 @@ def file_roles(work: Work) -> dict[str, str]:
             elif g.kind == "series" and g.uniform and uid not in g.representatives:
                 out.setdefault(uid, MEMBER)
     for uid, doc in work.docs.items():
-        if kind_of(doc.path) == "code":
+        if doc.kind == "code":
             out.setdefault(uid, "代码")
         if doc.treatment.read == "full" and out.get(uid) in {MEMBER, "代码"}:
             del out[uid]
@@ -189,7 +188,7 @@ def plan(
                 tier = 0
             elif full:
                 tier = MUST
-            elif seg.piece.kind == "table" and kind_of(seg.path) in {"table", "data"}:
+            elif seg.piece.kind == "table" and work.docs[seg.uid].kind in {"table", "data"}:
                 # The table step explains columns; here only written rules count.
                 tier = POINTED if seg.id in pointed else 0
             else:

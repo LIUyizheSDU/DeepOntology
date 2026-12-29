@@ -14,16 +14,22 @@ import os
 import re
 import sqlite3
 import time
+import zlib
 from collections import Counter, defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from itertools import count
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .i18n import w, work_in
 from .locate import LocatorError, resolve, safe_path
 from .model import Dispute, Edge, Graph, Node, Note, Segment, Source, normalize
 from .text import Tokenizer, estimate_tokens, is_local_name
+
+if TYPE_CHECKING:
+    from .build.content import StoredSheet
+    from .build.parsers import Sheet
 
 SCHEMA = """
 CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -33,6 +39,7 @@ CREATE TABLE sources(
 CREATE TABLE segments(
   id TEXT PRIMARY KEY, ord INTEGER, text TEXT, tokens INTEGER, error TEXT
 );
+CREATE TABLE sheets(source TEXT, ord INTEGER, body BLOB, PRIMARY KEY(source, ord));
 CREATE TABLE names(
   norm TEXT NOT NULL, display TEXT NOT NULL, target TEXT NOT NULL,
   field TEXT NOT NULL, detail TEXT NOT NULL
@@ -248,8 +255,16 @@ def units(graph: Graph, texts: dict[str, str]) -> list[Unit]:
     return out
 
 
-def compile_graph(graph: Graph, root: Path | None, output: Path) -> CompileReport:
-    """Validate references, resolve segments and write the map to *output*."""
+def compile_graph(
+    graph: Graph,
+    root: Path | None,
+    output: Path,
+    sheets: Mapping[str, Sequence[StoredSheet]] | None = None,
+) -> CompileReport:
+    """Validate references, resolve segments and write the map to *output*.
+
+    *sheets* holds the tables of files that only a user's operator can read.
+    """
     work_in(graph.workspace.language)
     tokenizer = Tokenizer()
     tokenizer.add_words(_words(graph))
@@ -284,6 +299,15 @@ def compile_graph(graph: Graph, root: Path | None, output: Path) -> CompileRepor
             if not row[1] and src.parsed:
                 report.missing_sources.append(src.path)
             db.execute("INSERT INTO sources VALUES (?,?,?,?,?)", row)
+
+        for path_, found in (sheets or {}).items():
+            db.executemany(
+                "INSERT INTO sheets VALUES (?,?,?)",
+                [
+                    (path_, i, zlib.compress(s.model_dump_json(exclude_defaults=True).encode()))
+                    for i, s in enumerate(found)
+                ],
+            )
 
         texts: dict[str, str] = {}
         for order, seg in enumerate(graph.segments):
@@ -382,6 +406,9 @@ class SegmentText:
     stale: bool
 
 
+_serials = count()
+
+
 class Map:
     """Read-only access to a compiled map."""
 
@@ -391,6 +418,8 @@ class Map:
         if not path.is_file():
             raise FileNotFoundError(path)
         self.path = path
+        #: Tells maps apart that were opened one after the other at the same place.
+        self.serial = next(_serials)
         self.db = sqlite3.connect(
             f"file:{path.resolve()}?mode=ro", uri=True, check_same_thread=False
         )
@@ -526,6 +555,22 @@ class Map:
             if ident in table:
                 return kind
         return None
+
+    def sheets(self, path: str) -> list[Sheet]:
+        """Return the tables an operator found in a file during the build."""
+        from .build.content import StoredSheet
+
+        if path not in self.sources or not self.sources[path].operator:
+            return []
+        rows = self.db.execute("SELECT body FROM sheets WHERE source = ? ORDER BY ord", (path,))
+        return [StoredSheet.model_validate_json(zlib.decompress(r[0])).sheet() for r in rows]
+
+    def has_sheets(self, path: str) -> bool:
+        """Whether an operator found tables in a file."""
+        if path not in self.sources or not self.sources[path].operator:
+            return False
+        row = self.db.execute("SELECT 1 FROM sheets WHERE source = ? LIMIT 1", (path,)).fetchone()
+        return row is not None
 
     def source_stale(self, path: str) -> bool:
         """Whether a source file changed or disappeared after compilation."""

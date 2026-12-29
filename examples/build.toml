@@ -65,3 +65,10 @@ thinking_style = "deepseek"
 # [tasks]
 # card = { model = "small", thinking = "off" }
 # extract = { model = "default", thinking = "high" }  # more complete, but 2 to 3 times slower
+
+# Optional: read more formats by converting them, see docs/operators.md.
+# [[operators]]
+# name = "odt"
+# match = "*.odt"
+# command = "soffice --headless --convert-to docx --outdir {outdir} {input}"
+# output = ".docx"

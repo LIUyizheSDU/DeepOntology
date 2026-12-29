@@ -50,9 +50,10 @@ deepontology doctor --json
 deepontology -C 工作区路径 build --dry-run --json
 ```
 
-不调用模型。告诉用户：
+不调用模型；工作区里有算子时会运行它们，需要先征得同意。告诉用户：
 
 - `files`、`not_sent`、`excluded`：多少份参与，多少份不发送，排除了哪些；
+- `unsupported`：哪些格式读不了，各有多少份。其中有业务内容时，问用户要不要写算子，见 [operators.md](operators.md)；
 - `organize_tokens`：第一阶段整理文件最多用多少 token；
 - `read_tokens`：细读预计用多少。第一次建图时为空，因为整理完才知道，这时说明全程上限是 `most_tokens`；
 - 数字是粗略估算，可能相差几成。单价请用户自己核对，不要猜。

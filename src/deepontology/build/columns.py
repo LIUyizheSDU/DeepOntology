@@ -14,7 +14,6 @@ from .blocks import Column, Table
 from .extract import known_entities
 from .formulas import references
 from .guidance import about_file
-from .inventory import kind_of
 from .lookup import Lookup
 from .quotes import missing_numbers
 from .schemas import Card, Skeleton, TableJoin, TableMeaning
@@ -83,7 +82,7 @@ def families(work: Work, cards: dict[str, Card], cited: dict[str, int]) -> list[
     order = sorted(work.docs, key=lambda u: (u not in cards, work.docs[u].path))
     for uid in order:
         doc = work.docs[uid]
-        if kind_of(doc.path) not in {"table", "data"} or roles.get(uid) in UNREAD:
+        if doc.kind not in {"table", "data"} or roles.get(uid) in UNREAD:
             continue
         card = cards.get(uid)
         if card and card.authority == "external" and doc.treatment.read != "full":

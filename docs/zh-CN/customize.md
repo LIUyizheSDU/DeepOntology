@@ -84,6 +84,10 @@ deepontology rule list
 - 这条规则只在建图时生效。agent 之后读到这些文件时，内容会进入 agent 自己的模型。不想让 agent 看到的，用 `read = "ignore"`；agent 能直接访问文件夹时，还要把文件移走。
 - 建图后再设置这条规则，无法撤回已发送的内容。
 
+## 读取更多格式
+
+内置不支持的格式，或想换一种方式读的文件，可以写一个算子：一条转换命令，或一小段 Python。见 [operators.md](operators.md)。
+
 ## 看效果
 
 ```bash

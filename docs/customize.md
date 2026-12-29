@@ -84,6 +84,10 @@ deepontology rule list
 - This applies only to builds. If an agent reads these files later, its own model sees the contents. Use `read = "ignore"` to hide them from the agent. If the agent can access the folder directly, move the files out too.
 - Setting this after a build cannot recall what was already sent.
 
+## Read more formats
+
+For a format that is not built in, or files you want read differently, write an operator: a command that converts them, or a few lines of Python. See [operators.md](operators.md).
+
 ## Check the effect
 
 ```bash

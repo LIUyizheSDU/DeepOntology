@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any
 
+from .contents import content_lines, definitions
 from .disputes import Reading, reading
 from .i18n import origin_text, w
 from .model import (
@@ -98,7 +99,7 @@ MAX_IDS = 6
 #: Room for one search, for one node and for the overview of one task.
 SEARCH_TOKENS = 1000
 NODE_TOKENS = 1500
-TASK_TOKENS = 1500
+TASK_TOKENS = 2000
 #: Results of one search, by kind.
 SEARCH_LIMIT = 7
 SEARCH_CAPS = {"node": 4, "edge": 1, "segment": 3}
@@ -587,6 +588,9 @@ def _file_caveats(
 
 #: Files and folders of a task, and the share of the best score a folder must reach.
 TASK_FILES = 8
+FOLDER_FILES = 30
+#: Room that the contents of files leave for the nodes.
+KEPT_FOR_LAST = 250
 TASK_FOLDERS = 4
 FOLDER_CUTOFF = 0.2
 #: Files of one folder described in a line of their own.
@@ -639,7 +643,8 @@ def find_material(m: Map, task: str, vector: VectorIndex | None = None) -> Mater
     """Match a task with nodes, files and folders, best first."""
     found = search(m, task, limit=20, vector=vector)
     ids = [h.target for h in found.hits if h.kind == "node"][:5]
-    files = search_files(m, task, 12, vector=vector, nodes=ids)
+    # More files than are shown: several weak matches in one folder point to that folder.
+    files = search_files(m, task, FOLDER_FILES, vector=vector, nodes=ids)
     folders = search_folders(m, task, files, TASK_FOLDERS, vector=vector)
     folders = [f for f in folders if f.score >= FOLDER_CUTOFF * folders[0].score]
     return Material(ids, files[:TASK_FILES], folders)
@@ -657,7 +662,9 @@ def _unsure(note: Note) -> str:
 
 def _task_overview(m: Map, task: str, budget: int, vector: VectorIndex | None) -> str:
     """Point to the files and nodes of one task; the rest of the map stays in the background."""
-    out = Budget(budget)
+    # The advice at the end is never cut off.
+    last = estimate_tokens(w(USAGE)) + 2
+    out = Budget(budget - last)
     found = find_material(m, task, vector)
     ids, files, folders = found.nodes, found.files, found.folders
     out.add(
@@ -690,12 +697,30 @@ def _task_overview(m: Map, task: str, budget: int, vector: VectorIndex | None) -
             )
         if any(note.id in m.remarks for _, note in caveats):
             out.add(w(HOLD))
+    figures = definitions(m, files, task)
+    if figures:
+        out.add()
+        out.add(w("## 文件里写明的口径（没列出的指标，在成果里写明算法）"))
+        for path, note in figures:
+            name = PurePosixPath(path).name + (w("，建图后已修改") if m.source_stale(path) else "")
+            out.add(w("- {0}（{1}）", clip(note.text, 110), name))
+    contents = content_lines(m, files)
+    head = w("## 主要文件的内容（写成果前逐项对照，任务不需要的略过）")
+    room = out.tokens - KEPT_FOR_LAST - estimate_tokens(head)
+    for line in contents:
+        if out.used + estimate_tokens(line) <= room:
+            if head:
+                out.add()
+                out.add(head)
+                head = ""
+            out.add(line)
     if ids:
         out.add()
         out.add(w("## 相关节点"))
         for i in ids:
             n = m.nodes[i]
             out.add(f"- {_node_label(n)} — {clip(n.summary, 40)}")
+    out.tokens += last
     out.add()
     out.add(w(USAGE))
     return out.text()

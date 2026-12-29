@@ -78,12 +78,13 @@ Evidence `role` values are `defines` (definition), `rule`, `data`, `template` an
 
 ### File (Source)
 
-`{path, role, domain, summary, title, applies, version_group, authoritative, parsed, issue, sha256, copies, series}`
+`{path, role, domain, summary, title, applies, version_group, authoritative, parsed, issue, sha256, copies, series, operator}`
 
 - `path` is relative to the workspace root. Absolute paths and paths containing `..` are invalid.
 - `role` takes `policy`, `template`, `record`, `report`, `minutes`, `example`, `draft`, `code`, `data` or `other`.
 - Give all versions of a file the same `version_group` and mark one `authoritative: true`.
 - `title` is the formal title in the document. It takes precedence when the filename and contents disagree. For files with rules, use one sentence in `applies` to identify the issuer, who the rules cover and when they take effect.
+- `operator` names the operator that read the file, see [operators.md](operators.md). It is empty for built-in readers.
 - `parsed: false` means the file has yet to be parsed (for example, an audio recording). Give the reason in `issue`. The overview and searches with no results alert the agent that the map lacks the contents of these files.
 
 - `copies` lists other paths with identical content. `series` is the group ID for files with the same structure and different contents that are valid at the same time. The build fills in both fields and `sha256`.

@@ -65,3 +65,10 @@ thinking_style = "deepseek"
 # [tasks]
 # card = { model = "small", thinking = "off" }
 # extract = { model = "default", thinking = "high" }  # 更完整，但慢 2 到 3 倍
+
+# 可选：用命令把其他格式转成支持的格式，见 docs/zh-CN/operators.md。
+# [[operators]]
+# name = "odt"
+# match = "*.odt"
+# command = "soffice --headless --convert-to docx --outdir {outdir} {input}"
+# output = ".docx"

@@ -50,9 +50,10 @@ Name the files that must not be sent, the especially important ones and the usel
 deepontology -C WORKSPACE build --dry-run --json
 ```
 
-This calls no model. Tell the user:
+This calls no model. If the workspace has operators, it runs them, so get consent first. Tell the user:
 
 - `files`, `not_sent`, `excluded`: how many files take part, how many are not sent, and what is left out;
+- `unsupported`: formats that cannot be read, with the number of files. If they hold business content, ask whether to write an operator, see [operators.md](operators.md);
 - `organize_tokens`: the most tokens the first stage, organising the files, can use;
 - `read_tokens`: the estimate for close reading. It is empty for a first build because it is known only after organising; in that case give `most_tokens` as the limit for the whole build;
 - these are rough estimates that can be off by tens of percent. Ask the user to check the price per token themselves; do not guess it.

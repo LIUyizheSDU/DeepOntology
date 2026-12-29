@@ -180,6 +180,8 @@ class Source(_Strict):
     authoritative: bool = False
     parsed: bool = True
     issue: str = ""
+    #: The user's operator that read the file; its tables are kept in the map.
+    operator: str = ""
     sha256: str = ""
     #: Other paths holding exactly the same bytes.
     copies: list[str] = []

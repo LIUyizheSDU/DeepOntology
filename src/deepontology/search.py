@@ -418,6 +418,8 @@ MAX_FOLDER = 60
 #: Matches looked at per channel when files are ranked.
 FILE_TOP = 60
 FOLDER_TOP = 20
+#: Matching files that count for their folder.
+FOLDER_REASONS = 5
 #: What a match counts: words of the path, what the file is for, its text, a node that
 #: cites it, and the meaning of the whole task or of its single sentences.
 FILE_WEIGHTS = {
@@ -531,6 +533,11 @@ def search_files(
     return out
 
 
+def _kinds(m: Map, folder: str) -> int:
+    """Count the files of a folder, a whole series as one: sixty like files are easy to grasp."""
+    return len({s.series or s.path for s in m.folders[folder]})
+
+
 @dataclass
 class FolderHit:
     """A folder whose files probably belong to the task."""
@@ -566,11 +573,13 @@ def search_folders(
             part = FOLDER_WEIGHTS[channel] * RRF_K / (RRF_K + rank)
             scores[folder] = scores.get(folder, 0.0) + part
     best = max((h.score for h in hits), default=0.0) or 1.0
-    # One member stands for a series: thirty like files are one reason, not thirty.
-    found = {h.best: min(h.score / best, 1.0) for h in hits}
+    # A series is one reason for a folder, not thirty, and so are many weak matches.
+    hit_of = {p: i for i, h in enumerate(hits) for p in h.paths}
     leaves = Counter(normalize(f.rpartition("/")[2]) for f in m.folders)
     for folder, members in m.folders.items():
-        gain = sum(found.get(s.path, 0.0) for s in members)
+        # Hits come best first.
+        inside = sorted({hit_of[s.path] for s in members if s.path in hit_of})[:FOLDER_REASONS]
+        gain = sum(min(hits[i].score / best, 1.0) for i in inside)
         *parents, leaf = [normalize(x) for x in folder.split("/")]
         if len(leaf) >= 2 and leaf in flat:
             named = 1.0 + 0.5 * sum(len(p) >= 2 and p in flat for p in parents)
@@ -578,9 +587,9 @@ def search_folders(
         if gain:
             scores[folder] = scores.get(folder, 0.0) + gain
     ranked = [
-        FolderHit(f, [s.path for s in m.folders[f]], v / max(1.0, len(m.folders[f]) / 10) ** 0.5)
+        FolderHit(f, [s.path for s in m.folders[f]], v / max(1.0, _kinds(m, f) / 10) ** 0.5)
         for f, v in scores.items()
-        if 2 <= len(m.folders.get(f, [])) <= MAX_FOLDER
+        if len(m.folders.get(f, [])) >= 2 and _kinds(m, f) <= MAX_FOLDER
     ]
     ranked.sort(key=lambda x: (-x.score, x.path))
     out: list[FolderHit] = []

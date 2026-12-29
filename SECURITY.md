@@ -24,6 +24,7 @@ A `--no-send` rule applies to builds. It does not stop an agent with access to t
 - `.deepontology/map.sqlite` contains text from your files. Treat it, and pages exported from it, like the files themselves.
 - Keys live in `~/.config/deepontology/credentials.json`, readable only by you, and never in the workspace.
 - The MCP tools are read-only. SQL runs on a temporary copy of the tables, never on your files.
+- Operators are code that runs on your computer with your permissions. A build runs none that you have not approved, and asks again after a change. Queries never run them. See [operators.md](docs/operators.md).
 - `ui` listens on this machine only, unless you change `--host`. It has no login, so do not expose it to a network.
 - Text in your files reaches the agent. A document from an untrusted source can contain instructions aimed at it.
 

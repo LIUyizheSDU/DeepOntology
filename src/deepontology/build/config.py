@@ -5,6 +5,7 @@ One model is enough. ``small`` and ``vision`` fall back to ``default``.
 
 from __future__ import annotations
 
+import shlex
 import tomllib
 from pathlib import Path
 from typing import Literal
@@ -90,6 +91,49 @@ class FileRule(_Strict):
             if not pattern.strip() or pattern.lstrip().startswith(("!", "#")):
                 raise ValueError(f"unusable pattern {pattern!r}; list files that should match")
         return value
+
+
+class CommandOperator(_Strict):
+    """A command that turns files of one format into a format that is supported."""
+
+    name: str = Field(pattern=r"^[\w-]{1,60}$")
+    #: .gitignore syntax, one pattern or several.
+    match: list[str] = Field(min_length=1)
+    #: Program and arguments, with {input}, {output} or {outdir}. No shell is involved.
+    command: list[str] = Field(min_length=1)
+    #: Extension of the result, such as ".docx".
+    output: str
+    #: Seconds per file.
+    timeout: float = Field(default=120, gt=0)
+    #: Change it to read all files again, for instance after an update of the program.
+    version: str = ""
+
+    @field_validator("match", mode="before")
+    @classmethod
+    def _one_or_many(cls, value: object) -> object:
+        return [value] if isinstance(value, str) else value
+
+    @field_validator("command", mode="before")
+    @classmethod
+    def _split(cls, value: object) -> object:
+        return shlex.split(value) if isinstance(value, str) else value
+
+    @field_validator("output")
+    @classmethod
+    def _known(cls, value: str) -> str:
+        from .operators import CONVERTED
+
+        value = "." + value.strip().casefold().lstrip(".")
+        if value not in CONVERTED:
+            raise ValueError(f"cannot read {value}; use one of {' '.join(sorted(CONVERTED))}")
+        return value
+
+    @model_validator(mode="after")
+    def _uses_the_file(self) -> CommandOperator:
+        text = " ".join(self.command)
+        if "{input}" not in text or not ("{output}" in text or "{outdir}" in text):
+            raise ValueError("command needs {input}, and {output} or {outdir}")
+        return self
 
 
 class Model(_Strict):
@@ -182,6 +226,7 @@ class Config(_Strict):
     scan: Scan = Scan()
     guide: Guide = Guide()
     files: list[FileRule] = []
+    operators: list[CommandOperator] = []
     models: dict[Role, Model] = {}
     tasks: dict[Task, TaskSetting] = {}
     limits: Limits = Limits()

@@ -59,6 +59,7 @@ Survey → Parsing → Segmentation → Grouping → File cards → Skeleton →
 | Audio, video | Flag as requiring transcription | |
 | xlsx with no saved formula results | If LibreOffice is installed, recalculate before reading and record this in the file issues. Otherwise show the formulas themselves. Treat formulas that return empty text as blank cells | |
 | doc, ppt | Convert automatically if LibreOffice is installed. Otherwise mark as unparsed. Rerun after installation to pick them up | |
+| Files with an operator | Read by the operator, which wins over everything in this table. See [operators.md](operators.md) | The `where` of the operator |
 | Legacy xls with write protection only | Excel encrypts these with a built-in password, so the program can decrypt them directly. Mark files that require a password to open as unparsed | |
 
 Other conventions follow.

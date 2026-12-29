@@ -6,6 +6,7 @@ import argparse
 import asyncio
 import json
 import re
+import shlex
 import signal
 import sqlite3
 import sys
@@ -39,6 +40,7 @@ from .project import (
 from .text import clip
 
 if TYPE_CHECKING:
+    from .build.operators import Operator
     from .build.pipeline import Changes
     from .build.state import FileRow, State
 
@@ -267,6 +269,41 @@ def add_vectors(map_path: Path, *, download: bool, note: Callable[[str], None] =
     return True
 
 
+def _consent(project: Project, config: Any) -> None:
+    """Run code from the workspace only if the user has agreed to exactly this code."""
+    from .build.operators import Operators
+
+    operators = Operators.load(project.folder, config)
+    strange = operators.untrusted()
+    if not strange:
+        return
+    for item in strange:
+        say(t("算子 {0}（{1}）　{2}", item.name, t("、").join(item.match), described(item)))
+    names = " ".join(o.name for o in strange)
+    if not interactive() or not agree(
+        t("这些算子是会在本机运行的代码，新加入或改过。看过并同意运行吗"), default=False
+    ):
+        raise CliError(
+            t("还没有同意运行这些算子：{0}", names),
+            t("看过代码后运行 deepontology operator trust {0}", names),
+            NEEDS_APPROVAL,
+        )
+    operators.trust(strange)
+
+
+def described(item: Operator) -> str:
+    """Tell what an operator runs."""
+    command = re.sub(r"'(\{\w+\})'", r"\1", shlex.join(item.command))
+    return item.script or f"{command} → {item.output}"
+
+
+def _tell_unsupported(kinds: dict[str, int]) -> None:
+    if kinds:
+        shown = t("、").join(f"{k} {n}" for k, n in list(kinds.items())[:6])
+        say(t("有 {0} 份文件的格式还读不了（{1}）", sum(kinds.values()), shown))
+        say(t('可以为它们写算子：deepontology operator new 名称 --match "*.扩展名"'))
+
+
 def build(args: argparse.Namespace) -> int:
     """Build or update the map of a workspace."""
     project = _place(args)
@@ -299,6 +336,7 @@ def _main_thread() -> bool:
 def _detach(args: argparse.Namespace, project: Project) -> int:
     """Run the same command in the background; it cannot ask, so consent comes first."""
     config = _load_config(_config_path(args, project))
+    _consent(project, config)
     agreed = args.yes or args.max_tokens is not None
     if config.models and not args.no_model and not agreed:
         raise CliError(
@@ -385,6 +423,7 @@ def _dry_run(args: argparse.Namespace, project: Project) -> int:
     from .build.progress import Reporter, amount
 
     config = _load_config(_config_path(args, project))
+    _consent(project, config)
     state = _open_state(project.folder)
     try:
         result = pipeline.build(
@@ -401,6 +440,7 @@ def _dry_run(args: argparse.Namespace, project: Project) -> int:
             "text_tokens": size,
             "not_sent": sum(not d.treatment.send for d in result.documents),
             "excluded": result.changes.excluded,
+            "unsupported": result.unsupported,
             "model": bool(config.models) and not args.no_model,
         }
         if data["model"]:
@@ -433,6 +473,7 @@ def _dry_run(args: argparse.Namespace, project: Project) -> int:
     c = data["changes"]
     moves = t("新增 {0}，修改 {1}，删除 {2}", c["added"], c["changed"], c["removed"])
     print(t("文件　　{0:,} 份，{1}", data["files"], moves))
+    _tell_unsupported(data["unsupported"])
     if data["not_sent"]:
         print(t("不发送　{0} 份按规则不发给模型", data["not_sent"]))
     if not data["model"]:
@@ -479,6 +520,8 @@ def _build(args: argparse.Namespace, project: Project) -> int:
             t("已有一份完整的图谱，不用模型重建会把它换成只有全文索引的版本"),
             t("用 --out 写到别处；确实要替换时先移走 map.sqlite"),
         )
+    if not args.plan:
+        _consent(project, config)
     show = Recorder(reporter(), folder / jobs.PROGRESS)
 
     def approve(question: str, tokens: int, known: bool) -> bool:
@@ -587,13 +630,14 @@ def _build(args: argparse.Namespace, project: Project) -> int:
         )
         show.say(t("正在编译地图"))
         output.parent.mkdir(parents=True, exist_ok=True)
-        compiled = compile_graph(graph, root, output)
+        sheets = {d.path: d.content.sheets for d in result.documents if d.content.sheets}
+        compiled = compile_graph(graph, root, output, sheets)
         for line in compiled.segment_errors:
             show.say(t("段落有误：{0}", line))
         vectors = not args.no_vector and add_vectors(output, download=True, note=show.say)
         if not partial:
             state.put(BUILT, json.dumps(_files_of(result.files), ensure_ascii=False))
-            state.put(SETTINGS, fingerprint(config))
+            state.put(SETTINGS, fingerprint(config, folder))
             if use_model:
                 state.put(APPLIED, applied)
         show.write(state="needs_approval" if stopped else "done", tokens=used, message="")
@@ -641,6 +685,7 @@ def _build(args: argparse.Namespace, project: Project) -> int:
         merging = stats.get("merging")
         if isinstance(merging, dict) and (cleared := merging.get(w("复核后排除的冲突"))):
             say(t("  复核　排除了 {0} 处，两边说的不是同一件事，理由见报告", cleared))
+        _tell_unsupported(result.unsupported)
         if used:
             say(t("  用量　{0} token，{1}", amount(used), duration(sum(_seconds(more)))))
         say()
@@ -762,7 +807,7 @@ def status(args: argparse.Namespace) -> int:
             state.close()
         data["changes"] = {k: counts[k] for k in ("added", "changed", "moved", "removed")}
         data["corrections_pending"] = len(pending(folder))
-        data["settings_changed"] = settings is not None and settings != fingerprint(config)
+        data["settings_changed"] = settings is not None and settings != fingerprint(config, folder)
         data["up_to_date"] = not (
             any(data["changes"].values()) or data["corrections_pending"] or data["settings_changed"]
         )

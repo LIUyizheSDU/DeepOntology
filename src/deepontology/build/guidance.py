@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Protocol
 
 from pathspec import GitIgnoreSpec
@@ -19,6 +20,7 @@ from ..i18n import w
 from ..model import SourceRole, normalize
 from ..text import Tokenizer, pairs
 from .config import Authority, Config, FileRule, Reading
+from .operators import Operators
 
 #: Passages per wish that are looked at, best first.
 PASSAGES = 40
@@ -78,7 +80,7 @@ class FileRules:
         return out
 
 
-def fingerprint(config: Config) -> str:
+def fingerprint(config: Config, folder: Path) -> str:
     """Return the settings that decide what a map contains, for comparison."""
     parts: dict[str, object] = {
         "ignore": config.scan.ignore,
@@ -86,6 +88,8 @@ def fingerprint(config: Config) -> str:
         "files": [r.model_dump() for r in config.files],
         "limits": config.limits.model_dump(),
     }
+    if operators := Operators.load(folder, config).fingerprint():
+        parts["operators"] = operators
     if config.language:
         parts["language"] = config.language
     return json.dumps(parts, ensure_ascii=False, sort_keys=True)

@@ -18,13 +18,14 @@ from dataclasses import dataclass, field
 from multiprocessing import get_context
 from pathlib import Path, PurePosixPath
 
-from ..i18n import language_of_files, w, work_in, workspace_language
+from ..i18n import language_of_files, t, w, work_in, workspace_language
 from ..model import Graph, Segment, Source, SourceRole, Workspace
 from .config import Config
-from .content import Content, read_job
+from .content import Content, Job, read_job
 from .grouping import Group, Item, find_groups, keep_ids, unlikely_original
 from .guidance import FileRules, Treatment
-from .inventory import file_hash, kind_of, scan
+from .inventory import file_hash, kind_of, scan, unsupported
+from .operators import OperatorError, Operators
 from .segment import segment_ids
 from .state import FileRow, State, content_key, new_uid
 
@@ -67,6 +68,11 @@ class Document:
     #: What the user's rules say about it.
     treatment: Treatment = field(default_factory=Treatment)
 
+    @property
+    def kind(self) -> str:
+        """Return doc, table, data, code, image or audio; an operator may turn one into another."""
+        return str(self.content.meta.get("kind") or kind_of(self.path))
+
 
 @dataclass
 class BuildResult:
@@ -78,6 +84,12 @@ class BuildResult:
     groups: list[Group]
     parsed_now: int
     seconds: float
+
+    @property
+    def unsupported(self) -> dict[str, int]:
+        """Count the files nothing can read yet, by extension."""
+        left = w("不支持的格式 {0}", "")
+        return unsupported(r.path for r in self.files if r.reason.startswith(left))
 
 
 def _main_path(paths: list[str]) -> str:
@@ -98,7 +110,8 @@ def take_inventory(
     excluded: Counter[str] = Counter()
     rows: list[FileRow] = []
     rules = FileRules(config.files)
-    for found in scan(root, config.scan.ignore):
+    operators = Operators.load(state.folder, config)
+    for found in scan(root, config.scan.ignore, operators.of):
         reason = found.reason
         if not reason and rules.of(found.path).read == "ignore":
             reason = w("按规则忽略")
@@ -160,9 +173,7 @@ def take_inventory(
     return rows, changes
 
 
-def _parse_all(
-    root: Path, jobs: list[tuple[str, str, str]], state: State, workers: int, progress: Progress
-) -> None:
+def _parse_all(root: Path, jobs: list[Job], state: State, workers: int, progress: Progress) -> None:
     """Parse in worker processes; a crashing file never takes the build down."""
     done: set[str] = set()
     context = get_context("spawn")
@@ -215,11 +226,15 @@ def build(
     """Bring the build state up to date with the workspace."""
     started = time.monotonic()
     root = root.resolve()
+    operators = Operators.load(state.folder, config)
+    if strange := operators.untrusted():
+        names = w("、").join(o.name for o in strange)
+        raise OperatorError(t("还没有同意运行这些算子：{0}", names))
     known_root = state.get("root")
     # A state from before languages were recorded belongs to a Chinese map.
     language = config.language or state.get("language") or ("zh" if known_root else None)
     if language is None:
-        found = [f.path for f in scan(root, config.scan.ignore) if not f.reason]
+        found = [f.path for f in scan(root, config.scan.ignore, operators.of) if not f.reason]
         language = language_of_files(root, found)
     work_in(language)
     state.put("language", workspace_language())
@@ -233,17 +248,20 @@ def build(
     for row in active:
         by_uid[row.uid].append(row)
     cached = state.cached()
-    jobs: dict[str, tuple[str, str, str]] = {}
+    jobs: dict[str, Job] = {}
     chosen: list[tuple[str, FileRow, list[str], str]] = []
     for uid, group in by_uid.items():
         main_path = _main_path([r.path for r in group])
         main = next(r for r in group if r.path == main_path)
-        suffix = PurePosixPath(main_path).suffix.casefold()
-        key = content_key(main.sha256, suffix)
+        # Of identical files under several names, one may be meant for an operator.
+        chosen_by = operators.of_all([main_path, *(r.path for r in group)])
+        operator, source = chosen_by or (None, main_path)
+        suffix = PurePosixPath(source).suffix.casefold()
+        key = content_key(main.sha256, suffix, operator.key(source) if operator else "")
         copies = sorted(r.path for r in group if r.path != main_path)
         chosen.append((uid, main, copies, key))
         if key not in cached:
-            jobs[key] = (key, str(root / main_path), suffix)
+            jobs[key] = (key, str(root / source), suffix, operator)
     if jobs:
         progress(w("需要解析 {0} 个文件", len(jobs)))
         count = workers or min(16, os.cpu_count() or 1)
@@ -276,13 +294,13 @@ def regroup(result: BuildResult, state: State) -> None:
     Files that must not be sent stay out: judging a group shows its members to the model.
     """
     items = [
-        Item(d.uid, d.path, d.content.features, d.mtime_ns)
+        Item(d.uid, d.path, d.content.features, d.mtime_ns, d.content.meta.get("kind", ""))
         for d in result.documents
         if d.treatment.send
     ]
     result.groups = find_groups(items)
     keep_ids(result.groups, {g.id: (g.kind, set(g.members)) for g in state.groups()})
-    state.commit_build(result.files, result.groups)
+    state.commit_build(result.files, result.groups, [d.key for d in result.documents])
 
 
 def _group_label(group: Group) -> str:
@@ -310,11 +328,12 @@ def evidence_graph(result: BuildResult, name: str) -> Graph:
         sources.append(
             Source(
                 path=doc.path,
-                role=roles.get(kind_of(doc.path), "other"),
+                role=roles.get(doc.kind, "other"),
                 version_group=_group_label(group) if group else "",
                 authoritative=bool(group and group.sure and group.current == doc.uid),
                 parsed=bool(content.pieces),
                 issue=content.issue,
+                operator=str(content.meta.get("operator", "")),
                 sha256=doc.key[:64],
                 copies=doc.copies,
                 series=series[doc.uid].id if doc.uid in series else "",
@@ -369,6 +388,7 @@ def summary(result: BuildResult) -> dict[str, object]:
         "seconds": result.seconds,
         "changes": result.changes.counts(),
         "excluded": result.changes.excluded,
+        "unsupported": result.unsupported,
         "documents": len(documents),
         "extra_copies": sum(len(d.copies) for d in documents),
         "by_format": dict(Counter(PurePosixPath(d.path).suffix.casefold() for d in documents)),
@@ -430,6 +450,9 @@ def write_report(result: BuildResult, folder: Path, extra: Iterable[str] = ()) -
     problems = [d for d in result.documents if d.content.issue]
     lines += ["", w("## 解析问题（{0} 个文件）", len(problems)), ""]
     lines += [w("- {0}：{1}", d.path, d.content.issue) for d in problems]
+    if missing := result.unsupported:
+        kinds = w("、").join(f"{k} {n}" for k, n in missing.items())
+        lines += ["", w("## 没有读取的格式"), "", w("- {0}。可以写算子来读取", kinds)]
     changes = result.changes
     lines += ["", w("## 本次变化"), ""]
     listed = {w("新增"): changes.added, w("修改"): changes.changed, w("删除"): changes.removed}

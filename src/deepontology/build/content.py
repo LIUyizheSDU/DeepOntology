@@ -14,9 +14,11 @@ from pydantic import BaseModel, ConfigDict
 from ..i18n import w
 from ..model import normalize
 from .blocks import Parsed, Table
-from .parsers import PARSER_VERSION, parse
+from .operators import Operator, run
+from .parsers import PARSER_VERSION, Sheet, parse
 from .segment import SEGMENT_VERSION, Piece, pieces
 from .sketch import shingles, sketch
+from .tables import text_of
 
 CONTENT_VERSION = f"{PARSER_VERSION}.{SEGMENT_VERSION}.2"
 PARSE_SECONDS = 180
@@ -44,6 +46,40 @@ class Features(BaseModel):
     digest: str = ""
 
 
+class StoredSheet(BaseModel):
+    """All rows of a table that queries cannot read from the original file."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    grid: list[list[Any]]
+    formulas: list[tuple[int, int, str]] = []
+    hidden: bool = False
+    start: int = 1
+    known: bool = False
+
+    @classmethod
+    def of(cls, sheet: Sheet) -> StoredSheet:
+        """Prepare a sheet for JSON; dates become text, as queries show them anyway."""
+        return cls(
+            name=sheet.name,
+            grid=[[_plain(v) for v in row] for row in sheet.grid],
+            formulas=[(r, c, f) for (r, c), f in sorted(sheet.formulas.items())],
+            hidden=sheet.hidden,
+            start=sheet.start,
+            known=sheet.known,
+        )
+
+    def sheet(self) -> Sheet:
+        """Return the sheet as the table reader uses it."""
+        formulas = {(r, c): f for r, c, f in self.formulas}
+        return Sheet(self.name, self.grid, formulas, self.hidden, self.start, self.known)
+
+
+def _plain(value: Any) -> Any:
+    return value if value is None or isinstance(value, bool | int | float | str) else text_of(value)
+
+
 class Content(BaseModel):
     """The parsed, segmented and sketched content of one distinct file."""
 
@@ -59,6 +95,8 @@ class Content(BaseModel):
     outline: list[str] = []
     pieces: list[Piece] = []
     features: Features = Features()
+    #: Only for files read by a user's operator.
+    sheets: list[StoredSheet] = []
     seconds: float = 0.0
 
 
@@ -97,17 +135,23 @@ def _expired(signum: int, frame: Any) -> None:
     raise TimeoutError(w("解析超过 {0} 秒", PARSE_SECONDS))
 
 
-def read_content(path: Path, suffix: str) -> Content:
+def read_content(path: Path, suffix: str, operator: Operator | None = None) -> Content:
     """Parse a file; a failure becomes an issue, never an exception."""
     started = time.monotonic()
     timed = hasattr(signal, "SIGALRM")
     try:
         if timed:
             signal.signal(signal.SIGALRM, _expired)
-            signal.alarm(PARSE_SECONDS)
-        parsed = parse(path, suffix)
+            # An operator has its own limit, which ends its process.
+            signal.alarm(PARSE_SECONDS + (int(operator.timeout) + 1 if operator else 0))
+        sheets: list[Sheet] = []
+        if operator:
+            parsed, sheets = run(operator, path)
+        else:
+            parsed = parse(path, suffix)
         items = pieces(parsed)
         found = features(parsed)
+        stored = [StoredSheet.of(s) for s in sheets]
     except Exception as error:  # noqa: BLE001 - third-party readers raise anything
         reason = str(error).strip().split("\n")[0][:200] or type(error).__name__
         return Content(issue=w("解析失败：{0}", reason), failed=True)
@@ -121,17 +165,29 @@ def read_content(path: Path, suffix: str) -> Content:
         title=parsed.title,
         issue=parsed.issue,
         needs=parsed.needs,
+        # The reader of a user that finds nothing is tried again, a program may be missing.
+        failed=bool(operator and not items),
         vision_pages=parsed.vision_pages,
         meta=meta,
         tables=tables,
         outline=[f"{'  ' * max(b.level - 1, 0)}{b.text}" for b in parsed.blocks if b.level][:200],
         pieces=items,
         features=found,
+        sheets=stored,
         seconds=round(time.monotonic() - started, 3),
     )
 
 
-def read_job(job: tuple[str, str, str]) -> tuple[str, str]:
-    """Process-pool entry point: (key, path, suffix) to (key, content JSON)."""
-    key, path, suffix = job
-    return key, read_content(Path(path), suffix).model_dump_json(exclude_defaults=True)
+Job = tuple[str, str, str, Operator | None]
+
+
+def read_job(job: Job) -> tuple[str, str]:
+    """Process-pool entry point: (key, path, suffix, operator) to (key, content JSON)."""
+    key, path, suffix, operator = job
+    content = read_content(Path(path), suffix, operator)
+    try:
+        return key, content.model_dump_json(exclude_defaults=True)
+    except ValueError as error:  # Text that cannot be stored must not end the build.
+        reason = str(error).strip().split("\n")[0][:200]
+        content = Content(issue=w("解析失败：{0}", reason), failed=True)
+        return key, content.model_dump_json(exclude_defaults=True)

@@ -71,7 +71,7 @@ The `search` tool further limits results to 4 nodes, 1 relation and 3 passages.
 | vector | Find the nearest files or folders using the whole task embedding | 1.0 | 0.5 |
 | sentence | Split the task into sentences, search by vector for each and sum the scores | 1.0 | 0.5 |
 
-A file earns 1 extra point if its normalized name without the extension has at least 4 characters and occurs in the normalized task. Folders gain normalized scores from matching files, one per series. A matching normalized folder name of at least 2 characters earns a bonus that increases for matching parent names and decreases for shared folder names. A final discount based on file count keeps large folders from always ranking first.
+A file earns 1 extra point if its normalized name without the extension has at least 4 characters and occurs in the normalized task. Folders gain normalized scores from the top 30 matching files, one per series. A matching normalized folder name of at least 2 characters earns a bonus that increases for matching parent names and decreases for shared folder names. A final discount based on file count, again with one per series, keeps large folders from always ranking first.
 
 Long tasks often contain several requirements. A single embedding can obscure them all, so we split tasks into sentences. Of the 121 operations questions, 26 were used for development. On the other 95, vector search over file units performed best among individual channels (80% coverage in the top 12). Path matching reached 78% and full-text search 64%.
 

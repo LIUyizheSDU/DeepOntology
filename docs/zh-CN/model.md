@@ -78,12 +78,13 @@ Graph
 
 ### 文件 Source
 
-`{path, role, domain, summary, title, applies, version_group, authoritative, parsed, issue, sha256, copies, series}`
+`{path, role, domain, summary, title, applies, version_group, authoritative, parsed, issue, sha256, copies, series, operator}`
 
 - `path` 是相对工作区根目录的路径，不能是绝对路径或包含 `..`。
 - `role`：`policy` 制度、`template` 模板、`record` 记录、`report` 报告、`minutes` 纪要、`example` 示例、`draft` 草稿、`code` 代码、`data` 数据、`other`。
 - 同一文件的多个版本写相同的 `version_group`，其中一份标 `authoritative: true`。
 - `title` 是正文里的正式标题，文件名和内容不符时以它为准。`applies` 用一句话写明含规定的文件由谁发布、适用于谁、何时生效。
+- `operator` 是读取这份文件的算子，见 [operators.md](operators.md)；用内置方式读取时为空。
 - `parsed: false` 表示文件还没解析（例如录音），`issue` 写原因。总览和无结果的搜索会提醒 agent 这些文件的内容不在图里。
 
 - `copies` 是内容完全相同的其他路径；`series` 是成套文件的组号，同组文件结构相同、内容不同、同时有效。这两项和 `sha256` 由建图流程填写。

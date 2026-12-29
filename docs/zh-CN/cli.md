@@ -11,7 +11,8 @@
 | `auth set`、`list`、`remove` | 保存模型服务的密钥，所有工作区共用 |
 | `config list`、`get`、`set`、`add`、`unset`、`path` | 查看和修改配置，见 [customize.md](customize.md) |
 | `rule add`、`list`、`remove` | 指定某些文件怎么处理，见 [customize.md](customize.md) |
-| `files [范围]` | 查看每份文件的处理方式（细读、只供搜索或排除）及原因 |
+| `operator new`、`add`、`test`、`trust`、`list` | 用自己的脚本或命令读取更多格式，见 [operators.md](operators.md) |
+| `files | 查看每份文件的处理方式（细读、只供搜索或排除）及原因 |
 | `build` | 建图；再次运行只处理变化的文件、设置和修正。`--dry-run` 试算，`--detach` 在后台运行，`--stop` 停止 |
 | `status` | 查看图谱内容、尚未生效的文件变动、设置和修正，以及当前构建进度 |
 | `doctor` | 检查安装、配置和模型服务。会发一个很小的请求，加 `--offline` 不发 |
@@ -103,4 +104,4 @@ deepontology install skill --user           # 装给当前用户，所有项目�
 | 1 | 出错 |
 | 2 | 参数不对 |
 | 3 | 还没有配置或图谱，先运行 `init` 或 `build` |
-| 4 | 未取得花费许可、用户拒绝，或细读估算超过 `--max-tokens` |
+| 4 | 未取得花费许可、用户拒绝、有算子还没同意运行，或细读估算超过 `--max-tokens` |

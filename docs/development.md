@@ -68,6 +68,7 @@ uv run deepontology search "请购单超过5万谁审批" --map .local/example.s
 │   ├── search.py           Multichannel retrieval and ranking
 │   ├── embed.py            Optional vectors, model management, indexing and nearest-neighbor queries
 │   ├── views.py            Text output for the four interfaces
+│   ├── contents.py         Contents of the main files and definitions of figures in overview
 │   ├── disputes.py         Which side of an open contradiction to use for now
 │   ├── files.py            Workspace file access by path
 │   ├── tabular.py          Loading tabular files into SQLite for SQL queries
@@ -77,6 +78,8 @@ uv run deepontology search "请购单超过5万谁审批" --map .local/example.s
 │   ├── cli.py              Command-line arguments and query commands
 │   ├── manage.py           init, build, status, doctor, fix commands
 │   ├── settings.py         auth, config, rule, files commands
+│   ├── operators.py        What operator scripts import: Document, @operator
+│   ├── operator_commands.py  operator commands
 │   ├── credentials.py      Keys stored in the user directory
 │   ├── jobs.py             Build locks, progress, background runs and stopping
 │   ├── skill/              Skill for agents using the command line, one per language
@@ -87,6 +90,7 @@ uv run deepontology search "请购单超过5万谁审批" --map .local/example.s
 │   └── build/              Build pipeline
 │       ├── inventory.py    Survey and exclusion rules
 │       ├── parsers.py      Parsers for each format
+│       ├── operators.py    Load, approve and run operators
 │       ├── tables.py       Table region detection and column statistics
 │       ├── segment.py      Segmentation and stable passage IDs
 │       ├── content.py      Parse results for a single file

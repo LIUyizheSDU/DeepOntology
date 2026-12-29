@@ -345,6 +345,12 @@ def _embed(args: argparse.Namespace) -> int:
 # ---------------------------------------------------------------- arguments
 
 
+def _operator(args: argparse.Namespace) -> int:
+    from .operator_commands import operator
+
+    return operator(args)
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="deepontology",
@@ -485,6 +491,36 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--only", choices=list(settings.LABELS), help=t("只看某一类"))
     p.add_argument("--all", action="store_true", help=t("不限制显示的数量"))
     with_json(p)
+
+    p = command("operator", _operator, t("用自己的脚本或命令读取更多格式"))
+    actions = p.add_subparsers(dest="action", required=True, metavar=t("操作"))
+    with_json(actions.add_parser("list", help=t("有哪些算子，各读什么文件")))
+    match = {"nargs": "+", "required": True, "metavar": t("匹配")}
+    q = actions.add_parser("new", help=t("新建一个 Python 脚本算子，再填写内容"))
+    q.add_argument("name", metavar=t("名称"))
+    q.add_argument("--match", **match, help=t('.gitignore 写法，例如 "*.xmind"'))
+    with_json(q)
+    q = actions.add_parser("add", help=t("用一条命令把文件转成支持的格式"))
+    q.add_argument("name", metavar=t("名称"))
+    q.add_argument("--match", **match, help=t('.gitignore 写法，例如 "*.xmind"'))
+    q.add_argument(
+        "--command",
+        dest="run_command",
+        required=True,
+        metavar=t("命令"),
+        help=t("用 {input}、{output} 或 {outdir} 代表原文件、结果文件和结果目录"),
+    )
+    q.add_argument("--output", required=True, metavar=t("扩展名"), help=t("转成什么，例如 .docx"))
+    q.add_argument("--timeout", type=float, metavar=t("秒"), help=t("每份文件最多运行多久"))
+    with_json(q)
+    q = actions.add_parser("test", help=t("运行算子并显示提取结果，不改动图谱，不调用模型"))
+    q.add_argument("files", nargs="+", type=Path, metavar=t("文件"))
+    q.add_argument("--name", metavar=t("名称"), help=t("用这个算子，默认按 match 选择"))
+    with_json(q)
+    q = actions.add_parser("trust", help=t("看过代码后，同意建图时运行它"))
+    q.add_argument("names", nargs="*", metavar=t("名称"))
+    q.add_argument("--all", action="store_true", help=t("同意全部算子"))
+    with_json(q)
 
     p = command("status", manage.status, t("图谱里有什么，是否需要更新"))
     with_map(p, root=False)

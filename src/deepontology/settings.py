@@ -288,6 +288,7 @@ def rule(args: argparse.Namespace) -> int:
     from .build.config import Config
     from .build.guidance import FileRules
     from .build.inventory import scan
+    from .build.operators import Operators
 
     project = _project()
     if args.action == "add":
@@ -342,7 +343,7 @@ def rule(args: argparse.Namespace) -> int:
     found = Config.load(project.config)
     match = FileRules(rules)
     hits: Counter[int] = Counter()
-    for f in scan(project.root, found.scan.ignore):
+    for f in scan(project.root, found.scan.ignore, Operators.load(project.folder, found).of):
         if not f.reason:
             hits.update(match.of(f.path).rules)
     if args.action == "add":
@@ -406,6 +407,7 @@ def files(args: argparse.Namespace) -> int:
     from .build.enrich import READING
     from .build.guidance import FileRules, fingerprint
     from .build.inventory import scan
+    from .build.operators import Operators
     from .build.state import State
     from .manage import SETTINGS
 
@@ -423,14 +425,15 @@ def files(args: argparse.Namespace) -> int:
             built = state.get(SETTINGS)
         finally:
             state.close()
-        stale = built is not None and built != fingerprint(found)
+        stale = built is not None and built != fingerprint(found, project.folder)
     match = FileRules(found.files)
     wanted = None
     if args.pattern:
         plain = args.pattern.rstrip("/")
         wanted = GitIgnoreSpec.from_lines([plain])
     rows: list[dict[str, Any]] = []
-    for f in scan(project.root, found.scan.ignore):
+    operators = Operators.load(project.folder, found)
+    for f in scan(project.root, found.scan.ignore, operators.of):
         if f.path == f"{FOLDER}/" or (wanted and not wanted.match_file(f.path)):
             continue
         treatment = match.of(f.path)
@@ -440,6 +443,11 @@ def files(args: argparse.Namespace) -> int:
             continue
         row: dict[str, Any] = {"path": f.path, "treatment": kind, "why": why}
         row["rules"] = treatment.rules
+        if not treatment.send:
+            # Also for files that cannot be read yet: nobody should open one to look.
+            row["send"] = False
+        if kind != "ignored" and (reader := operators.of(f.path)):
+            row["operator"] = reader.name
         if entry and "type" in entry:
             row.update({k: entry[k] for k in ("type", "authority", "tokens", "read")})
         rows.append(row)
@@ -454,6 +462,7 @@ def files(args: argparse.Namespace) -> int:
     for r in rows if args.all else rows[:SHOWN]:
         why = t("：{0}", r["why"]) if r["why"] else ""
         numbers = t("（规则 {0}）", t("、").join(map(str, r["rules"]))) if r["rules"] else ""
+        numbers += t("（算子 {0}）", r["operator"]) if "operator" in r else ""
         print(t("- {0}　{1}{2}{3}", r["path"], t(LABELS[r["treatment"]]), why, numbers))
     if len(rows) > SHOWN and not args.all:
         print(

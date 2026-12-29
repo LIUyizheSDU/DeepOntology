@@ -25,13 +25,15 @@ Otherwise, and for pairs that may only be about different cases, the response na
 
 ## overview(task="")
 
-With `task`, the response lists only what the task requires, up to about 1,500 tokens. Without it, the response summarizes the whole workspace in up to about 2,500 tokens.
+With `task`, the response lists only what the task requires, up to about 2,000 tokens. Without it, the response summarizes the whole workspace in up to about 2,500 tokens.
 
 **With a full task description**
 
-- **Relevant folders**. Up to 4. Each path appears once, followed by matching files and their purposes, then one line with the remaining filenames. For a series, the response gives the count and naming pattern (`202401_… … 202412_… 12 files total`). It identifies the file the description came from because the description covers only that file. Questions often name just a location (“the report on the desktop”), and spreadsheet contents often reveal little about their purpose. Grouping by folder makes these files easiest to find. Folders with more than 60 files are omitted.
+- **Relevant folders**. Up to 4. Each path appears once, followed by matching files and their purposes, then one line with the remaining filenames. For a series, the response gives the count and naming pattern (`202401_… … 202412_… 12 files total`). It identifies the file the description came from because the description covers only that file. Questions often name just a location (“the report on the desktop”), and spreadsheet contents often reveal little about their purpose. Grouping by folder makes these files easiest to find. Folders with more than 60 files are omitted; a series counts as one file.
 - **Files in other folders**. Entries in the top 8 outside those folders include the full path, type and a one-sentence description of each file’s purpose. A series takes one slot. Current versions replace older ones scoring below 1. An explicitly named older version can stay in the results.
 - **Caveats for use**. Up to 3 task-related caveats from the first 6 file entries. Those still awaiting verification against the source carry `[待确认]` (pending confirmation).
+- **Definitions given in the files**. Up to 3 statements from the first 5 file entries on how a figure is calculated, what it is divided by or what it covers. They relate to the task and were checked against the source.
+- **What the main files contain**. One line for each of the first 4 file entries with its sections, sheets and columns, so the agent can check its result against them.
 - **Relevant nodes**. Up to 5, one sentence each.
 
 See [search.md](search.md) for file and folder ranking.

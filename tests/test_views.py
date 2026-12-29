@@ -10,6 +10,7 @@ import pytest
 
 from deepontology.disputes import reading
 from deepontology.model import Dispute, Graph, Note
+from deepontology.search import search_folders
 from deepontology.store import Map, compile_graph
 from deepontology.text import estimate_tokens
 from deepontology.views import (
@@ -59,7 +60,7 @@ def test_overview_with_task_points_to_files_and_nodes(m: Map) -> None:
 def test_task_overview_warns_about_the_listed_files_only(m: Map) -> None:
     text = overview(m, "统计研发部 2024 年设备采购的预算执行率")
     listed, rest = text.split("## 使用时注意")
-    warned = re.findall(r"（([^（）]+)）$", rest.split("## 相关节点")[0], re.M)
+    warned = re.findall(r"（([^（）]+)）$", rest.split("\n## ")[0], re.M)
     assert warned and all(name in listed for name in warned)
 
 
@@ -391,3 +392,24 @@ def test_a_unit_is_not_said_twice() -> None:
     assert unit_of(note("30", "天")) == "天"
     assert unit_of(note("Operations director, 2 working days", "working days")) == ""
     assert unit_of(note("10 个工作日内提交；超过 30 天不再受理", "工作日；天")) == ""
+
+
+def test_task_overview_names_the_parts_of_the_main_files(m: Map) -> None:
+    text = overview(m, "统计研发部 2024 年设备采购的预算执行率")
+    parts = text.split("## 主要文件的内容")[1].split("\n## ")[0]
+    assert "申请编号、申请部门" in parts, "the columns of a table"
+    assert text.rstrip().endswith("核对。"), "the advice at the end is never cut off"
+
+
+def test_a_series_counts_once_in_the_size_of_its_folder(tmp_path: Path) -> None:
+    sources = [{"path": f"计划/plan_{n}.md", "series": "sg_1"} for n in range(80)]
+    sources += [{"path": f"杂项/{n}.md"} for n in range(80)]
+    data = {"workspace": {"name": "x"}, "sources": sources}
+    out = tmp_path / "many.sqlite"
+    compile_graph(Graph.model_validate(data), None, out)
+    opened = Map(out)
+    try:
+        found = search_folders(opened, "整理计划和杂项两个文件夹", [])
+        assert [f.path for f in found] == ["计划"]
+    finally:
+        opened.close()

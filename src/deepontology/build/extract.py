@@ -11,7 +11,6 @@ from ..i18n import w
 from ..model import EdgeCategory, NoteType, normalize
 from ..text import clip, estimate_tokens
 from .guidance import Wishes, repeats_the_user
-from .inventory import kind_of
 from .lookup import Lookup
 from .quotes import missing_numbers, place_quote, uncited, widen
 from .schemas import (
@@ -348,12 +347,11 @@ class Extractor:
         work.keep(key, "extract", found)
         return found
 
-    @staticmethod
-    def uncited(batch: Batch, card: Card | None, found: Found) -> list[str]:
+    def uncited(self, batch: Batch, card: Card | None, found: Found) -> list[str]:
         """List rule-like sentences of a batch that gave nothing so far."""
         official = card is not None and card.doc_type == "policy"
         texts = [s.piece.text for s in batch.segs if official or s.piece.kind != "table"]
-        if not texts or kind_of(batch.segs[0].path) == "code":
+        if not texts or self.work.docs[batch.segs[0].uid].kind == "code":
             return []
         quotes = [r.quote for c in found.claims for r in c.evidence]
         claims = [" ".join([c.sentence(), *c.exceptions]) for c in found.claims]

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import difflib
 import re
+import threading
 import time
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -221,7 +222,29 @@ def _answer(tables: Queries, sql: str, end: float) -> tuple[list[str], list[str]
     return [head, *table[:2]], table[2:]
 
 
-def _tables_view(tables: Tables, path: str, sheet: str, sql: str, page: int) -> list[str]:
+def _kept_tables(m: Map, path: str) -> Tables:
+    """Return the tables an operator found; the map holds all their rows."""
+    key = (m.serial, path)
+    with _lock:
+        if key in _kept:
+            return _kept[key]
+    tables = Tables(None, m.sheets(path))
+    with _lock:
+        _kept[key] = tables
+        while len(_kept) > MAX_KEPT:
+            _kept.pop(next(iter(_kept)))
+    return tables
+
+
+#: Tables from the map that were used last.
+_kept: dict[tuple[int, str], Tables] = {}
+MAX_KEPT = 6
+_lock = threading.Lock()
+
+
+def _tables_view(
+    tables: Tables, path: str, sheet: str, sql: str, page: int, kept: bool = False
+) -> list[str]:
     quoted = f'read("{path}"'
     if sql.strip():
         return _answers(tables, sql, page)
@@ -233,7 +256,10 @@ def _tables_view(tables: Tables, path: str, sheet: str, sql: str, page: int) -> 
     whole = sum(estimate_tokens(x) + 1 for x in raw) <= SMALL
     if sheet or whole or not tables.regions:
         shown, pages = _page(raw, page)
-        out = [w("行首数字是原文件的行号。"), *shown, *_turn(page, pages)]
+        numbers = (
+            w("行首数字是表里的行号，表头是第 1 行。") if kept else w("行首数字是原文件的行号。")
+        )
+        out = [numbers, *shown, *_turn(page, pages)]
     else:
         shown, pages = _page(_outline(tables), page)
         out = [w("共 {0} 个工作表，{1} 个表。", len(tables.sheets), len(tables.regions)), *shown]
@@ -244,11 +270,12 @@ def _tables_view(tables: Tables, path: str, sheet: str, sql: str, page: int) -> 
         out.append(
             w(
                 "取数或汇总：{0}, sql='SELECT \"{1}\", COUNT(*) FROM {2} GROUP BY 1')（SQLite "
-                "语法，{3} 是原文件行号）",
+                "语法，{3} 是{4}）",
                 quoted,
                 first.columns[0],
                 first.name,
                 row_column(),
+                w("表里的行号") if kept else w("原文件行号"),
             )
         )
     return out
@@ -266,13 +293,29 @@ def file_view(m: Map, target: str, page: int = 1, sheet: str = "", sql: str = ""
         lines.append(src.summary)
     page = max(1, page)
     real = _on_disk(m, path)
-    if real is not None and m.source_stale(path):
+    stale = real is not None and m.source_stale(path)
+    if stale and src.operator:
+        lines.append(w("提醒：文件在建图后已修改，以下是建图时的内容。"))
+    elif stale:
         lines.append(
             w("提醒：文件在建图后已修改。表格读取的是现在的内容，其他格式是建图时的内容。")
         )
     suffix = PurePosixPath(path).suffix.casefold()
     problem = ""
-    if suffix in SUFFIXES or suffix in RECORDS and sql.strip():
+    if src.operator:
+        # The usual readers cannot open the file, or were replaced on purpose.
+        suffix = ""
+        lines.append(w("说明：内容由用户的算子「{0}」在建图时提取。", src.operator))
+        kept = _kept_tables(m, path)
+        if kept.regions and (sql.strip() or sheet):
+            if src.issue:
+                lines.append(w("说明：{0}", src.issue))
+            try:
+                view = _tables_view(kept, path, sheet, sql, page, kept=True)
+                return "\n".join([*lines, *view]) + "\n"
+            except TableError as error:
+                return w("{0}：{1}\n不带 sql 和 sheet 调用可以查看有哪些表和列。\n", path, error)
+    elif suffix in SUFFIXES or suffix in RECORDS and sql.strip():
         if real is not None:
             try:
                 tables = open_tables(real)
@@ -320,7 +363,24 @@ def file_view(m: Map, target: str, page: int = 1, sheet: str = "", sql: str = ""
         lines.append(w('下一页：read("{0}", page={1})', path, page + 1))
     if suffix in RECORDS and real is not None:
         lines += _records_hint(real, path)
+    if src.operator:
+        lines += _kept_hint(_kept_tables(m, path), path)
     return "\n".join(lines) + "\n"
+
+
+def _kept_hint(tables: Tables, path: str) -> list[str]:
+    """Tell which tables of a mixed document can be queried."""
+    return [
+        w(
+            '{0}：表「{1}」{2} 行，列 {3}。取数：read("{4}", sql="SELECT COUNT(*) FROM {0}")',
+            t.name,
+            t.sheet.name,
+            t.rows,
+            w("、").join(t.columns[:20]),
+            path,
+        )
+        for t in tables.regions[:MAX_TABLES]
+    ]
 
 
 def _records_hint(real: Path, path: str) -> list[str]:
@@ -369,13 +429,19 @@ def folder_view(m: Map, target: str, page: int = 1) -> str:
         out.append(w("清单分多页，看完全部页才完整。"))
     elif found.live:
         out.append(w("清单完整。"))
-    tables = sum(map(_is_table, found.paths()))
+    tables = sum(_is_table(m, p) for p in found.paths())
     if 1 < tables <= MAX_FILES:
         out.append(w('一起查询其中 {0} 个表格文件：先传 sql="{1}" 看表名和列。', tables, TABLES))
     return "\n".join(out) + "\n"
 
 
-def _is_table(path: str) -> bool:
+def _by_operator(m: Map, path: str) -> bool:
+    return path in m.sources and bool(m.sources[path].operator)
+
+
+def _is_table(m: Map, path: str) -> bool:
+    if _by_operator(m, path):
+        return m.has_sheets(path)
     return PurePosixPath(path).suffix.casefold() in SUFFIXES | RECORDS
 
 
@@ -396,32 +462,39 @@ def _join(m: Map, targets: list[str]) -> tuple[Joined, list[str]]:
         if not found.found or not found.files:
             hint = w("，可能是：") + w("；").join(similar) if similar else ""
             problems.append(w("没有找到「{0}」{1}", target, hint))
-        paths += [p for p in found.paths() if _is_table(p)]
-        left = [p for p in found.paths(listed=False) if _is_table(p)]
+        paths += [p for p in found.paths() if _is_table(m, p)]
+        left = [p for p in found.paths(listed=False) if _is_table(m, p)]
         if left:
             more = w(" 等 {0} 个", len(left)) if len(left) > 5 else ""
             problems.append(w("图谱没有收录，没有查询：{0}{1}", w("、").join(left[:5]), more))
     files: list[tuple[str, Path]] = []
+    kept: list[str] = []
     size = 0
     for path in dict.fromkeys(paths):
         real = _on_disk(m, path)
-        if real is None or not _is_table(path):
+        if _by_operator(m, path) and _is_table(m, path):
+            kept.append(path)
+            continue
+        if real is None or not _is_table(m, path):
             problems.append(f"{path} {w('不在磁盘上') if real is None else w('不是表格文件')}")
             continue
         size += real.stat().st_size
         files.append((path, real))
-    if len(files) > MAX_FILES or size > MAX_BYTES:
+    if len(files) + len(kept) > MAX_FILES or size > MAX_BYTES:
         raise TableError(
             w(
                 "共 {0} 个表格文件、{1:.0f} MB，一次最多 {2} 个、{3:.0f} MB。请缩小范围",
-                len(files),
+                len(files) + len(kept),
                 size / 1024**2,
                 MAX_FILES,
                 MAX_BYTES / 1024**2,
             )
         )
     key = tuple((str(r), r.stat().st_mtime_ns, r.stat().st_size) for _, r in files)
-    if key not in _joined:
+    key += tuple((p, m.serial, 0) for p in kept)
+    with _lock:
+        joined = _joined.get(key)
+    if joined is None:
         opened: list[tuple[str, Tables]] = []
         for path, real in files:
             try:
@@ -432,12 +505,14 @@ def _join(m: Map, targets: list[str]) -> tuple[Joined, list[str]]:
                     problems.append(w("{0} 里没有表格，没有查询", path))
             except Exception as error:  # noqa: BLE001 - damaged files fail in many ways
                 problems.append(w("{0} 无法读取（{1}）", path, type(error).__name__))
+        opened += [(path, _kept_tables(m, path)) for path in kept]
         joined = Joined(opened)
-        if len(opened) < len(files):
+        if len(opened) < len(files) + len(kept):
             return joined, problems  # Not kept, so that the problem is told again.
-        _joined.clear()
-        _joined[key] = joined
-    return _joined[key], problems
+        with _lock:
+            _joined.clear()
+            _joined[key] = joined
+    return joined, problems
 
 
 def tables_view(m: Map, targets: list[str], page: int = 1, sql: str = "") -> str:

@@ -50,18 +50,28 @@ How to treat the results:
 - The map gives leads and does not cover everything. If it does not mention something, the workspace may still contain it.
 - When you cite a rule, give the path of the original file, not a node of the map.
 
+When you use the map for a task:
+
+- For a longer task, **write the outline of the result to a file first** and fill it in as you read, instead of reading everything before you start.
+- Before you deliver, go through the sections, sheets and columns that `overview` lists and check that nothing the task needs is missing.
+- Calculate figures by the definitions in the files. Where there is none, state your method and which data you used.
+- Then check the file name, the format, the location and every item the user asked for. Totals must agree with the details.
+
 ## Other tasks
 
 | What the user wants | Read |
 | --- | --- |
 | A first build, a cost estimate, a stored key, a connected client | [references/setup.md](references/setup.md) |
 | To say what matters, explain internal terms, choose how certain files are handled, or keep files from the model | [references/customize.md](references/customize.md) |
+| To read a format that is not built in, or read some files differently (operators) | [references/operators.md](references/operators.md) |
 | To update the map, correct mistakes, settle contradictions, check progress or solve a problem | [references/maintain.md](references/maintain.md) |
 
 ## Ask the user first
 
 - **Building** (`build` without `--dry-run`) sends file contents to the model service the user configured and costs money. Run the estimate first and tell the user the numbers.
 - **Corrections** (`fix`) and **settings** (`rule`, `config set`): go ahead when the user asked for the change. When it is your own idea, ask first.
+
+- **Operators** (`operator add`, `operator trust`) run on this computer as the user. Explain what one does, show the code or the command, and enable it once the user agrees. Consent to a build does not cover operators.
 
 The user always enters keys personally. Never ask them to paste a key into the conversation, and never read, print or repeat one.
 

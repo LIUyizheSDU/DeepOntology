@@ -47,9 +47,9 @@ class FileRow:
     reason: str = ""
 
 
-def content_key(sha256: str, suffix: str) -> str:
-    """Identify parsed content by file bytes and extension."""
-    return f"{sha256}{suffix}"
+def content_key(sha256: str, suffix: str, operator: str = "") -> str:
+    """Identify parsed content by file bytes, extension and the code of a user's operator."""
+    return f"{sha256}{suffix}" + (f"+{operator[:16]}" if operator else "")
 
 
 def new_uid(path: str, taken: set[str]) -> str:
@@ -99,7 +99,9 @@ class State:
         # Files that waited for a converter are tried again once there is one.
         waiting = '%"needs":"convert"%' if converter() else ""
         rows = self.db.execute(
-            "SELECT key FROM contents WHERE version = ? AND body NOT LIKE ?",
+            # An operator may fail for a passing reason, such as a missing program.
+            "SELECT key FROM contents WHERE version = ? AND body NOT LIKE ? "
+            "AND NOT (key LIKE '%+%' AND body LIKE '%\"failed\":true%')",
             (CONTENT_VERSION, waiting),
         )
         return {r[0] for r in rows}
@@ -120,8 +122,13 @@ class State:
         """Return the groups of the last build."""
         return [Group(**json.loads(r[0])) for r in self.db.execute("SELECT body FROM groups")]
 
-    def commit_build(self, files: Iterable[FileRow], groups: Iterable[Group]) -> None:
-        """Replace files and groups in one transaction and drop unused contents."""
+    def commit_build(
+        self, files: Iterable[FileRow], groups: Iterable[Group], used: Iterable[str] = ()
+    ) -> None:
+        """Replace files and groups in one transaction and drop unused contents.
+
+        *used* names contents that cannot be told from the files alone.
+        """
         rows = list(files)
         with self.db:
             self.db.execute("DELETE FROM files")
@@ -135,6 +142,7 @@ class State:
                 [(g.id, json.dumps(asdict(g), ensure_ascii=False)) for g in groups],
             )
             live = {content_key(f.sha256, Path(f.path).suffix.casefold()) for f in rows if f.uid}
+            live.update(used)
             stored = {r[0] for r in self.db.execute("SELECT key FROM contents")}
             self.db.executemany("DELETE FROM contents WHERE key = ?", [(k,) for k in stored - live])
 

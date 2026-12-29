@@ -11,6 +11,7 @@ Run `init` and then `build` in your workspace. After that, all commands look for
 | `auth set`, `list`, `remove` | Store model service keys shared across workspaces |
 | `config list`, `get`, `set`, `add`, `unset`, `path` | View and edit settings. See [customize.md](customize.md) |
 | `rule add`, `list`, `remove` | Specify how to handle particular files. See [customize.md](customize.md) |
+| `operator new`, `add`, `test`, `trust`, `list` | Read further formats with your own scripts or commands. See [operators.md](operators.md) |
 | `files [scope]` | See which files get a close reading, which are searchable only and which are excluded, and why |
 | `build` | Build the map. Subsequent runs process only changes to files, settings and corrections. Use `--dry-run` for an estimate, `--detach` to run in the background and `--stop` to stop |
 | `status` | See what the map contains, which changes to files, settings or corrections are pending and the progress of a running build |
@@ -103,4 +104,4 @@ The skill teaches agents how to query, build maps for users, set rules and make 
 | 1 | Error |
 | 2 | Invalid arguments |
 | 3 | Missing configuration or map. Run `init` or `build` first |
-| 4 | Cost approval missing or declined, or the close reading estimate exceeds `--max-tokens` |
+| 4 | Cost approval missing or declined, operators not approved yet, or the close reading estimate exceeds `--max-tokens` |

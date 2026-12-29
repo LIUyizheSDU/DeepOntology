@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import os
-from collections.abc import Iterable
+from collections import Counter
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -56,7 +57,7 @@ def kind_of(path: str) -> str:
     return "doc"
 
 
-def _reason(name: str, size: int) -> str:
+def _reason(name: str, size: int, readable: bool = False) -> str:
     lowered = name.casefold()
     if lowered in SKIP_FILES or name.startswith(("~$", "._", ".~")):
         return w("系统或临时文件")
@@ -65,7 +66,7 @@ def _reason(name: str, size: int) -> str:
     if lowered in LOCK_FILES or lowered.endswith((".min.js", ".min.css", ".map", ".d.ts")):
         return w("自动生成的文件")
     suffix = Path(name).suffix.casefold()
-    if suffix not in SUPPORTED:
+    if suffix not in SUPPORTED and not readable:
         return w("不支持的格式 {0}", suffix or w("（无扩展名）"))
     if size == 0:
         return w("空文件")
@@ -74,8 +75,13 @@ def _reason(name: str, size: int) -> str:
     return ""
 
 
-def scan(root: Path, ignore: Iterable[str] = ()) -> list[Found]:
-    """Walk the workspace in a fixed order, never following symbolic links."""
+def scan(
+    root: Path, ignore: Iterable[str] = (), readable: Callable[[str], object] = lambda _: None
+) -> list[Found]:
+    """Walk the workspace in a fixed order, never following symbolic links.
+
+    *readable* tells whether a user's operator reads a file whose format is not supported.
+    """
     patterns = list(ignore)
     local = root / IGNORE_FILE
     if local.is_file():
@@ -106,9 +112,19 @@ def scan(root: Path, ignore: Iterable[str] = ()) -> list[Found]:
             if path.is_symlink() or not path.is_file():
                 out.append(Found(relative, 0, 0, w("符号链接或特殊文件")))
                 continue
-            reason = w("用户忽略") if spec.match_file(relative) else _reason(name, stat.st_size)
+            if spec.match_file(relative):
+                reason = w("用户忽略")
+            else:
+                reason = _reason(name, stat.st_size, bool(readable(relative)))
             out.append(Found(relative, stat.st_size, stat.st_mtime_ns, reason))
     return out
+
+
+def unsupported(paths: Iterable[str]) -> dict[str, int]:
+    """Count files by extension for which only an operator could help."""
+    names = [Path(p) for p in paths if not p.endswith("/")]
+    kinds = Counter(p.suffix.casefold() for p in names if not p.name.startswith("."))
+    return {k: n for k, n in kinds.most_common() if k and k not in SUPPORTED}
 
 
 def file_hash(path: Path) -> str:

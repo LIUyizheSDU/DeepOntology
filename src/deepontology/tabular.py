@@ -84,6 +84,8 @@ class Region:
 
 def _value(value: Any) -> Any:
     """Turn a cell into something SQL can compare and add up."""
+    if isinstance(value, int) and not -(2**63) <= value < 2**63:
+        return str(value)
     if value is None or isinstance(value, int | float) and not isinstance(value, bool):
         return value
     if isinstance(value, bool | dt.datetime | dt.date | dt.time):
@@ -96,9 +98,9 @@ def _value(value: Any) -> Any:
     return text or None
 
 
-def _names(cells: list[Any], width: int) -> list[str]:
+def _names(cells: list[Any], width: int, *taken: str) -> list[str]:
     out: list[str] = []
-    seen = {row_column().casefold()}
+    seen = {x.casefold() for x in (row_column(), *taken)}
     for i in range(width):
         base = clip(text_of(cells[i]) if i < len(cells) else "", 60).replace('"', "'")
         base = base or w("第{0}列", i + 1)
@@ -197,12 +199,17 @@ def statements(sql: str) -> list[str]:
 
 
 class Tables(Queries):
-    """The tables of one file."""
+    """The tables of one file, or of the sheets a map has kept of it."""
 
-    def __init__(self, path: Path) -> None:
-        self.sheets, self.issue = sheets_of(path)
+    def __init__(self, path: Path | None, kept: list[Sheet] | None = None) -> None:
+        self.sheets, self.issue = sheets_of(path) if path else (kept or [], "")
         super().__init__([])
         for sheet in self.sheets:
+            if sheet.known:
+                names = _names(sheet.grid[0], len(sheet.grid[0]))
+                name, bottom = f"t{len(self.regions) + 1}", len(sheet.grid) - 1
+                self.regions.append(Region(name, sheet, 0, bottom, 0, names, 1, True))
+                continue
             title = ""
             spans = regions(sheet.grid)
             for i, (top, bottom, left, right) in enumerate(spans):
@@ -244,7 +251,7 @@ class Joined(Queries):
         tables: list[Region] = []
         for path, found in files:
             for t in found.regions:
-                columns = [f"{c}_2" if c == file_column() else c for c in t.columns]
+                columns = _names([*t.columns], len(t.columns), file_column())
                 name = f"t{len(tables) + 1}"
                 tables.append(replace(t, name=name, file=path, columns=columns))
         super().__init__(tables)

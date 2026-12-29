@@ -49,6 +49,9 @@ SUPPORTED = (
     | {".csv", ".tsv", ".json", ".jsonl", ".html", ".htm", ".pdf", ".eml", ".ipynb"}
 )
 
+#: Formats whose rows :func:`sheets_of` can return.
+GRIDS = {".xlsx", ".xlsm", ".xls", ".csv", ".tsv", ".json", ".jsonl"}
+
 MAX_TEXT_BYTES = 20_000_000
 MAX_CODE_CHARS = 200_000
 MAX_ROWS = 200_000
@@ -315,6 +318,8 @@ class Sheet:
     hidden: bool = False
     #: Number of the first row; 0 if the names above the records are not part of the file.
     start: int = 1
+    #: Whether the first row certainly holds the column names, and all others are data.
+    known: bool = False
 
 
 def _sheet_blocks(sheets: list[Sheet]) -> Parsed:

@@ -114,10 +114,11 @@ class Listing:
 
     def _remark(self, f: Found) -> str:
         """Tell what is special about a file; most have nothing to tell."""
-        if f.reason:
-            return f.reason
         m = self.map
         src = m.sources.get(f.path)
+        # A file in a strange format may be in the map all the same, thanks to an operator.
+        if f.reason and src is None and not any(f.path in s.copies for s in m.sources.values()):
+            return f.reason
         if src is None:
             same = next((s.path for s in m.sources.values() if f.path in s.copies), "")
             return (

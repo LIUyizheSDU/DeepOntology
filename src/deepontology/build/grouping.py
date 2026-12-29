@@ -102,15 +102,16 @@ class Item:
     path: str
     features: Features
     mtime_ns: int = 0
+    #: What the path alone does not tell, if an operator has read the file.
+    kind: str = ""
     name: NameInfo = field(init=False)
-    kind: str = field(init=False)
     suffix: str = field(init=False)
     folder: str = field(init=False)
 
     def __post_init__(self) -> None:
         p = PurePosixPath(self.path)
         self.name = read_name(p.stem)
-        self.kind = kind_of(self.path)
+        self.kind = self.kind or kind_of(self.path)
         self.suffix = p.suffix.casefold()
         self.folder = p.parent.as_posix()
 

@@ -7,6 +7,7 @@
 | [report.html](report.html) | Full report on the ontology, methods, MCP interface, full prompt text and experimental results. Open it in a browser |
 | [cli.md](cli.md) | All commands, file locations, cost approval and exit codes |
 | [customize.md](customize.md) | How to customize a build with priorities, internal terms, file rules and files to keep local |
+| [operators.md](operators.md) | Operators: read further formats with your own commands or scripts |
 | [design.md](design.md) | The problem, design principles, trade-offs, links to Palantir’s ontology and v1, and open questions |
 | [model.md](model.md) | Map document format, fields for each element, validation rules and warnings |
 | [build.md](build.md) | The nine build steps, who determines how files are related, verification, manual corrections, model calls, incremental updates and measured results |
