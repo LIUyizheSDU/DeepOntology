@@ -4,14 +4,14 @@
 
 Help agents find enough evidence to complete tasks in mixed-format workspaces with fewer reads and model calls. Track the total cost per successful task, including building, updating and querying the map and running the agent.
 
-This is a proposal. Only stage 1 has local measurements. Later stages depend on the evidence. Performance work uses `perf/1-retrieval`, starting with [issue #1](https://github.com/LIUyizheSDU/DeepOntology/issues/1). Each change should be independently testable and reviewable.
+This is a proposal. Stage 1 and part of stage 2 have local measurements. Later stages depend on the evidence. Performance work uses `perf/1-retrieval`, starting with [issue #1](https://github.com/LIUyizheSDU/DeepOntology/issues/1). Each change should be independently testable and reviewable.
 
 ## Priorities
 
 | Stage | Question | Deliverable | Decision criterion |
 | --- | --- | --- | --- |
 | 1 · Measured | Can we return the same results faster? | Reduce repeated file checks, name reads and full-text ranking | Identical responses, lower warm mean and P95 |
-| 2 · Next | Where does time go with real files and vectors? | Separate cold, warm, MCP and agent measurements on fixed queries | Reproduce the main bottleneck and quantify its share |
+| 2 · In progress | Where does time go with real files and vectors? | Separate cold, warm, MCP and agent measurements on fixed queries | Reproduce the main bottleneck and quantify its share |
 | 3 · Correctness | Which evidence applies now? | Tests for versions, conditions, exceptions and amendments | Preserve critical rules and historical lookup |
 | 4 · Task cost | Can one call cover the evidence needed? | Task routing, evidence selection under a token budget and incremental responses | Maintain held-out task quality and reduce uncached input or actual fees |
 | 5 · Build cost | How often do we process the same passage? | Shared verification context, targeted invalidation and on-demand extraction | Measure build and update gains separately while preserving verification quality |
@@ -31,6 +31,8 @@ Compare `576464c` with `9ece0bc`. Reuse each file check within one request and c
 Two single-threaded Python 3.12 processes on Windows alternated queries against the same map with vectors off. Each function ran three rounds of 10 questions on the Chinese example and 25 on synthetic data. All 210 response pairs had matching hashes. The synthetic map has repetitive rules and no physical source files. First searches took hundreds of milliseconds. One observation per configuration cannot establish a cold-start improvement. See [per-query measurements and confidence intervals in PR #2](https://github.com/LIUyizheSDU/DeepOntology/pull/2).
 
 ## 2. Profile before changing algorithms
+
+See [vector search, startup and sequential MCP measurements](../bench/latency.md). Concurrency and end-to-end agent tests remain open.
 
 Time map opening, first tokenization, first vector encoding, SQL, evidence reads, rendering and MCP round trips separately. Record model requests, tool order, new input per turn and peak context. Use query IDs to join measurements and omit workspace text by default.
 
