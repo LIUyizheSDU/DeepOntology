@@ -41,7 +41,7 @@ from .search import (
     search_files,
     search_folders,
 )
-from .store import KNOWLEDGE, Map
+from .store import Map
 from .text import clip, estimate_tokens, fts_query, pairs
 
 if TYPE_CHECKING:
@@ -112,8 +112,6 @@ SOURCE_WORD = 0.6
 #: Files named by a search, and the share of the best score they must reach.
 SEARCH_FILES = 3
 FILE_CUTOFF = 0.4
-#: Every kind of unit in the search index.
-ALL_UNITS = (*KNOWLEDGE, "file", "folder")
 #: Extra room for source passages, shared by the nodes of one call.
 TEXT_TOKENS = 2000
 USAGE = (
@@ -359,7 +357,7 @@ def _snippet(text: str, terms: list[str], size: int = 110) -> str:
 
 def _absent(m: Map, terms: list[str]) -> list[str]:
     """Return the words of a question that occur nowhere in the workspace."""
-    return [t for t in terms if len(t) >= 2 and not m.fts(fts_query([t]), 1, ALL_UNITS)]
+    return [t for t in terms if len(t) >= 2 and not m.has_match(fts_query([t]))]
 
 
 def render_search(
@@ -484,11 +482,12 @@ def run_search(
     session: Session | None = None,
 ) -> str:
     """Search and render in one call."""
-    result = search(m, query, limit, vector=vector, caps=SEARCH_CAPS)
-    nodes = [h.target for h in result.hits if h.kind == "node"][:3]
-    files = search_files(m, query, SEARCH_FILES, vector=vector, nodes=nodes)
-    files = [f for f in files if f.score >= FILE_CUTOFF * files[0].score]
-    return render_search(m, result, files, session)
+    with m.check_sources():
+        result = search(m, query, limit, vector=vector, caps=SEARCH_CAPS)
+        nodes = [h.target for h in result.hits if h.kind == "node"][:3]
+        files = search_files(m, query, SEARCH_FILES, vector=vector, nodes=nodes)
+        files = [f for f in files if f.score >= FILE_CUTOFF * files[0].score]
+        return render_search(m, result, files, session)
 
 
 # -------------------------------------------------------------- overview view
@@ -737,7 +736,8 @@ def overview(
     if session:
         session.start(task.strip())
     if task.strip():
-        return _task_overview(m, task, min(budget, TASK_TOKENS), vector)
+        with m.check_sources():
+            return _task_overview(m, task, min(budget, TASK_TOKENS), vector)
     g = m.graph
     out = Budget(budget)
     out.add(w("# 工作区：{0}", g.workspace.name))

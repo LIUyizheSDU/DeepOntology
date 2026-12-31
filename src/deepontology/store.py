@@ -16,8 +16,11 @@ import sqlite3
 import time
 import zlib
 from collections import Counter, defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
+from functools import cached_property
 from itertools import count
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -433,6 +436,7 @@ class Map:
         self.tokenizer = Tokenizer()
         self.tokenizer.add_words(json.loads(self.meta.get("words", "[]")))
         self._checked: dict[tuple[str, int], bool] = {}
+        self._checks: ContextVar[dict[str, bool] | None] = ContextVar("checks", default=None)
         self._rarity: dict[str, float] = {}
         self._index()
 
@@ -572,8 +576,25 @@ class Map:
         row = self.db.execute("SELECT 1 FROM sheets WHERE source = ? LIMIT 1", (path,)).fetchone()
         return row is not None
 
+    @contextmanager
+    def check_sources(self) -> Iterator[None]:
+        """Reuse the first check of each file only while answering one request."""
+        token = self._checks.set({})
+        try:
+            yield
+        finally:
+            self._checks.reset(token)
+
     def source_stale(self, path: str) -> bool:
         """Whether a source file changed or disappeared after compilation."""
+        checks = self._checks.get()
+        if checks is None:
+            return self._source_stale(path)
+        if path not in checks:
+            checks[path] = self._source_stale(path)
+        return checks[path]
+
+    def _source_stale(self, path: str) -> bool:
         row = self.db.execute(
             "SELECT present, size, mtime_ns, sha256 FROM sources WHERE path = ?", (path,)
         ).fetchone()
@@ -617,9 +638,28 @@ class Map:
             self._rarity[term] = math.log(1 + 20000 / (1 + found))
         return self._rarity[term]
 
-    def name_rows(self) -> list[tuple[str, str, str, str, str]]:
+    @cached_property
+    def _names(self) -> tuple[tuple[str, str, str, str, str], ...]:
+        return tuple(self.db.execute("SELECT norm, display, target, field, detail FROM names"))
+
+    def name_rows(self) -> tuple[tuple[str, str, str, str, str], ...]:
         """Return all name-table rows as (norm, display, target, field, detail)."""
-        return list(self.db.execute("SELECT norm, display, target, field, detail FROM names"))
+        return self._names
+
+    def has_match(self, expression: str) -> bool:
+        """Stop at the first match across all searchable units, without ranking."""
+        try:
+            sql = "SELECT 1 FROM fts WHERE fts MATCH ? LIMIT 1"
+            return self.db.execute(sql, (expression,)).fetchone() is not None
+        except sqlite3.OperationalError:
+            return False
+
+    @cached_property
+    def _field_bounds(self) -> dict[str, tuple[int, int]]:
+        # units() writes each kind together. Keep the field filter even on maps
+        # where the ranges overlap, and keep BM25 statistics global.
+        sql = "SELECT field, min(rowid), max(rowid) FROM fts GROUP BY field"
+        return {field: (lo, hi) for field, lo, hi in self.db.execute(sql)}
 
     def fts(
         self, expression: str, limit: int = 60, fields: Sequence[str] = KNOWLEDGE
@@ -627,11 +667,15 @@ class Map:
         """Run an FTS5 query and return (unit, target, field, detail), best first."""
         weights = ", ".join(str(w) for w in BM25_WEIGHTS)
         marks = ",".join("?" * len(fields))
-        sql = (
-            f"SELECT unit, target, field, detail FROM fts WHERE fts MATCH ? "
-            f"AND field IN ({marks}) ORDER BY bm25(fts, {weights}), unit LIMIT ?"
-        )
         try:
-            return list(self.db.execute(sql, (expression, *fields, limit)))
+            bounds = self._field_bounds.get(fields[0]) if len(fields) == 1 else None
+            if len(fields) == 1 and bounds is None:
+                return []
+            span = "AND rowid BETWEEN ? AND ? " if bounds else ""
+            sql = (
+                "SELECT unit, target, field, detail FROM fts WHERE fts MATCH ? "
+                f"{span}AND field IN ({marks}) ORDER BY bm25(fts, {weights}), unit LIMIT ?"
+            )
+            return list(self.db.execute(sql, (expression, *(bounds or ()), *fields, limit)))
         except sqlite3.OperationalError:
             return []
