@@ -215,7 +215,11 @@ class FastEmbedder:
 
     def query(self, text: str) -> list[float]:
         """Embed a query with the model's retrieval instruction."""
-        return self.passages([self.spec.query_prefix + text])[0]
+        return self.query_batch([text])[0]
+
+    def query_batch(self, texts: Sequence[str]) -> list[list[float]]:
+        """Use the same retrieval instruction for every part of a task."""
+        return self.passages([self.spec.query_prefix + text for text in texts])
 
 
 def _connect_vec(db: sqlite3.Connection) -> None:
@@ -328,6 +332,26 @@ class VectorIndex:
         self.status = "ready"
         self.reason = ""
 
+    def _remember(self, text: str, vector: Sequence[float]) -> None:
+        if len(self._queries) >= QUERY_CACHE:
+            self._queries.pop(next(iter(self._queries)))
+        self._queries[text] = _blob(vector)
+
+    def prefetch(self, parts: Sequence[str]) -> None:
+        """Batch similar-length misses after the whole task has loaded the model."""
+        if self.status != "ready" or not isinstance(self._embedder, FastEmbedder):
+            return
+        # Padding every sentence to the longest one can cost more than separate calls.
+        groups: dict[int, list[str]] = {}
+        for part in dict.fromkeys(parts):
+            if part not in self._queries:
+                groups.setdefault(len(part) // 16, []).append(part)
+        for group in groups.values():
+            if len(group) > 1:
+                vectors = self._embedder.query_batch(group)
+                for text, vector in zip(group, vectors, strict=True):
+                    self._remember(text, vector)
+
     def search(
         self, query: str, k: int = 30, fields: Sequence[str] = KNOWLEDGE
     ) -> list[tuple[str, str, str, str, float]]:
@@ -341,9 +365,7 @@ class VectorIndex:
                 self.status, self.reason = "off", str(error)
                 return []
         if query not in self._queries:
-            if len(self._queries) >= QUERY_CACHE:
-                self._queries.pop(next(iter(self._queries)))
-            self._queries[query] = _blob(self._embedder.query(query))
+            self._remember(query, self._embedder.query(query))
         marks = ",".join("?" * len(fields))
         rows = self.map.db.execute(
             "SELECT u.unit, u.target, u.field, u.detail, v.distance FROM vec v "

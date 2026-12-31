@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Performance
 
+- Reuse duplicate file and folder vector lookups and batch similar-length task segments on cache misses.
 - Reduce repeated file checks and full-text ranking work in `search` and `overview(task)`. Existing maps work without recompilation.
 
 ### Added

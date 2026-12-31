@@ -1,5 +1,6 @@
 """Profile the real DeepOntology stdio tools. Usage: python bench/latency.py MAP_DIR > run.jsonl"""
 
+import hashlib
 import json
 import sys
 import time
@@ -10,6 +11,7 @@ clock = time.perf_counter
 
 def serve(db, log):
     # Keep timers in this child process. No query text or timings enter tool responses.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
     start = clock()
     from deepontology import cli, mcp_server
     from deepontology.embed import FastEmbedder, VectorIndex
@@ -40,7 +42,8 @@ def serve(db, log):
         (Map, "__init__", "map"),
         (VectorIndex, "__init__", "attach"),
         (FastEmbedder, "__init__", "model"),
-        (FastEmbedder, "query", "encode"),
+        (FastEmbedder, "passages", "encode"),
+        (FastEmbedder, "query", "inline_encode"),
         (VectorIndex, "search", "vector"),
         (Map, "fts", "fts"),
         (Map, "_source_stale", "fresh"),
@@ -102,8 +105,9 @@ async def run(db, rep):
                     raise RuntimeError("unexpected vector status")
                 stats["other"] = wall - stats["tool"]
                 stats["knn"] = (
-                    stats.get("vector", 0) - stats.get("model", 0) - stats.get("encode", 0)
+                    stats.get("vector", 0) - stats.get("model", 0) - stats.get("inline_encode", 0)
                 )
+                stats["sha256"] = hashlib.sha256(response.content[0].text.encode()).hexdigest()
                 stats.update(db=db.stem, rep=rep, i=i, method=tool, kind=kind, wall=wall)
                 if not i:
                     stats["init"] = init

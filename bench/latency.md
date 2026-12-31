@@ -62,3 +62,31 @@ uv run python bench/latency_summary.py run.jsonl
 ~~~
 
 [Raw samples](results/latency.jsonl) contain one call per line, times in milliseconds and counts ending in _n. Check the tables with `uv run python bench/latency_summary.py bench/results/latency.jsonl`.
+
+<a id="vector-reuse"></a>
+## Vector reuse and batched segment encoding
+
+For [issue #4](https://github.com/LIUyizheSDU/DeepOntology/issues/4), we reran `bdf48cf` first, then the optimized code on the same maps and queries above using the updated driver for both. All 372 paired tool text hashes matched. The [raw comparison](results/vector-reuse.csv) includes wall time, model calls and vector lookups with durations. The table covers new queries on warm servers with vectors enabled, in milliseconds.
+
+| Query | Samples per side | Baseline P50 | Optimized P50 | Reduction and 95% interval |
+|---|---:|---:|---:|---:|
+| Demo short search | 18 | 24.45 | 22.47 | 8.1% [5.0%, 12.9%] |
+| Demo short overview | 18 | 28.21 | 23.04 | 18.3% [15.2%, 21.6%] |
+| Demo long overview | 9 | 158.08 | 144.57 | 8.5% [6.5%, 10.7%] |
+| Synthetic short search | 18 | 94.04 | 78.23 | 16.8% [9.2%, 18.1%] |
+| Synthetic short overview | 18 | 111.26 | 88.68 | 20.3% [16.8%, 23.9%] |
+| Synthetic long overview | 9 | 288.18 | 266.83 | 7.4% [4.2%, 10.4%] |
+
+Synthetic short searches went from four vector lookups to three, short overviews from six to four. Long overviews batched three equal-length parts separately from the whole task, reducing encoder calls from four to two and median encoding time from 122.55 to 114.52. They still made ten vector lookups. Ties can prevent reuse. Single cache misses and uneven lengths can prevent batching. Character counts only approximate token lengths.
+
+Intervals use 5,000 paired bootstrap draws over queries, keeping all three repetitions together and computing one minus the ratio of medians. There are only six or three distinct queries per group. Intervals exclude system load drift. Even on the unchanged non-vector path, synthetic short search medians moved from 41.92 to 45.71. Sequential runs cannot isolate all timing changes. Matching hashes on these samples do not guarantee identical floating-point results or ranks for other models.
+
+Run from the repository root with the maps above. Use the same updated driver on both sides. It imports the server from the src tree next to its bench directory. The encode_n counter measures model calls. The inline_encode timer tracks only single encodings inside vector search and is excluded from knn. Earlier records lack response hashes.
+
+~~~bash
+git worktree add --detach ../do-baseline bdf48cf
+cp bench/latency.py ../do-baseline/bench/latency.py
+uv run python ../do-baseline/bench/latency.py .local/latency > before.jsonl
+uv run python bench/latency.py .local/latency > after.jsonl
+uv run python bench/latency_compare.py before.jsonl after.jsonl > comparison.csv
+~~~

@@ -453,10 +453,21 @@ def _by_meaning(
     vector: VectorIndex, query: str, field_: str, top: int
 ) -> tuple[list[str], list[str]]:
     """Rank files or folders for the whole task, and for its sentences together."""
-    whole = [t for _, t, _, _, _ in vector.search(query, top, (field_,))]
+    rows = vector.search(query, top, (field_,))
+    whole = [row[1] for row in rows]
+    parts = _parts(query)
+    if len(parts) > 1:
+        vector.prefetch(parts)
+    k = top // 2
+    ranked: dict[str, list[str]] = {}
+    # Ties within the prefix or across its boundary may be ordered differently at k.
+    if query in parts and all(a[4] < b[4] for a, b in zip(rows[:k], rows[1:], strict=False)):
+        ranked[query] = whole[:k]
     votes: dict[str, float] = {}
-    for part in _parts(query):
-        for rank, (_, target, _, _, _) in enumerate(vector.search(part, top // 2, (field_,))):
+    for part in parts:
+        if part not in ranked:
+            ranked[part] = [row[1] for row in vector.search(part, k, (field_,))]
+        for rank, target in enumerate(ranked[part]):
             votes[target] = votes.get(target, 0.0) + 1 / (RRF_K + rank)
     return whole, sorted(votes, key=lambda t: (-votes[t], t))[:top]
 

@@ -62,3 +62,31 @@ uv run python bench/latency_summary.py run.jsonl
 ~~~
 
 [原始样本](results/latency.jsonl)每行一次调用，时间单位毫秒，后缀 _n 表示次数。可直接运行 `uv run python bench/latency_summary.py bench/results/latency.jsonl` 核对表格。
+
+<a id="vector-reuse"></a>
+## 重复检索复用与分段批量编码
+
+针对 [Issue #4](https://github.com/LIUyizheSDU/DeepOntology/issues/4)，使用上面的同一批地图和查询，先重跑基线 `bdf48cf`，再测改动版。两次均使用更新后的计时器。每次 372 个调用，逐对比较工具返回文本的 SHA-256，全部相同。[逐次数据](results/vector-reuse.csv)保留两侧的墙钟时间、编码和检索次数及耗时。下表只统计开启向量、首次出现的热查询，单位为毫秒。
+
+| 查询 | 每组样本 | 基线 P50 | 优化 P50 | 降幅及 95% 区间 |
+|---|---:|---:|---:|---:|
+| 示例短 search | 18 | 24.45 | 22.47 | 8.1% [5.0%, 12.9%] |
+| 示例短 overview | 18 | 28.21 | 23.04 | 18.3% [15.2%, 21.6%] |
+| 示例长 overview | 9 | 158.08 | 144.57 | 8.5% [6.5%, 10.7%] |
+| 合成短 search | 18 | 94.04 | 78.23 | 16.8% [9.2%, 18.1%] |
+| 合成短 overview | 18 | 111.26 | 88.68 | 20.3% [16.8%, 23.9%] |
+| 合成长 overview | 9 | 288.18 | 266.83 | 7.4% [4.2%, 10.4%] |
+
+合成短搜索的向量检索从 4 次降到 3 次，短概览从 6 次降到 4 次。长概览将三段等长文本合批，连同完整任务，编码从 4 次降到 2 次，编码耗时中位数从 122.55 降到 114.52。长概览仍检索 10 次。遇到同分时可能无法复用，只有单个未命中或分段长度相差较大时可能无法合批。字符长度只近似反映分词后的长度。
+
+区间按题配对重采样 5,000 次，每次抽样保留同一题全部三轮，以 1 减两组中位数之比计算降幅。每类只有 6 或 3 道题，区间未计入系统负载漂移。无向量路径不受这两项改动影响，但合成短搜索中位数从 41.92 波动到 45.71。两个版本顺序运行，因此不应把耗时的全部变化归因于代码。哈希一致仅覆盖本批样例，不能保证其他模型的浮点结果或排名完全相同。
+
+在仓库根目录复跑，沿用上文创建的地图。两侧必须使用相同的新版计时脚本，它从脚本所在仓库的 src 目录导入服务端，按实际模型调用统计 encode_n。inline_encode 仅计检索函数内部的单条编码，knn 已扣除这部分。旧记录没有响应哈希，不能直接用于配对。
+
+~~~bash
+git worktree add --detach ../do-baseline bdf48cf
+cp bench/latency.py ../do-baseline/bench/latency.py
+uv run python ../do-baseline/bench/latency.py .local/latency > before.jsonl
+uv run python bench/latency.py .local/latency > after.jsonl
+uv run python bench/latency_compare.py before.jsonl after.jsonl > comparison.csv
+~~~

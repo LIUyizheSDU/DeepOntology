@@ -75,6 +75,8 @@ A file earns 1 extra point if its normalized name without the extension has at l
 
 Long tasks often contain several requirements. A single embedding can obscure them all, so we split tasks into sentences. Of the 121 operations questions, 26 were used for development. On the other 95, vector search over file units performed best among individual channels (80% coverage in the top 12). Path matching reached 78% and full-text search 64%.
 
+For each field, identical parts share a lookup but each occurrence still votes. When the only part equals the whole task, the smaller result list can reuse the larger one. A tie within the prefix or at its boundary triggers a separate lookup to preserve ordering. FastEmbed batches uncached parts in 16-character length buckets to limit padding. The full task is encoded separately. See the [MCP comparison](../bench/latency.md#vector-reuse).
+
 ## Optional vector search
 
 Without vector dependencies, the other four channels work as usual. The output says “Semantic search disabled (reason)”.
