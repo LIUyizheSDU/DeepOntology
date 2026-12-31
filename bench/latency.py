@@ -9,9 +9,9 @@ from pathlib import Path
 clock = time.perf_counter
 
 
-def serve(db, log):
+def serve(db, log, source):
     # Keep timers in this child process. No query text or timings enter tool responses.
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    sys.path.insert(0, source)
     start = clock()
     from deepontology import cli, mcp_server
     from deepontology.embed import FastEmbedder, VectorIndex
@@ -20,12 +20,22 @@ def serve(db, log):
 
     stats = {"imports": (clock() - start) * 1000}
 
+    def count_vector_sql(statement):
+        if "FROM vec v " in statement and "embedding MATCH" in statement:
+            stats["vector_sql_n"] = stats.get("vector_sql_n", 0) + 1
+
     def wrap(obj, attr, key, emit=False):
         fn = getattr(obj, attr)
 
         def timed(*args, **kwargs):
+            if attr == "search":
+                args[0].map.db.set_trace_callback(count_vector_sql)
             t = clock()
-            result = fn(*args, **kwargs)
+            try:
+                result = fn(*args, **kwargs)
+            finally:
+                if attr == "search":
+                    args[0].map.db.set_trace_callback(None)
             stats[key] = stats.get(key, 0) + (clock() - t) * 1000
             stats[key + "_n"] = stats.get(key + "_n", 0) + 1
             if attr == "search" and args[0].status != "ready":
@@ -77,7 +87,7 @@ def queries():
         yield "overview", "repeat_long", text
 
 
-async def run(db, rep):
+async def run(db, rep, source, output):
     import tempfile
 
     from mcp import ClientSession, StdioServerParameters
@@ -87,7 +97,7 @@ async def run(db, rep):
         log = Path(tmp) / "timing.jsonl"
         server = StdioServerParameters(
             command=sys.executable,
-            args=[str(Path(__file__).resolve()), "--server", str(db), str(log)],
+            args=[str(Path(__file__).resolve()), "--server", str(db), str(log), str(source)],
         )
         start = clock()
         async with stdio_client(server) as (read, write), ClientSession(read, write) as client:
@@ -115,21 +125,35 @@ async def run(db, rep):
                     json.dumps(
                         {k: round(v, 4) if isinstance(v, float) else v for k, v in stats.items()}
                     ),
+                    file=output,
                     flush=True,
                 )
 
 
-async def main(folder):
+async def main(folder, baseline=None):
+    current = Path(__file__).resolve().parents[1] / "src"
+    if baseline:
+        baseline = Path(baseline).resolve()
+        if not (baseline / "deepontology/embed.py").is_file() or baseline == current:
+            raise ValueError("Expected the baseline checkout's src directory")
+        (folder / "paired").mkdir()
     for rep in range(3):
         for name in ("demo", "medium"):
             for mode in ("on", "off") if rep % 2 else ("off", "on"):
-                await run(folder / f"{name}-{mode}.sqlite", rep)
+                db = folder / f"{name}-{mode}.sqlite"
+                if baseline is None:
+                    await run(db, rep, current, sys.stdout)
+                else:
+                    for label in ("after", "before") if rep % 2 else ("before", "after"):
+                        source = baseline if label == "before" else current
+                        with (folder / "paired" / f"{label}.jsonl").open("a", encoding="utf8") as f:
+                            await run(db, rep, source, f)
 
 
 if __name__ == "__main__":
     if sys.argv[1] == "--server":
-        serve(Path(sys.argv[2]), Path(sys.argv[3]))
+        serve(Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4])
     else:
         import asyncio
 
-        asyncio.run(main(Path(sys.argv[1]).resolve()))
+        asyncio.run(main(Path(sys.argv[1]).resolve(), *sys.argv[2:]))

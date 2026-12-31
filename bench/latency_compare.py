@@ -2,7 +2,10 @@
 
 import csv
 import json
+import random
+import statistics
 import sys
+from collections import defaultdict
 from pathlib import Path
 
 from latency import queries
@@ -29,6 +32,8 @@ def compare(before, after):
     if set(before) != set(expected) or set(after) != set(expected):
         raise ValueError("Incomplete runs")
     fields = ("wall", "encode_n", "encode", "vector_n", "knn")
+    if any("vector_sql_n" in row for row in before.values()):
+        fields += ("vector_sql_n",)
     writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow(
         [
@@ -50,5 +55,38 @@ def compare(before, after):
         )
 
 
+def summarize(path):
+    """Keep repetitions of the same question together in paired bootstrap draws."""
+    groups = defaultdict(lambda: defaultdict(list))
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        for row in csv.DictReader(f):
+            if row["kind"] != "first":
+                group = groups[row["db"], row["method"], row["kind"]]
+                group[row["i"]].append((float(row["before_wall"]), float(row["after_wall"])))
+
+    def medians(blocks):
+        pairs = [pair for block in blocks for pair in block]
+        return statistics.median(a for a, _ in pairs), statistics.median(b for _, b in pairs)
+
+    print("map tool kind before_ms after_ms reduction_pct low95 high95")
+    for key, group in groups.items():
+        blocks = list(group.values())
+        before, after = medians(blocks)
+        rng = random.Random(1)
+        changes = []
+        for _ in range(5000):
+            a, b = medians(rng.choices(blocks, k=len(blocks)))
+            changes.append(100 * (1 - b / a))
+        changes.sort()
+        print(
+            *key,
+            f"{before:.2f} {after:.2f} {100 * (1 - after / before):.1f}",
+            f"{changes[125]:.1f} {changes[4874]:.1f}",
+        )
+
+
 if __name__ == "__main__":
-    compare(load(Path(sys.argv[1])), load(Path(sys.argv[2])))
+    if sys.argv[1] == "--summary":
+        summarize(Path(sys.argv[2]))
+    else:
+        compare(load(Path(sys.argv[1])), load(Path(sys.argv[2])))

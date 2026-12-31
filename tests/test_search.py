@@ -344,3 +344,87 @@ def test_what_another_file_says_on_the_same_subject_comes_along(
     with closing(Map(path)) as m:
         leads = search(m, "补齐手续要在几个工作日内").leads
         assert leads[0] == "r_policy" and "r_meeting" in leads and "r_other" not in leads
+
+
+def test_cached_candidates_are_isolated(map_path: Path, tmp_path: Path) -> None:
+    pytest.importorskip("sqlite_vec")
+    from deepontology.embed import VectorIndex, build_vectors
+
+    fake = FakeEmbedder()
+    build_vectors(map_path, fake, cache=tmp_path / "vectors.sqlite")
+    with closing(Map(map_path)) as m:
+        sql: list[str] = []
+        m.db.set_trace_callback(sql.append)
+        index = VectorIndex(m, fake)
+        q = "采购审批"
+        original = index.search(q, 4, ["file"])
+        assert len(original) == 4
+        original.clear()
+        assert len(index.search(q, 4, ("file",))) == 4
+        assert len(index.search(q, 2, ("file",))) == 2
+        assert index.search(q, 4, ("note",))[0][2] == "note"
+        assert index.search("预算", 4, ("file",))
+        assert index.search(q, 4, ("missing",)) == []
+        assert index.search(q, 4, ("missing",)) == []
+        assert VectorIndex(m, fake).search(q, 4, ("file",))
+        assert sum("FROM vec v " in s for s in sql) == 6
+
+
+def test_vector_cache_lru(map_path: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    pytest.importorskip("sqlite_vec")
+    from deepontology import embed
+
+    monkeypatch.setattr(embed, "RESULT_CACHE", 2, raising=False)
+    fake = FakeEmbedder()
+    embed.build_vectors(map_path, fake, cache=tmp_path / "vectors.sqlite")
+    with closing(Map(map_path)) as m:
+        sql: list[str] = []
+        m.db.set_trace_callback(sql.append)
+        index = embed.VectorIndex(m, fake)
+        for q in ("采购审批", "预算管理", "采购审批", "会议纪要", "预算管理"):
+            assert index.search(q)
+        assert sum("FROM vec v " in s for s in sql) == 4
+        for _ in range(2):
+            assert index.search("大结果集", 100)
+        assert sum("FROM vec v " in s for s in sql) == 6
+
+
+def test_vector_refresh_on_external_commit(map_path: Path, tmp_path: Path) -> None:
+    import sqlite3
+
+    pytest.importorskip("sqlite_vec")
+    from deepontology.embed import VectorIndex, build_vectors
+
+    fake = FakeEmbedder()
+    build_vectors(map_path, fake, cache=tmp_path / "vectors.sqlite")
+    with closing(Map(map_path)) as m:
+        index = VectorIndex(m, fake)
+        assert index.search("采购", 1, ("file",))[0][1] != "updated"
+        with closing(sqlite3.connect(map_path)) as writer:
+            writer.execute("UPDATE vec_units SET target='updated' WHERE field='file'")
+            writer.commit()
+        assert index.search("采购", 1, ("file",))[0][1] == "updated"
+    with closing(Map(map_path)) as reopened:
+        assert VectorIndex(reopened, fake).search("采购", 1, ("file",))[0][1] == "updated"
+
+
+def test_cached_vectors_do_not_hide_edits(map_path: Path, workspace: Path, tmp_path: Path) -> None:
+    pytest.importorskip("sqlite_vec")
+    from deepontology.embed import VectorIndex, build_vectors
+    from deepontology.views import read_view
+
+    fake = FakeEmbedder()
+    build_vectors(map_path, fake, cache=tmp_path / "vectors.sqlite")
+    with closing(Map(map_path)) as m:
+        index = VectorIndex(m, fake)
+        q = "采购申请 已批准 金额"
+        sql: list[str] = []
+        m.db.set_trace_callback(sql.append)
+        run_search(m, q, vector=index)
+        assert any("FROM vec v " in s for s in sql)
+        (workspace / m.segments["s_minutes"].source).write_text("new", encoding="utf8")
+        sql.clear()
+        run_search(m, q, vector=index)
+        assert not any("FROM vec v " in s for s in sql)
+        assert any("FROM sources WHERE path" in s for s in sql)
+        assert "文件在建图后已修改" in read_view(m, "s_minutes")

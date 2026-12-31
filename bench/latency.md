@@ -90,3 +90,34 @@ uv run python ../do-baseline/bench/latency.py .local/latency > before.jsonl
 uv run python bench/latency.py .local/latency > after.jsonl
 uv run python bench/latency_compare.py before.jsonl after.jsonl > comparison.csv
 ~~~
+
+<a id="vector-cache"></a>
+## Vector candidate cache
+
+For [issue #5](https://github.com/LIUyizheSDU/DeepOntology/issues/5), compare `10d1efe` with the cache using the same updated driver, map pairs and query sequence above. Each configuration used three fresh processes per version, alternating which version ran first by round. All 372 pairs of MCP tool text hashes matched. The [paired records](results/vector-cache.csv) include vector-on and vector-off controls. The table shows warm calls with vectors enabled, in milliseconds.
+
+| Workload | Samples per side | Baseline P50 | Cached P50 | Reduction and 95% interval |
+|---|---:|---:|---:|---:|
+| Demo repeated short search | 18 | 25.26 | 18.60 | 26.4% [20.0%, 32.3%] |
+| Demo repeated short overview | 18 | 26.21 | 17.89 | 31.7% [29.1%, 37.3%] |
+| Demo repeated long overview | 9 | 45.76 | 28.59 | 37.5% [29.1%, 37.7%] |
+| Synthetic repeated short search | 18 | 109.69 | 75.61 | 31.1% [27.4%, 32.6%] |
+| Synthetic repeated short overview | 18 | 122.11 | 78.47 | 35.7% [33.3%, 40.6%] |
+| Synthetic repeated long overview | 9 | 208.19 | 103.34 | 50.4% [47.2%, 53.9%] |
+| Synthetic new short search | 18 | 116.79 | 122.83 | −5.2% [−11.4%, 0.6%] |
+| Synthetic new short overview | 18 | 131.83 | 133.70 | −1.4% [−3.6%, 4.8%] |
+| Synthetic new long overview | 9 | 394.92 | 391.36 | 0.9% [−1.4%, 4.9%] |
+
+**Work avoided.** Across both maps, 90 immediate repeats with vectors enabled went from 432 nearest-neighbor SQL executions to zero. Repeated synthetic long overviews still called VectorIndex.search ten times. Median cumulative time excluding loading and encoding fell from 101.56 to 0.47. SQLite revision checks, full-text lookup and evidence handling still run. New questions executed the same number of nearest-neighbor queries and showed no consistent speedup.
+
+**Scope.** Each repeat immediately follows its original request. Rewording, eviction, separate processes and database changes can cause misses. This workload cannot predict live agent hit rates or token savings. Intervals use 5,000 paired bootstrap draws over questions with all three repetitions kept together. Samples are small and timing varies. Even the unchanged vector-off synthetic long repeat was 19.3% faster. SQL tracing adds overhead, so compare only within this experiment.
+
+**Reproduction.** Use a fresh map directory. The driver creates a paired subdirectory and refuses to overwrite it. The vector_n counter tracks calls to the index, while vector_sql_n counts actual sqlite-vec nearest-neighbor statements. The CSV records one verified matching response hash per pair.
+
+~~~bash
+git worktree add --detach ../do-cache-base 10d1efe
+uv run python bench/latency_maps.py .local/cache-test
+uv run python bench/latency.py .local/cache-test ../do-cache-base/src
+uv run python bench/latency_compare.py .local/cache-test/paired/before.jsonl .local/cache-test/paired/after.jsonl > cache.csv
+uv run python bench/latency_compare.py --summary cache.csv
+~~~

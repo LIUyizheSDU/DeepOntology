@@ -79,6 +79,10 @@ For each field, identical parts share a lookup but each occurrence still votes. 
 
 ## Optional vector search
 
+Each open vector index has its own in-memory LRU cache for the last 128 candidate lists with K from 1 to 64. The key includes the exact query embedding, requested fields, K and SQLite data version. A commit by another connection changes the version. Reopening the map creates a fresh index. Restart the service after replacing the map or changing the embedding model.
+
+Hits skip the nearest-neighbor SQL. They return a new list and still run lexical retrieval, ranking, session handling and source checks. Empty results can be reused too. The cache does not persist across CLI processes. The size limit counts entries, so memory use varies with path and metadata lengths. See the [paired MCP measurements](../bench/latency.md#vector-cache).
+
 Without vector dependencies, the other four channels work as usual. The output says “Semantic search disabled (reason)”.
 
 ```bash

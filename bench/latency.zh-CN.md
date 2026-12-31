@@ -90,3 +90,34 @@ uv run python ../do-baseline/bench/latency.py .local/latency > before.jsonl
 uv run python bench/latency.py .local/latency > after.jsonl
 uv run python bench/latency_compare.py before.jsonl after.jsonl > comparison.csv
 ~~~
+
+<a id="vector-cache"></a>
+## 向量候选结果缓存
+
+[Issue #5](https://github.com/LIUyizheSDU/DeepOntology/issues/5) 的基线是 `10d1efe`。两侧使用同一份新版驱动、相同的两对地图和上文的任务顺序，每个配置启动三个独立进程，每轮调换两个版本的先后顺序。每侧 372 次真实 MCP 调用，逐对工具文本 SHA-256 全部相同。[原始配对记录](results/vector-cache.csv)含开关向量的结果。打开向量的热查询如下，单位为毫秒。
+
+| 工作区与请求 | 每侧样本 | 基线 P50 | 缓存版 P50 | 耗时降幅及 95% 区间 |
+|---|---:|---:|---:|---:|
+| 示例重复短 search | 18 | 25.26 | 18.60 | 26.4% [20.0%, 32.3%] |
+| 示例重复短 overview | 18 | 26.21 | 17.89 | 31.7% [29.1%, 37.3%] |
+| 示例重复长 overview | 9 | 45.76 | 28.59 | 37.5% [29.1%, 37.7%] |
+| 合成重复短 search | 18 | 109.69 | 75.61 | 31.1% [27.4%, 32.6%] |
+| 合成重复短 overview | 18 | 122.11 | 78.47 | 35.7% [33.3%, 40.6%] |
+| 合成重复长 overview | 9 | 208.19 | 103.34 | 50.4% [47.2%, 53.9%] |
+| 合成新短 search | 18 | 116.79 | 122.83 | −5.2% [−11.4%, 0.6%] |
+| 合成新短 overview | 18 | 131.83 | 133.70 | −1.4% [−3.6%, 4.8%] |
+| 合成新长 overview | 9 | 394.92 | 391.36 | 0.9% [−1.4%, 4.9%] |
+
+**缓存省掉了什么？** 两个库中开启向量的 90 次立即重复请求，最近邻 SQL 合计从 432 次降为 0 次。合成库重复长概览仍调用 10 次 VectorIndex.search，内部除编码和加载外的累计时间中位数从 101.56 降到 0.47。命中仍执行 SQLite 数据版本检查、全文检索和证据处理。首次出现的问题执行相同数量的最近邻 SQL，没有测出稳定提速。
+
+**适用范围。** 这里重复的是上一条原始请求。不同措辞、缓存被淘汰、不同服务进程和数据库更新都可能导致未命中。该测试不能估算真实 Agent 命中率或 Token 收益。区间按题配对重采样 5,000 次，保留每题三轮。样本少且存在系统波动，例如未更改的无向量合成库重复长概览也快了 19.3%。SQL 跟踪有额外开销，仅用于本轮两侧对比，不与前表跨轮比较。
+
+**复跑。** 在新生成的地图目录上运行，驱动会创建 paired 子目录，若已存在则拒绝覆盖。vector_n 为检索入口调用数，vector_sql_n 仅统计实际执行的 sqlite-vec 最近邻语句。CSV 中的 sha256 为两侧核对一致的响应文本摘要。
+
+~~~bash
+git worktree add --detach ../do-cache-base 10d1efe
+uv run python bench/latency_maps.py .local/cache-test
+uv run python bench/latency.py .local/cache-test ../do-cache-base/src
+uv run python bench/latency_compare.py .local/cache-test/paired/before.jsonl .local/cache-test/paired/after.jsonl > cache.csv
+uv run python bench/latency_compare.py --summary cache.csv
+~~~
