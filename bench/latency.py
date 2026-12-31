@@ -13,29 +13,32 @@ def serve(db, log, source):
     # Keep timers in this child process. No query text or timings enter tool responses.
     sys.path.insert(0, source)
     start = clock()
-    from deepontology import cli, mcp_server
+    from deepontology import cli, mcp_server, views
     from deepontology.embed import FastEmbedder, VectorIndex
     from deepontology.store import Map
     from deepontology.text import Tokenizer
 
     stats = {"imports": (clock() - start) * 1000}
 
-    def count_vector_sql(statement):
+    def count_sql(statement):
         if "FROM vec v " in statement and "embedding MATCH" in statement:
             stats["vector_sql_n"] = stats.get("vector_sql_n", 0) + 1
+        if "ORDER BY bm25(fts," in statement:
+            stats["fts_sql_n"] = stats.get("fts_sql_n", 0) + 1
 
     def wrap(obj, attr, key, emit=False):
         fn = getattr(obj, attr)
 
         def timed(*args, **kwargs):
-            if attr == "search":
-                args[0].map.db.set_trace_callback(count_vector_sql)
+            if attr in ("search", "fts"):
+                db = args[0].map.db if attr == "search" else args[0].db
+                db.set_trace_callback(count_sql)
             t = clock()
             try:
                 result = fn(*args, **kwargs)
             finally:
-                if attr == "search":
-                    args[0].map.db.set_trace_callback(None)
+                if attr in ("search", "fts"):
+                    db.set_trace_callback(None)
             stats[key] = stats.get(key, 0) + (clock() - t) * 1000
             stats[key + "_n"] = stats.get(key + "_n", 0) + 1
             if attr == "search" and args[0].status != "ready":
@@ -58,6 +61,8 @@ def serve(db, log, source):
         (Map, "fts", "fts"),
         (Map, "_source_stale", "fresh"),
         (Tokenizer, "query_terms", "terms"),
+        (views, "render_search", "render"),
+        (views, "find_material", "material"),
     ]:
         wrap(obj, attr, key)
     wrap(mcp_server, "run_search", "tool", True)
@@ -114,6 +119,8 @@ async def run(db, rep, source, output):
                 if bool(stats.get("vector_n")) != db.stem.endswith("-on"):
                     raise RuntimeError("unexpected vector status")
                 stats["other"] = wall - stats["tool"]
+                if tool == "overview":
+                    stats["render"] = stats["tool"] - stats["material"]
                 stats["knn"] = (
                     stats.get("vector", 0) - stats.get("model", 0) - stats.get("inline_encode", 0)
                 )

@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ### Performance
 
+- Reuse ranked full-text candidates and normalized paths. Score indexed passages without checking every candidate file, and reuse the query terms when building responses.
 - Keep the 128 most recently used small vector result sets per index. Repeated lookups still check source files and rebuild the tool response.
 - Reuse duplicate file and folder vector lookups and batch similar-length task segments on cache misses.
 - Reduce repeated file checks and full-text ranking work in `search` and `overview(task)`. Existing maps work without recompilation.

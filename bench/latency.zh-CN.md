@@ -121,3 +121,44 @@ uv run python bench/latency.py .local/cache-test ../do-cache-base/src
 uv run python bench/latency_compare.py .local/cache-test/paired/before.jsonl .local/cache-test/paired/after.jsonl > cache.csv
 uv run python bench/latency_compare.py --summary cache.csv
 ~~~
+
+<a id="lexical-cache"></a>
+## 向量命中后，时间花在哪里？
+
+[Issue #6](https://github.com/LIUyizheSDU/DeepOntology/issues/6) 对照 `1d48084`。本轮两侧均使用带全文 SQL 跟踪的新驱动，继续按轮交换执行顺序。相同地图、进程数、任务与上轮一致。每侧 372 次 MCP 调用，响应文本哈希逐对相同，实际向量 SQL 次数也逐对相同。[配对原始数据](results/lexical-cache.csv)包括开关向量的结果。下表使用 1,500 份合成文件，开启向量，单位为毫秒。
+
+| 请求 | 每侧样本 | 基线 P50 | 优化 P50 | 降幅及 95% 区间 |
+|---|---:|---:|---:|---:|
+| 重复短 search | 18 | 91.90 | 12.72 | 86.2% [85.2%, 87.2%] |
+| 重复短 overview | 18 | 94.02 | 15.67 | 83.3% [82.6%, 84.4%] |
+| 重复长 overview | 9 | 119.90 | 23.30 | 80.6% [75.7%, 81.1%] |
+| 新短 search | 18 | 135.58 | 109.55 | 19.2% [11.6%, 28.0%] |
+| 新短 overview | 18 | 152.20 | 117.51 | 22.8% [16.0%, 24.4%] |
+| 新长 overview | 9 | 401.43 | 362.59 | 9.7% [−3.0%, 15.8%] |
+
+### 重复长概览的分项中位数
+
+| 环节 | 基线 | 优化后 | 说明 |
+|---|---:|---:|---|
+| 全文检索 | 51.57 | 0.33 | 每次 BM25 排序从 5 次降为 0 次 |
+| 文件检查 | 28.06 | 1.32 | 实际检查从 95 个降到 4 个。候选打分只读取索引，原文及变更提示仍走文件检查 |
+| 查询分词 | 4.02 | 0.92 | 从 4 次降为 1 次，节点、文件、文件夹和输出复用同一组词 |
+| 概览组装 | 2.40 | 3.26 | 部分文件检查由候选评分延后到展示阶段，组装耗时包含这些检查 |
+
+全文检索计时覆盖 Map.fts，文件检查计时覆盖 Map._source_stale。search 直接计时 render_search，overview 用工具函数时间减 find_material，含组装和少量调度开销。分项可能嵌套，不能相加。重复短 search 的组装从 0.86 降到 0.77。保留按会话生成的回复，避免重放旧证据和提示。后续值得检查名称子串扫描与规则打分的成本。
+
+两个工作区开启向量的 90 次立即重复调用，BM25 排序共从 414 次降到 0 次，实际文件检查从 3,762 次降到 234 次。这不包括其他 SQL，例如缺词查询和数据库版本检查。路径规范化按地图复用。全文候选仅在相同类型、查询、限制和数据库版本下命中。详见[检索说明](../docs/zh-CN/search.md)。
+
+95% 区间按题配对重采样 5,000 次，每题保留三轮。每类问题仅 3 或 6 条，立即重复不能代表实际命中率。新长任务区间跨零，尚无法确认稳定收益。分项计时和 SQL 跟踪有额外开销，因此仅比较本轮两组。没有测试 Agent 端到端耗时或费用。
+
+### 复跑
+
+使用全新目录，先按上文安装依赖、下载模型。CSV 的 fts_sql_n 只统计带 BM25 排序的查询，fresh_n 为实际文件检查次数，terms_n 为分词调用次数，render 为组装阶段耗时。
+
+~~~bash
+git worktree add --detach ../do-lexical-base 1d48084
+uv run python bench/latency_maps.py .local/lexical-test
+uv run python bench/latency.py .local/lexical-test ../do-lexical-base/src
+uv run python bench/latency_compare.py .local/lexical-test/paired/before.jsonl .local/lexical-test/paired/after.jsonl > lexical.csv
+uv run python bench/latency_compare.py --summary lexical.csv
+~~~

@@ -309,13 +309,12 @@ def _data_line(d: DataRef) -> str:
 # ---------------------------------------------------------------- search view
 
 
-def _facts(m: Map, n: Node, query: str, matched: list[str]) -> list[Note]:
+def _facts(m: Map, n: Node, terms: list[str], matched: list[str]) -> list[Note]:
     """Rank the statements of a node that bear on a query, best first.
 
     The node's own name is left out: every statement is about that already.
     """
     own = normalize(n.name)
-    terms = m.tokenizer.query_terms(query)
     asked = {normalize(t): m.rarity(t) for t in terms}
     asked = {t: rare for t, rare in asked.items() if t not in own} or asked
     total = sum(asked.values()) or 1.0
@@ -402,7 +401,7 @@ def render_search(
             return  # Both sides were given with one of the statements.
         line = _note_line(m, note, w(NOTE_LABELS[note.type]), named=named, told=told)
         if tail:
-            line += _row(m, note, result.query)
+            line += _row(m, note, result.terms)
         if out.add(indent + line + tail):
             shown.append(note.id)
 
@@ -425,7 +424,7 @@ def render_search(
     for hit in result.hits:
         if hit.kind == "node":
             n = m.nodes[hit.target]
-            facts = _facts(m, n, result.query, hit.notes)
+            facts = _facts(m, n, result.terms, hit.notes)
             if not facts and not n.data and hit.tier > 0:
                 continue  # A name and a summary would not answer anything.
             # What is known already must not take the place of what is not.
@@ -485,7 +484,7 @@ def run_search(
     with m.check_sources():
         result = search(m, query, limit, vector=vector, caps=SEARCH_CAPS)
         nodes = [h.target for h in result.hits if h.kind == "node"][:3]
-        files = search_files(m, query, SEARCH_FILES, vector=vector, nodes=nodes)
+        files = search_files(m, query, SEARCH_FILES, vector=vector, nodes=nodes, terms=result.terms)
         files = [f for f in files if f.score >= FILE_CUTOFF * files[0].score]
         return render_search(m, result, files, session)
 
@@ -643,8 +642,8 @@ def find_material(m: Map, task: str, vector: VectorIndex | None = None) -> Mater
     found = search(m, task, limit=20, vector=vector)
     ids = [h.target for h in found.hits if h.kind == "node"][:5]
     # More files than are shown: several weak matches in one folder point to that folder.
-    files = search_files(m, task, FOLDER_FILES, vector=vector, nodes=ids)
-    folders = search_folders(m, task, files, TASK_FOLDERS, vector=vector)
+    files = search_files(m, task, FOLDER_FILES, vector=vector, nodes=ids, terms=found.terms)
+    folders = search_folders(m, task, files, TASK_FOLDERS, vector=vector, terms=found.terms)
     folders = [f for f in folders if f.score >= FOLDER_CUTOFF * folders[0].score]
     return Material(ids, files[:TASK_FILES], folders)
 
@@ -1060,12 +1059,12 @@ def _note_line(
     return "- " + w("｜").join(parts)
 
 
-def _row(m: Map, note: Note, query: str) -> str:
+def _row(m: Map, note: Note, terms: list[str]) -> str:
     """Quote the source line of a statement if words of the question stand only there."""
     said = normalize(f"{note.text} {note.condition}")
     line = passage(m, note)
     found = normalize(line)
-    asked = (normalize(t) for t in m.tokenizer.query_terms(query))
+    asked = (normalize(t) for t in terms)
     if not any(len(t) > 1 and t in found and t not in said for t in asked):
         return ""
     return w("｜原文：{0}", clip(" ".join(line.split()), 120))

@@ -20,7 +20,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from functools import cached_property
+from functools import cached_property, lru_cache
 from itertools import count
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -410,6 +410,21 @@ class SegmentText:
 
 
 _serials = count()
+FTS_CACHE = 64
+FTSHit = tuple[str, str, str, str]
+
+
+def _field_bounds(db: sqlite3.Connection, _revision: int) -> dict[str, tuple[int, int]]:
+    # units() writes each kind together. Keep the field filter for overlapping ranges.
+    sql = "SELECT field, min(rowid), max(rowid) FROM fts GROUP BY field"
+    return {field: (lo, hi) for field, lo, hi in db.execute(sql)}
+
+
+def _ranked_rows(
+    db: sqlite3.Connection, sql: str, params: tuple[str | int, ...], _revision: int
+) -> tuple[FTSHit, ...]:
+    """Cache immutable index rows only. Live file state and rendered text stay outside."""
+    return tuple(db.execute(sql, params))
 
 
 class Map:
@@ -438,6 +453,8 @@ class Map:
         self._checked: dict[tuple[str, int], bool] = {}
         self._checks: ContextVar[dict[str, bool] | None] = ContextVar("checks", default=None)
         self._rarity: dict[str, float] = {}
+        self._bounds = lru_cache(maxsize=1)(_field_bounds)
+        self._ranked = lru_cache(maxsize=FTS_CACHE)(_ranked_rows)
         self._index()
 
     def _index(self) -> None:
@@ -613,6 +630,11 @@ class Map:
             return True
         return self._checked.get(key, False)
 
+    def indexed_text(self, seg_id: str) -> str:
+        """Read the indexed snapshot for scoring without touching the source file."""
+        row = self.db.execute("SELECT text FROM segments WHERE id = ?", (seg_id,)).fetchone()
+        return str(row[0])
+
     def segment_text(self, seg_id: str) -> SegmentText:
         """Return cached segment text and whether its file has changed."""
         seg = self.segments[seg_id]
@@ -655,20 +677,23 @@ class Map:
             return False
 
     @cached_property
-    def _field_bounds(self) -> dict[str, tuple[int, int]]:
-        # units() writes each kind together. Keep the field filter even on maps
-        # where the ranges overlap, and keep BM25 statistics global.
-        sql = "SELECT field, min(rowid), max(rowid) FROM fts GROUP BY field"
-        return {field: (lo, hi) for field, lo, hi in self.db.execute(sql)}
+    def path_keys(self) -> dict[str, tuple[str, str, str]]:
+        """Normalized full path, filename and stem for this map's file ranking."""
+        keys = {}
+        for path in self.sources:
+            name = path.rsplit("/", 1)[-1]
+            keys[path] = normalize(path), normalize(name), normalize(name.rsplit(".", 1)[0])
+        return keys
 
     def fts(
         self, expression: str, limit: int = 60, fields: Sequence[str] = KNOWLEDGE
-    ) -> list[tuple[str, str, str, str]]:
+    ) -> list[FTSHit]:
         """Run an FTS5 query and return (unit, target, field, detail), best first."""
         weights = ", ".join(str(w) for w in BM25_WEIGHTS)
         marks = ",".join("?" * len(fields))
         try:
-            bounds = self._field_bounds.get(fields[0]) if len(fields) == 1 else None
+            revision = self.db.execute("PRAGMA data_version").fetchone()[0]
+            bounds = self._bounds(self.db, revision).get(fields[0]) if len(fields) == 1 else None
             if len(fields) == 1 and bounds is None:
                 return []
             span = "AND rowid BETWEEN ? AND ? " if bounds else ""
@@ -676,6 +701,10 @@ class Map:
                 "SELECT unit, target, field, detail FROM fts WHERE fts MATCH ? "
                 f"{span}AND field IN ({marks}) ORDER BY bm25(fts, {weights}), unit LIMIT ?"
             )
-            return list(self.db.execute(sql, (expression, *(bounds or ()), *fields, limit)))
+            params = (expression, *(bounds or ()), *fields, limit)
+            # The largest normal channel asks for 360 segments.
+            if not 0 < limit <= 360 or len(expression) > 4096:
+                return list(self.db.execute(sql, params))
+            return list(self._ranked(self.db, sql, params, revision))
         except sqlite3.OperationalError:
             return []

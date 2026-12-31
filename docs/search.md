@@ -77,6 +77,12 @@ Long tasks often contain several requirements. A single embedding can obscure th
 
 For each field, identical parts share a lookup but each occurrence still votes. When the only part equals the whole task, the smaller result list can reuse the larger one. A tie within the prefix or at its boundary triggers a separate lookup to preserve ordering. FastEmbed batches uncached parts in 16-character length buckets to limit padding. The full task is encoded separately. See the [MCP comparison](../bench/latency.md#vector-reuse).
 
+## Repeated full-text queries
+
+An open map keeps up to 64 ranked full-text lists in an LRU cache. A hit requires the same query expression, fields, row bounds, result limit and SQLite data version. Limits outside 1–360 and expressions longer than 4,096 characters bypass the cache. Commits from another connection invalidate both the cached rankings and the field ranges. This does not reload the graph. Reopen the map after replacing it.
+
+File ranking reuses normalized paths, names and stems. Scoring reads only the indexed text when it does not use freshness. Source reads and existing change warnings still check the live file. Each request reuses its own query terms and renders a fresh response, including session-specific details. See the [paired measurements](../bench/latency.md#lexical-cache).
+
 ## Optional vector search
 
 Each open vector index has its own in-memory LRU cache for the last 128 candidate lists with K from 1 to 64. The key includes the exact query embedding, requested fields, K and SQLite data version. A commit by another connection changes the version. Reopening the map creates a fresh index. Restart the service after replacing the map or changing the embedding model.

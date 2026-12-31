@@ -121,3 +121,44 @@ uv run python bench/latency.py .local/cache-test ../do-cache-base/src
 uv run python bench/latency_compare.py .local/cache-test/paired/before.jsonl .local/cache-test/paired/after.jsonl > cache.csv
 uv run python bench/latency_compare.py --summary cache.csv
 ~~~
+
+<a id="lexical-cache"></a>
+## Where does time go after a vector cache hit?
+
+For [issue #6](https://github.com/LIUyizheSDU/DeepOntology/issues/6), compare against `1d48084`. Both versions use the new driver with full-text SQL tracing. We alternated execution order by round with the same maps, processes per configuration and tasks as the previous experiment. All 372 pairs of MCP responses matched by text hash and had identical vector SQL counts. The [paired records](results/lexical-cache.csv) include vector-on and vector-off results. The table shows the 1,500-file synthetic map with vectors on, in milliseconds.
+
+| Request | Samples per side | Baseline P50 | Optimized P50 | Reduction and 95% interval |
+|---|---:|---:|---:|---:|
+| Repeated short search | 18 | 91.90 | 12.72 | 86.2% [85.2%, 87.2%] |
+| Repeated short overview | 18 | 94.02 | 15.67 | 83.3% [82.6%, 84.4%] |
+| Repeated long overview | 9 | 119.90 | 23.30 | 80.6% [75.7%, 81.1%] |
+| New short search | 18 | 135.58 | 109.55 | 19.2% [11.6%, 28.0%] |
+| New short overview | 18 | 152.20 | 117.51 | 22.8% [16.0%, 24.4%] |
+| New long overview | 9 | 401.43 | 362.59 | 9.7% [−3.0%, 15.8%] |
+
+### Median times for repeated long overviews
+
+| Stage | Baseline | Optimized | Interpretation |
+|---|---:|---:|---|
+| Full-text retrieval | 51.57 | 0.33 | BM25 sorts fell from five to zero per call |
+| File checks | 28.06 | 1.32 | Checks fell from 95 to four. Scoring uses the index snapshot, while source reads and change warnings still check files |
+| Query tokenization | 4.02 | 0.92 | Four calls became one. Nodes, files, folders and rendering reuse the terms |
+| Overview assembly | 2.40 | 3.26 | Some file checks now run during assembly instead of candidate scoring |
+
+Full-text retrieval times Map.fts and file checks time Map._source_stale. We time render_search directly. Overview assembly is tool time minus find_material, including some dispatch overhead. Stages overlap and should not be summed. Repeated short search rendering fell from 0.86 to 0.77. Building the response per session avoids replaying stale evidence and hints. Name substring scans and rule scoring merit further profiling.
+
+Across 90 immediate repeats on both vector-enabled maps, BM25 sorts fell from 414 to zero and file checks from 3,762 to 234. Other SQL, such as word existence and database version checks, still runs. Each map reuses normalized paths. Cached full-text hits require matching fields, expression, limits and database revision. See [search details](../docs/search.md).
+
+Intervals use 5,000 paired bootstrap draws over questions, preserving all three repetitions. Each group contains only three or six questions. Immediate repeats do not estimate live hit rates. The interval for new long tasks crosses zero. Compare only within this experiment because tracing and timers add overhead. We did not measure end-to-end agent latency or costs.
+
+### Reproduce
+
+Use a fresh directory after installing dependencies and downloading the model as above. The CSV records BM25 queries in fts_sql_n, actual file checks in fresh_n, tokenization calls in terms_n and assembly time in render.
+
+~~~bash
+git worktree add --detach ../do-lexical-base 1d48084
+uv run python bench/latency_maps.py .local/lexical-test
+uv run python bench/latency.py .local/lexical-test ../do-lexical-base/src
+uv run python bench/latency_compare.py .local/lexical-test/paired/before.jsonl .local/lexical-test/paired/after.jsonl > lexical.csv
+uv run python bench/latency_compare.py --summary lexical.csv
+~~~

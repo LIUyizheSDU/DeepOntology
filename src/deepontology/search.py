@@ -191,7 +191,7 @@ def _coverage(m: Map, terms: list[str], hit: Hit) -> float:
         text = f"{m.nodes[e.source].name} {e.name} {m.nodes[e.target].name} {e.summary}"
     else:
         seg = m.segments[hit.target]
-        text = " ".join([seg.source, *seg.heading_path, m.segment_text(seg.id).text])
+        text = " ".join([seg.source, *seg.heading_path, m.indexed_text(seg.id)])
     flat = normalize(text)
     weights = {t: m.rarity(t) for t in terms}
     total = sum(weights.values())
@@ -210,9 +210,14 @@ def origin(m: Map, note: Note) -> str:
     return " ".join(dict.fromkeys(parts))
 
 
-def passage(m: Map, note: Note) -> str:
+def passage(m: Map, note: Note, *, scoring: bool = False) -> str:
     """Return the lines a statement was taken from, as far as they say more than it quotes."""
-    lines = (source_line(m.segment_text(r.segment).text, r.quote) for r in note.evidence[:2])
+    lines = (
+        source_line(
+            m.indexed_text(r.segment) if scoring else m.segment_text(r.segment).text, r.quote
+        )
+        for r in note.evidence[:2]
+    )
     return " ".join(x for x in lines if x)
 
 
@@ -227,10 +232,17 @@ def replaced(m: Map, note: Note) -> bool:
 
 
 def rank_notes(
-    m: Map, query: str, vector: VectorIndex | None = None, count: int = LEADS
+    m: Map,
+    query: str,
+    vector: VectorIndex | None = None,
+    count: int = LEADS,
+    *,
+    terms: list[str] | None = None,
 ) -> list[str]:
     """Rank the statements of the whole map for a question; return none that is off the point."""
-    asked = {normalize(t): m.rarity(t) for t in m.tokenizer.query_terms(query)}
+    if terms is None:
+        terms = m.tokenizer.query_terms(query)
+    asked = {normalize(t): m.rarity(t) for t in terms}
     total = sum(asked.values())
     if not total:
         return []
@@ -246,9 +258,8 @@ def rank_notes(
             continue
         owner, note = m.notes[unit]
         name = m.nodes[owner].name if owner in m.nodes else m.edges[owner].name
-        text = normalize(
-            f"{note.text} {note.condition} {origin(m, note)} {name} {passage(m, note)}"
-        )
+        line = passage(m, note, scoring=True)
+        text = normalize(f"{note.text} {note.condition} {origin(m, note)} {name} {line}")
         share = sum(rare for t, rare in asked.items() if t in text) / total
         weight = m.note_weight(note)
         if share < (LEAD_MIN_OUTSIDE if weight < OUTSIDE_WEIGHT else LEAD_MIN):
@@ -382,7 +393,7 @@ def search(
 
     ranked = sorted(c.hits.values(), key=lambda h: (h.tier, -h.score, h.target))
     best = max((h.score for h in ranked), default=0.0)
-    leads = rank_notes(m, query, vector)
+    leads = rank_notes(m, query, vector, terms=terms)
     # The leading statements say what these passages say. A passage is not left out just
     # because its node is shown: the node may not show what the passage is about.
     quoted = {r.segment for i in leads for r in m.notes[i][1].evidence}
@@ -474,19 +485,18 @@ def _by_meaning(
 
 def _name_ranks(m: Map, terms: list[str]) -> list[str]:
     """Rank files by the query words in their path; words in many paths count little."""
-    paths = {p: normalize(p) for p in m.sources}
-    names = {p: normalize(p.rsplit("/", 1)[-1]) for p in m.sources}
+    paths = m.path_keys
     scores: dict[str, float] = {}
     for term in terms:
         key = normalize(term)
         if len(key) < 2:
             continue
-        found = [p for p, text in paths.items() if key in text]
+        found = [p for p, (text, _, _) in paths.items() if key in text]
         if not found:
             continue
         weight = math.log(1 + len(paths) / len(found)) * min(len(key), 6)
         for p in found:
-            scores[p] = scores.get(p, 0.0) + weight * (1.0 if key in names[p] else 0.4)
+            scores[p] = scores.get(p, 0.0) + weight * (1.0 if key in paths[p][1] else 0.4)
     return sorted(scores, key=lambda p: (-scores[p], p))
 
 
@@ -497,9 +507,11 @@ def search_files(
     *,
     vector: VectorIndex | None = None,
     nodes: list[str] | None = None,
+    terms: list[str] | None = None,
 ) -> list[FileHit]:
     """Rank the files a task probably needs; members of a series form one entry."""
-    terms = m.tokenizer.query_terms(query)
+    if terms is None:
+        terms = m.tokenizer.query_terms(query)
     channels: dict[str, list[str]] = {"name": _name_ranks(m, terms)}
     if terms:
         words = fts_query(terms)
@@ -516,8 +528,7 @@ def search_files(
         for rank, path in enumerate(list(dict.fromkeys(paths))[:FILE_TOP]):
             scores[path] = scores.get(path, 0.0) + FILE_WEIGHTS[channel] / (RRF_K + rank)
     flat = normalize(query)
-    for path in m.sources:
-        name = normalize(path.rsplit("/", 1)[-1].rsplit(".", 1)[0])
+    for path, (_, _, name) in m.path_keys.items():
         if len(name) >= 4 and name in flat:  # The task names the file.
             scores[path] = scores.get(path, 0.0) + 1.0
 
@@ -565,6 +576,7 @@ def search_folders(
     limit: int = 4,
     *,
     vector: VectorIndex | None = None,
+    terms: list[str] | None = None,
 ) -> list[FolderHit]:
     """Rank folders by name, by what they hold, and by the files that matched.
 
@@ -572,7 +584,8 @@ def search_folders(
     often says nothing about its purpose. So the neighbours of good hits are worth naming.
     """
     flat = normalize(query)
-    terms = m.tokenizer.query_terms(query)
+    if terms is None:
+        terms = m.tokenizer.query_terms(query)
     channels: dict[str, list[str]] = {}
     if terms:
         channels["card"] = [t for _, t, _, _ in m.fts(fts_query(terms), FOLDER_TOP, ("folder",))]

@@ -34,6 +34,8 @@ def compare(before, after):
     fields = ("wall", "encode_n", "encode", "vector_n", "knn")
     if any("vector_sql_n" in row for row in before.values()):
         fields += ("vector_sql_n",)
+    if any("fts_sql_n" in row for row in before.values()):
+        fields += ("fts_sql_n", "fts", "fresh_n", "fresh", "terms_n", "terms", "render")
     writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow(
         [
