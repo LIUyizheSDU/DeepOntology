@@ -12,6 +12,7 @@ import json
 import sqlite3
 from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -82,6 +83,9 @@ MODELS: dict[str, ModelSpec] = {
 }
 #: Embedded questions kept in memory; one call asks the index several times.
 QUERY_CACHE = 64
+#: Per index, retain at most 128 small ranked lists. Large ad hoc requests bypass it.
+RESULT_CACHE = 128
+MAX_CACHED_K = 64
 #: One short question gains nothing from more, and in a container more would block each other.
 QUERY_THREADS = 2
 
@@ -215,7 +219,11 @@ class FastEmbedder:
 
     def query(self, text: str) -> list[float]:
         """Embed a query with the model's retrieval instruction."""
-        return self.passages([self.spec.query_prefix + text])[0]
+        return self.query_batch([text])[0]
+
+    def query_batch(self, texts: Sequence[str]) -> list[list[float]]:
+        """Use the same retrieval instruction for every part of a task."""
+        return self.passages([self.spec.query_prefix + text for text in texts])
 
 
 def _connect_vec(db: sqlite3.Connection) -> None:
@@ -305,6 +313,25 @@ def build_vectors(map_path: Path, embedder: Embedder, cache: Path | None = None)
     return len(rows)
 
 
+VectorHit = tuple[str, str, str, str, float]
+
+
+def _nearest(
+    db: sqlite3.Connection, embedding: bytes, k: int, fields: tuple[str, ...], _version: int
+) -> tuple[VectorHit, ...]:
+    """Read immutable candidates. The database revision is part of the cache key."""
+    marks = ",".join("?" * len(fields))
+    rows = db.execute(
+        "SELECT u.unit, u.target, u.field, u.detail, v.distance FROM vec v "
+        "JOIN vec_units u ON u.rowid = v.rowid "
+        "WHERE v.embedding MATCH ? AND k = ? "
+        f"AND v.rowid IN (SELECT rowid FROM vec_units WHERE field IN ({marks})) "
+        "ORDER BY v.distance",
+        (embedding, k, *fields),
+    )
+    return tuple((r[0], r[1], r[2], r[3], float(r[4])) for r in rows)
+
+
 class VectorIndex:
     """Query the vec0 index of a map, loading the embedder on first use."""
 
@@ -313,6 +340,7 @@ class VectorIndex:
         self.model = m.meta.get("vector_model", "")
         self._embedder = embedder
         self._queries: dict[str, bytes] = {}
+        self._cached_nearest = lru_cache(maxsize=RESULT_CACHE)(_nearest)
         self.status = "off"
         self.reason = t("地图没有向量索引")
         if not self.model:
@@ -328,9 +356,27 @@ class VectorIndex:
         self.status = "ready"
         self.reason = ""
 
-    def search(
-        self, query: str, k: int = 30, fields: Sequence[str] = KNOWLEDGE
-    ) -> list[tuple[str, str, str, str, float]]:
+    def _remember(self, text: str, vector: Sequence[float]) -> None:
+        if len(self._queries) >= QUERY_CACHE:
+            self._queries.pop(next(iter(self._queries)))
+        self._queries[text] = _blob(vector)
+
+    def prefetch(self, parts: Sequence[str]) -> None:
+        """Batch similar-length misses after the whole task has loaded the model."""
+        if self.status != "ready" or not isinstance(self._embedder, FastEmbedder):
+            return
+        # Padding every sentence to the longest one can cost more than separate calls.
+        groups: dict[int, list[str]] = {}
+        for part in dict.fromkeys(parts):
+            if part not in self._queries:
+                groups.setdefault(len(part) // 16, []).append(part)
+        for group in groups.values():
+            if len(group) > 1:
+                vectors = self._embedder.query_batch(group)
+                for text, vector in zip(group, vectors, strict=True):
+                    self._remember(text, vector)
+
+    def search(self, query: str, k: int = 30, fields: Sequence[str] = KNOWLEDGE) -> list[VectorHit]:
         """Return (unit, target, field, detail, distance) for the nearest units of some kinds."""
         if self.status != "ready":
             return []
@@ -341,19 +387,14 @@ class VectorIndex:
                 self.status, self.reason = "off", str(error)
                 return []
         if query not in self._queries:
-            if len(self._queries) >= QUERY_CACHE:
-                self._queries.pop(next(iter(self._queries)))
-            self._queries[query] = _blob(self._embedder.query(query))
-        marks = ",".join("?" * len(fields))
-        rows = self.map.db.execute(
-            "SELECT u.unit, u.target, u.field, u.detail, v.distance FROM vec v "
-            "JOIN vec_units u ON u.rowid = v.rowid "
-            "WHERE v.embedding MATCH ? AND k = ? "
-            f"AND v.rowid IN (SELECT rowid FROM vec_units WHERE field IN ({marks})) "
-            "ORDER BY v.distance",
-            (self._queries[query], k, *fields),
-        ).fetchall()
-        return [(r[0], r[1], r[2], r[3], float(r[4])) for r in rows]
+            self._remember(query, self._embedder.query(query))
+        db = self.map.db
+        embedding = self._queries[query]
+        if not 0 < k <= MAX_CACHED_K:
+            return list(_nearest(db, embedding, k, tuple(fields), 0))
+        # A different connection can rebuild the vector tables in place.
+        version = db.execute("PRAGMA data_version").fetchone()[0]
+        return list(self._cached_nearest(db, embedding, k, tuple(fields), version))
 
 
 def model_status() -> list[dict[str, Any]]:

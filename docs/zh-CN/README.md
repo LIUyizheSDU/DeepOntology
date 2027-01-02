@@ -12,6 +12,7 @@
 | [model.md](model.md) | 图谱文档格式参考：每种元素有哪些字段，校验规则和警告 |
 | [build.md](build.md) | 建图流程：九个步骤各做什么、文件关系由谁判断、怎么核验、怎么人工修正、模型调用、增量更新、实测结果 |
 | [mcp.md](mcp.md) | 四个 MCP 工具的用途、参数、输出内容和长度限制 |
+| [roadmap.md](roadmap.md) | 性能与任务质量路线图、检索实测和后续验证计划 |
 | [development.md](development.md) | 开发：测试、手写图谱、源码目录 |
 | [search.md](search.md) | 检索通道、排序规则，以及可选向量检索的模型和下载方法 |
 | [contributing.md](contributing.md) | 如何参与开发、搭建环境和提交修改 |

@@ -12,6 +12,7 @@
 | [model.md](model.md) | Map document format, fields for each element, validation rules and warnings |
 | [build.md](build.md) | The nine build steps, who determines how files are related, verification, manual corrections, model calls, incremental updates and measured results |
 | [mcp.md](mcp.md) | What the four MCP tools do, their parameters, output and length limits |
+| [roadmap.md](roadmap.md) | Performance and task quality roadmap, retrieval measurements and validation plans |
 | [development.md](development.md) | Tests, writing a map by hand and a guide to the source tree |
 | [search.md](search.md) | Retrieval channels, ranking rules and how to download models for optional vector search |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | How to contribute, set up and submit changes |

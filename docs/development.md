@@ -12,6 +12,12 @@ uv run python bench/reproduce.py         # check the README numbers against the 
 
 Tests for vectors are skipped if you install without `vector`.
 
+## Retrieval performance
+
+An open read-only map loads the name table on first use and remembers the row ID range of each FTS field on the first single-field search. Compilation writes units in groups, so a range narrows the scan. The query still filters by field and uses the same global BM25 weights and tie breaker. Checking whether a word occurs stops at the first match.
+
+During `search` and `overview(task)`, the first freshness check of a path applies to that request only. A file edited during a request is checked again on the next call that uses it. For benchmarks, report the first call separately from repeated queries on an open map.
+
 ## Redraw the pictures and the film
 
 `docs/assets/draw.py` draws the cards, the results chart and the diagrams in the README. The benchmark numbers come from `bench/results/n2.json`.

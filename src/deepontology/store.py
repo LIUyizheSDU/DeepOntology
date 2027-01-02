@@ -16,8 +16,11 @@ import sqlite3
 import time
 import zlib
 from collections import Counter, defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
+from functools import cached_property, lru_cache
 from itertools import count
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -407,6 +410,21 @@ class SegmentText:
 
 
 _serials = count()
+FTS_CACHE = 64
+FTSHit = tuple[str, str, str, str]
+
+
+def _field_bounds(db: sqlite3.Connection, _revision: int) -> dict[str, tuple[int, int]]:
+    # units() writes each kind together. Keep the field filter for overlapping ranges.
+    sql = "SELECT field, min(rowid), max(rowid) FROM fts GROUP BY field"
+    return {field: (lo, hi) for field, lo, hi in db.execute(sql)}
+
+
+def _ranked_rows(
+    db: sqlite3.Connection, sql: str, params: tuple[str | int, ...], _revision: int
+) -> tuple[FTSHit, ...]:
+    """Cache immutable index rows only. Live file state and rendered text stay outside."""
+    return tuple(db.execute(sql, params))
 
 
 class Map:
@@ -433,7 +451,10 @@ class Map:
         self.tokenizer = Tokenizer()
         self.tokenizer.add_words(json.loads(self.meta.get("words", "[]")))
         self._checked: dict[tuple[str, int], bool] = {}
+        self._checks: ContextVar[dict[str, bool] | None] = ContextVar("checks", default=None)
         self._rarity: dict[str, float] = {}
+        self._bounds = lru_cache(maxsize=1)(_field_bounds)
+        self._ranked = lru_cache(maxsize=FTS_CACHE)(_ranked_rows)
         self._index()
 
     def _index(self) -> None:
@@ -572,8 +593,25 @@ class Map:
         row = self.db.execute("SELECT 1 FROM sheets WHERE source = ? LIMIT 1", (path,)).fetchone()
         return row is not None
 
+    @contextmanager
+    def check_sources(self) -> Iterator[None]:
+        """Reuse the first check of each file only while answering one request."""
+        token = self._checks.set({})
+        try:
+            yield
+        finally:
+            self._checks.reset(token)
+
     def source_stale(self, path: str) -> bool:
         """Whether a source file changed or disappeared after compilation."""
+        checks = self._checks.get()
+        if checks is None:
+            return self._source_stale(path)
+        if path not in checks:
+            checks[path] = self._source_stale(path)
+        return checks[path]
+
+    def _source_stale(self, path: str) -> bool:
         row = self.db.execute(
             "SELECT present, size, mtime_ns, sha256 FROM sources WHERE path = ?", (path,)
         ).fetchone()
@@ -591,6 +629,11 @@ class Map:
         except (OSError, LocatorError):
             return True
         return self._checked.get(key, False)
+
+    def indexed_text(self, seg_id: str) -> str:
+        """Read the indexed snapshot for scoring without touching the source file."""
+        row = self.db.execute("SELECT text FROM segments WHERE id = ?", (seg_id,)).fetchone()
+        return str(row[0])
 
     def segment_text(self, seg_id: str) -> SegmentText:
         """Return cached segment text and whether its file has changed."""
@@ -617,21 +660,51 @@ class Map:
             self._rarity[term] = math.log(1 + 20000 / (1 + found))
         return self._rarity[term]
 
-    def name_rows(self) -> list[tuple[str, str, str, str, str]]:
+    @cached_property
+    def _names(self) -> tuple[tuple[str, str, str, str, str], ...]:
+        return tuple(self.db.execute("SELECT norm, display, target, field, detail FROM names"))
+
+    def name_rows(self) -> tuple[tuple[str, str, str, str, str], ...]:
         """Return all name-table rows as (norm, display, target, field, detail)."""
-        return list(self.db.execute("SELECT norm, display, target, field, detail FROM names"))
+        return self._names
+
+    def has_match(self, expression: str) -> bool:
+        """Stop at the first match across all searchable units, without ranking."""
+        try:
+            sql = "SELECT 1 FROM fts WHERE fts MATCH ? LIMIT 1"
+            return self.db.execute(sql, (expression,)).fetchone() is not None
+        except sqlite3.OperationalError:
+            return False
+
+    @cached_property
+    def path_keys(self) -> dict[str, tuple[str, str, str]]:
+        """Normalized full path, filename and stem for this map's file ranking."""
+        keys = {}
+        for path in self.sources:
+            name = path.rsplit("/", 1)[-1]
+            keys[path] = normalize(path), normalize(name), normalize(name.rsplit(".", 1)[0])
+        return keys
 
     def fts(
         self, expression: str, limit: int = 60, fields: Sequence[str] = KNOWLEDGE
-    ) -> list[tuple[str, str, str, str]]:
+    ) -> list[FTSHit]:
         """Run an FTS5 query and return (unit, target, field, detail), best first."""
         weights = ", ".join(str(w) for w in BM25_WEIGHTS)
         marks = ",".join("?" * len(fields))
-        sql = (
-            f"SELECT unit, target, field, detail FROM fts WHERE fts MATCH ? "
-            f"AND field IN ({marks}) ORDER BY bm25(fts, {weights}), unit LIMIT ?"
-        )
         try:
-            return list(self.db.execute(sql, (expression, *fields, limit)))
+            revision = self.db.execute("PRAGMA data_version").fetchone()[0]
+            bounds = self._bounds(self.db, revision).get(fields[0]) if len(fields) == 1 else None
+            if len(fields) == 1 and bounds is None:
+                return []
+            span = "AND rowid BETWEEN ? AND ? " if bounds else ""
+            sql = (
+                "SELECT unit, target, field, detail FROM fts WHERE fts MATCH ? "
+                f"{span}AND field IN ({marks}) ORDER BY bm25(fts, {weights}), unit LIMIT ?"
+            )
+            params = (expression, *(bounds or ()), *fields, limit)
+            # The largest normal channel asks for 360 segments.
+            if not 0 < limit <= 360 or len(expression) > 4096:
+                return list(self.db.execute(sql, params))
+            return list(self._ranked(self.db, sql, params, revision))
         except sqlite3.OperationalError:
             return []
